@@ -14,15 +14,9 @@
 #include<commons/log.h>
 #include<commons/collections/list.h>
 #include<commons/string.h>
+#include<utils/op_code.h>
 
 //  CLARAMENTE SON PARA EMPEZAR, LO PROXIMO ES DEFINIR EL PROTOCOLO, EL OPCODE NECESARIO
-
-typedef enum
-{
-	MENSAJE,
-	PAQUETE
-}op_code;
-
 typedef struct
 {
 	int size;
@@ -34,7 +28,6 @@ typedef struct
 	op_code codigo_operacion;
 	t_buffer* buffer;
 } t_paquete;
-
 
 
 /**

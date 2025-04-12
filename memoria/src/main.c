@@ -1,5 +1,6 @@
 #include <utils/hello.h>
 #include <utils/socket_utils.h>
+#include <utils/op_code.h>
 
 t_log* logger;  // Logger global
 
@@ -15,7 +16,7 @@ int main(int argc, char* argv[]) {
     log_info(logger,"Escuchando en el puerto %d...",puerto);
 
     int server_fd = iniciar_servidor(puerto,logger);
-    int cliente_fd = esperar_cliente(server_fd,logger);
+    int cliente_fd = esperar_cliente(server_fd,logger); // por ahora solo escucha un cliente a la vez, lo proximo seria implementar hilos para q escuche a varios
 
     t_list* lista;
 	while (1) {
@@ -29,6 +30,13 @@ int main(int argc, char* argv[]) {
 			log_info(logger, "Me llegaron los siguientes valores:\n");
 			list_iterate(lista, iterator);  // sin cast, ya es del tipo correcto
 			break;
+		case INICIAR_PROCESO:
+		case FINALIZAR_PROCESO:
+		case SUSPENDER_PROCESO:
+		case LEER_PAGINA:
+		case ESCRIBIR_PAGINA:
+		case OBTENER_MARCO:
+		case MEMORY_DUMP:
 		case -1:
 			log_error(logger,"El cliente se desconecto. Terminando servidor");
 			return EXIT_FAILURE;
