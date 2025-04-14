@@ -42,7 +42,7 @@ int esperar_cliente(int servidor_fd, t_log* logger);
 
 int crear_conexion(char* ip, int puerto);
 
-void enviar_mensaje(char* mensaje, int socket_cliente, t_log* logger);
+void enviar_mensaje(char* mensaje, int socket_cliente);
 
 void recibir_mensaje(int socket_cliente,t_log* logger);
 
@@ -62,5 +62,10 @@ void eliminar_paquete(t_paquete* paquete);
 
 void liberar_conexion(int socket_cliente);
 
+void* serializar_peticion_IO(t_peticion_io* peticion);
+
+void enviar_peticion_IO(t_peticion_io* peticion,int socket_IO);
+
+t_peticion_io recibir_peticion_IO(int socket_cliente);
 
 #endif

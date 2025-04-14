@@ -1,6 +1,68 @@
 #include <utils/hello.h>
+#include <utils/socket_utils.h>
+#include <utils/op_code.h>
+
 
 int main(int argc, char* argv[]) {
-    saludar("io");
-    return 0;
+    // me asguro de que se se indico el dispositivo
+    if (argc != 2) {
+        printf("Uso: %s [NOMBRE_DISPOSITIVO]\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+    
+    char* nombre_dispositivo = argv[1];
+
+    t_log_level nivel_log = LOG_LEVEL_INFO; // por defecto
+    t_log* logger = iniciar_logger("IO.log", "IO", nivel_log); // inicial provisional
+
+    // leo cfg
+    t_config* config = leer_config("configI.cfg", logger); // usa el logger creado
+
+    // configuro el lvl del logger
+    char* log_level_str = config_get_string_value(config, "LOG_LEVEL");
+
+    if (strcmp(log_level_str, "DEBUG") == 0) nivel_log = LOG_LEVEL_DEBUG;
+    else if (strcmp(log_level_str, "TRACE") == 0) nivel_log = LOG_LEVEL_TRACE;
+    else if (strcmp(log_level_str, "WARNING") == 0) nivel_log = LOG_LEVEL_WARNING;
+    else if (strcmp(log_level_str, "ERROR") == 0) nivel_log = LOG_LEVEL_ERROR;
+
+    // creo de nuevo el logger pero con el lvl q corresponde
+    log_destroy(logger);
+    logger = iniciar_logger("IO.log", "IO", nivel_log);
+    log_info(logger, "iniciando modulo IO......");
+    log_info(logger,"Iniciando IO: %s",nombre_dispositivo);
+
+    // se conecta al kernel
+    char* ip_kernel = config_get_string_value(config,"IP_KERNEL");
+    int puerto_kernel = config_get_int_value(config,"PUERTO_KERNEL");
+    int conexion = crear_conexion(ip_kernel,puerto_kernel);
+
+    enviar_mensaje(nombre_dispositivo,conexion); // handshake inicia, mando el nombre del dispositivo 
+
+    while (1) {
+    int cod_op = recibir_operacion(conexion);
+    switch (cod_op) {
+        case SOLICITUD_IO: {
+            t_peticion_io peticion = recibir_peticion_IO(conexion);
+
+            log_info(logger,"## PID: %d - Inicio de IO - %d", peticion.pid, peticion.tiempo_io);
+            usleep(peticion.tiempo_io);
+            log_info(logger,"## PID %d - Fin de IO");
+
+            enviar_mensaje("FIN IO",conexion);
+            break;
+        }
+        case -1:
+            log_error(logger, "Se desconectó el Kernel");
+            return EXIT_FAILURE;
+
+        default:
+            log_warning(logger, "Operacion desconocida en IO");
+            break;
+    }
+}
+    config_destroy(config);
+    log_destroy(logger); // despues hacer una func terminar programa
+    liberar_conexion(conexion);
+    return EXIT_SUCCESS;
 }

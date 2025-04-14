@@ -64,7 +64,7 @@ int crear_conexion(char* ip, int puerto){
 }
 
 
-void enviar_mensaje(char* mensaje, int socket_cliente, t_log* logger){
+void enviar_mensaje(char* mensaje, int socket_cliente){
 	t_paquete* paquete = malloc(sizeof(t_paquete));
 
 	paquete->codigo_operacion = MENSAJE;
@@ -167,5 +167,50 @@ void eliminar_paquete(t_paquete* paquete)
 void liberar_conexion(int socket_cliente)
 {
 	close(socket_cliente);
+}
+
+void* serializar_peticion_IO(t_peticion_io* peticion){ // pido el puntero a t_peticion porq solo quiero leer los datos no me importa la estructura en si (son menos bytes) 
+	void* buffer = malloc(sizeof(int)*2); // pid(int) + tiempo(int)
+	int desplazamiento = 0;
+
+	memcpy(buffer + desplazamiento,&(peticion->pid),sizeof(int));
+	desplazamiento+=sizeof(int);
+	memcpy(buffer + desplazamiento,&(peticion->tiempo_io),sizeof(int));
+	desplazamiento+=sizeof(int); // copio los valores de los campos en el buffer
+
+	return buffer;
+}
+
+void enviar_peticion_IO(t_peticion_io* peticion,int socket_IO){
+	void* peticion_serializada = serializar_peticion_IO(&peticion);
+
+	t_paquete* paquete = malloc(sizeof(t_paquete));
+	paquete->codigo_operacion = SOLICITUD_IO; 
+	paquete->buffer = malloc(sizeof(t_buffer)); // inicializo el buffer
+	paquete->buffer->size = sizeof(int)*2; // tamanio que necesito para la peticion serializada
+	paquete->buffer->stream=peticion_serializada; // cargo la peticion
+	
+	int size_total = sizeof(int)*4; // tengo op_code,size,pid,tiempo (4 ints)
+	void* paquete_serializado = serializar_paquete(paquete, size_total);
+	send(socket_IO , paquete_serializado , size_total , 0);
+
+	free(paquete_serializado);
+	free(peticion_serializada);
+	eliminar_paquete(paquete);
+}
+
+t_peticion_io recibir_peticion_IO(int socket_cliente){
+	int tamanio;
+	void* buffer = recibir_buffer(tamanio,socket_cliente);
+
+	t_peticion_io peticion;	
+	int desplazamiento = 0;
+
+    memcpy(&(peticion.pid),buffer+desplazamiento,sizeof(int));
+	desplazamiento+=sizeof(int);
+	memcpy(&(peticion.tiempo_io),buffer+desplazamiento,sizeof(int)); // copio los valores que trae el buffer al nuevo t_peticion_io
+
+	free(buffer);
+	return peticion;
 }
 

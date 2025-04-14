@@ -26,5 +26,9 @@ typedef enum {
     PAQUETE
 } op_code;
 
-#endif
+typedef struct {
+    int pid;
+    int tiempo_io;
+} t_peticion_io;
 
+#endif
