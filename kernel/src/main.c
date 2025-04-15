@@ -3,6 +3,8 @@
 #include <commons/config.h>
 #include <commons/log.h>
 
+void terminar_programa(int conexion, int socket_dispatch, int socket_interrupt, int socket_io, int cliente_dispatch, int cliente_interrupt, int cliente_io, t_log* logger, t_config* config);
+
 int main(int argc, char* argv[]) {
     // creo un logger default
     t_log_level nivel_log = LOG_LEVEL_INFO; // por defecto
@@ -49,33 +51,35 @@ int main(int argc, char* argv[]) {
     log_info(logger, "PUERTO_INTERRUPT = %d", puerto_interrupt);
     log_info(logger, "PUERTO_IO = %d", puerto_io);
 
-    leer_consola(logger);
-
+    
     int conexion = crear_conexion(ip_memoria,puerto_memoria);
-    enviar_mensaje("MENSAJEANDO ANDO",conexion);
+    
 
     //prueba
-    int socket_dispatch = iniciar_servidor("0.0.0.0", puerto_dispatch);
-    int socket_interrupt = iniciar_servidor("0.0.0.0", puerto_interrupt);
-    int socket_io = iniciar_servidor("0.0.0.0", puerto_io);
-
-    int cliente_dispatch = esperar_cliente(socket_dispatch);
-    int cliente_interrupt = esperar_cliente(socket_interrupt);
-    int cliente_io = esperar_cliente(socket_io);
+    int socket_dispatch = iniciar_servidor(puerto_dispatch, logger);
+    int socket_interrupt = iniciar_servidor(puerto_interrupt, logger);
+    int socket_io = iniciar_servidor(puerto_io, logger);
+    int cliente_dispatch = esperar_cliente(socket_dispatch, logger);
+    int cliente_interrupt = esperar_cliente(socket_interrupt, logger);
+    int cliente_io = esperar_cliente(socket_io, logger);
 
     log_info(logger, "CPU conectada por DISPATCH (socket %d)", cliente_dispatch);
     log_info(logger, "CPU conectada por INTERRUPT (socket %d)", cliente_interrupt);
     log_info(logger, "Modulo IO conectado (socket %d)", cliente_io);
 
+    terminar_programa(conexion,socket_dispatch,socket_interrupt,socket_io,cliente_dispatch,cliente_interrupt,cliente_io,logger,config);
+    
+    return EXIT_SUCCESS;
+}
+
+void terminar_programa(int conexion, int socket_dispatch, int socket_interrupt, int socket_io, int cliente_dispatch, int cliente_interrupt, int cliente_io, t_log* logger, t_config* config){
     config_destroy(config);
     log_destroy(logger); // despues hacer una func terminar programa
     liberar_conexion(conexion);
-    //prueba
     liberar_conexion(socket_dispatch);
     liberar_conexion(socket_interrupt);
     liberar_conexion(socket_io);
     liberar_conexion(cliente_dispatch);
     liberar_conexion(cliente_interrupt);
     liberar_conexion(cliente_io);
-    return EXIT_SUCCESS;
-}
+    }

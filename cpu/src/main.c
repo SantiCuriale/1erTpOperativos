@@ -19,16 +19,16 @@ int main(int argc, char* argv[]) {
     int conexion_kernel_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
     int conexion_kernel_interrupt = crear_conexion(ip_kernel, puerto_interrupt);
 
-    if (conexion == -1 || conexion_kernel_dispatch == -1 || conexion_kernel_interrupt == -1){
-        log_error(logger, "no se pudo hacer la conexion");
-        return EXIT_FAILURE;
-    }
+     if (conexion == -1 || conexion_kernel_dispatch == -1 || conexion_kernel_interrupt == -1){
+         log_error(logger, "no se pudo hacer la conexion");
+         return EXIT_FAILURE;
+     }
     
 
-    //a ver si funciona esta  mierda lrpm me estoy quemando la cabeza bldo
-    log_info(logger, "T conectaste a MEMORIA (socket %d)", conexion);
-    log_info(logger, "T conectaste a KERNEL DISPATCH (socket %d)", conexion_kernel_dispatch);
-    log_info(logger, "T conectaste a KERNEL INTERRUPT (socket %d)", conexion_kernel_interrupt);    
+    //Prueba
+    log_info(logger, "Te conectaste a MEMORIA (socket %d)", conexion);
+    log_info(logger, "Te conectaste a KERNEL DISPATCH (socket %d)", conexion_kernel_dispatch);
+    log_info(logger, "Te conectaste a KERNEL INTERRUPT (socket %d)", conexion_kernel_interrupt);    
 
     config_destroy(config);
     log_destroy(logger);
