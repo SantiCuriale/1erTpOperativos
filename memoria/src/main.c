@@ -1,6 +1,6 @@
-#include <utils/hello.h>
-#include <utils/socket_utils.h>
-#include <utils/op_code.h>
+#include <utils/include/hello.h>
+#include <utils/include/socket_utils.h>
+#include <utils/include/op_code.h>
 
 t_log* logger;  // Logger global
 
@@ -20,7 +20,8 @@ int main(int argc, char* argv[]) {
 
     t_list* lista;
 	while (1) {
-		int cod_op = recibir_operacion(cliente_fd);
+		int cod_op = recibir_operacion(cliente_fd,logger);
+		log_info(logger, "Código de operación recibido: %d", cod_op);
 		switch (cod_op) {
 		case MENSAJE:
 			recibir_mensaje(cliente_fd,logger);
