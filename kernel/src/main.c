@@ -60,6 +60,7 @@ int main(int argc, char* argv[]) {
     int socket_dispatch = iniciar_servidor(puerto_dispatch, logger);
     int socket_interrupt = iniciar_servidor(puerto_interrupt, logger);
     int socket_io = iniciar_servidor(puerto_io, logger);
+    
     int cliente_dispatch = esperar_cliente(socket_dispatch, logger);
     int cliente_interrupt = esperar_cliente(socket_interrupt, logger);
     int cliente_io = esperar_cliente(socket_io, logger);

@@ -1,6 +1,6 @@
-#include <utils/hello.h>
-#include <utils/socket_utils.h>
-#include <utils/op_code.h>
+#include <utils/include/hello.h>
+#include <utils/include/socket_utils.h>
+#include <utils/include/op_code.h>
 
 
 int main(int argc, char* argv[]) {
@@ -37,6 +37,7 @@ int main(int argc, char* argv[]) {
     int puerto_kernel = config_get_int_value(config,"PUERTO_KERNEL");
     int conexion = crear_conexion(ip_kernel,puerto_kernel);
 
+    enviar_mensaje("hola kernel", conexion, logger);
     enviar_mensaje(nombre_dispositivo,conexion,logger); // handshake inicia, mando el nombre del dispositivo 
 
     while (1) {

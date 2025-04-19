@@ -1,4 +1,4 @@
-#include <utils/hello.h>
+#include <utils/include/hello.h>
 #include <commons/config.h>
 
 int main(int argc, char* argv[]) {
@@ -15,24 +15,26 @@ int main(int argc, char* argv[]) {
 
 
     //hago la conexion
-    int conexion = crear_conexion(ip_memoria, puerto_memoria);
+    int conexion_memoria = crear_conexion(ip_memoria, puerto_memoria);
     int conexion_kernel_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
     int conexion_kernel_interrupt = crear_conexion(ip_kernel, puerto_interrupt);
 
-     if (conexion == -1 || conexion_kernel_dispatch == -1 || conexion_kernel_interrupt == -1){
+     if (conexion_memoria == -1 || conexion_kernel_dispatch == -1 || conexion_kernel_interrupt == -1){
          log_error(logger, "no se pudo hacer la conexion");
          return EXIT_FAILURE;
      }
-    
+    enviar_mensaje("hola kernel",conexion_kernel_dispatch);
+    enviar_mensaje("hola kernel",conexion_kernel_interrupt);
+    enviar_mensaje("hola kernel",conexion_memoria);
 
     //Prueba
-    log_info(logger, "Te conectaste a MEMORIA (socket %d)", conexion);
+    log_info(logger, "Te conectaste a MEMORIA (socket %d)", conexion_memoria);
     log_info(logger, "Te conectaste a KERNEL DISPATCH (socket %d)", conexion_kernel_dispatch);
     log_info(logger, "Te conectaste a KERNEL INTERRUPT (socket %d)", conexion_kernel_interrupt);    
 
     config_destroy(config);
     log_destroy(logger);
-    liberar_conexion(conexion);
+    liberar_conexion(conexion_memoria);
     liberar_conexion(conexion_kernel_dispatch);
     liberar_conexion(conexion_kernel_interrupt);
     return EXIT_SUCCESS;
