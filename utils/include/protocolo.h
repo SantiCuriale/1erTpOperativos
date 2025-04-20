@@ -13,7 +13,7 @@
 #include <commons/log.h>
 #include <commons/collections/list.h>
 #include <commons/string.h>
-#include <utils/include/op_code.h>
+#include "op_code.h"
 
 typedef struct
 {

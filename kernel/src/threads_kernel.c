@@ -1,5 +1,5 @@
-#include "threads_kernel.h"
-#include <utils/include/socket_utils.h>
+#include <threads_kernel.h>
+#include <socket_utils.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -61,4 +61,3 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
     pthread_create(&hilo_interrupt, NULL, thread_escucha_modulo, (void*) args_interrupt);
 
 }
-

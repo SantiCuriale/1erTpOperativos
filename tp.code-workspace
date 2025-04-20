@@ -27,6 +27,13 @@
       "*.h": "c"
     },
     "C_Cpp.autoAddFileAssociations": false,
-    "C_Cpp.errorSquiggles": "disabled"
+    "C_Cpp.errorSquiggles": "disabled",
+    "makefile.launchConfigurations": [
+      {
+        "cwd": "/home/utnso/tp-2025-1c-Los-Operativos-Windows-9/kernel/bin",
+        "binaryPath": "/home/utnso/tp-2025-1c-Los-Operativos-Windows-9/kernel/bin/kernel",
+        "binaryArgs": []
+      }
+    ]
   }
 }

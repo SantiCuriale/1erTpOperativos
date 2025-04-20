@@ -1,5 +1,9 @@
-#include <utils/include/hello.h>
+#include <hello.h>
+#include <string.h>
+#include <op_code.h>
 #include <commons/config.h>
+#include <commons/log.h>
+#include <protocolo.h>
 
 int main(int argc, char* argv[]) {
     //inicio el logger
@@ -13,23 +17,19 @@ int main(int argc, char* argv[]) {
     int puerto_dispatch = config_get_int_value(config, "PUERTO_KERNEL_DISPATCH");
     int puerto_interrupt = config_get_int_value(config, "PUERTO_KERNEL_INTERRUPT");
 
-
-    //hago la conexion
+    //conexion memoria
     int conexion_memoria = crear_conexion(ip_memoria, puerto_memoria);
-    int conexion_kernel_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
-    int conexion_kernel_interrupt = crear_conexion(ip_kernel, puerto_interrupt);
-
-     if (conexion_memoria == -1 || conexion_kernel_dispatch == -1 || conexion_kernel_interrupt == -1){
-         log_error(logger, "no se pudo hacer la conexion");
-         return EXIT_FAILURE;
-     }
-    enviar_mensaje("hola kernel",conexion_kernel_dispatch);
-    enviar_mensaje("hola kernel",conexion_kernel_interrupt);
-    enviar_mensaje("hola kernel",conexion_memoria);
-
-    //Prueba
+    enviar_mensaje("Hola Memoria, soy CPU", conexion_memoria, logger);
     log_info(logger, "Te conectaste a MEMORIA (socket %d)", conexion_memoria);
+
+    //conexion kernel dispatch
+    int conexion_kernel_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
+    enviar_mensaje("Hola Kernel Dispatch, soy CPU", conexion_kernel_dispatch, logger);
     log_info(logger, "Te conectaste a KERNEL DISPATCH (socket %d)", conexion_kernel_dispatch);
+
+    //conexion kernel interrupt
+    int conexion_kernel_interrupt = crear_conexion(ip_kernel, puerto_interrupt);
+    enviar_mensaje("Hola Kernel Interrupt, soy CPU", conexion_kernel_interrupt, logger);
     log_info(logger, "Te conectaste a KERNEL INTERRUPT (socket %d)", conexion_kernel_interrupt);    
 
     config_destroy(config);

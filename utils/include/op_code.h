@@ -23,7 +23,8 @@ typedef enum {
     SYSCALL_EXIT,
 
     MENSAJE,
-    PAQUETE
+    PAQUETE,
+    
 } op_code;
 
 typedef struct {

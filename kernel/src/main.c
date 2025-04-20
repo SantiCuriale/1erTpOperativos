@@ -1,8 +1,9 @@
-#include <utils/include/hello.h>
+#include <hello.h>
 #include <string.h>
-#include <utils/include/op_code.h>
+#include <op_code.h>
 #include <commons/config.h>
 #include <commons/log.h>
+#include <protocolo.h>
 
 void terminar_programa(int conexion, int socket_dispatch, int socket_interrupt, int socket_io, int cliente_dispatch, int cliente_interrupt, int cliente_io, t_log* logger, t_config* config);
 
@@ -39,8 +40,6 @@ int main(int argc, char* argv[]) {
     int puerto_interrupt = config_get_int_value(config, "PUERTO_ESCUCHA_INTERRUPT");
     int puerto_io = config_get_int_value(config, "PUERTO_ESCUCHA_IO");
 
-
-
     log_info(logger, "Configuración leída:");
     log_info(logger, "IP_MEMORIA = %s", ip_memoria);
     log_info(logger, "PUERTO_MEMORIA = %d", puerto_memoria);
@@ -52,22 +51,37 @@ int main(int argc, char* argv[]) {
     log_info(logger, "PUERTO_INTERRUPT = %d", puerto_interrupt);
     log_info(logger, "PUERTO_IO = %d", puerto_io);
     
+    //conexion memoria
     int conexion = crear_conexion(ip_memoria,puerto_memoria);
     log_info(logger, "Conexión a memoria establecida (socket %d)", conexion);
-    enviar_mensaje("hola memoria",conexion,logger);
+    enviar_mensaje("Hola Memoria, soy KERNEL",conexion,logger);
 
-    //prueba
+    //conexion demas
     int socket_dispatch = iniciar_servidor(puerto_dispatch, logger);
     int socket_interrupt = iniciar_servidor(puerto_interrupt, logger);
     int socket_io = iniciar_servidor(puerto_io, logger);
     
+    //cpu dispatch
     int cliente_dispatch = esperar_cliente(socket_dispatch, logger);
-    int cliente_interrupt = esperar_cliente(socket_interrupt, logger);
-    int cliente_io = esperar_cliente(socket_io, logger);
-
     log_info(logger, "CPU conectada por DISPATCH (socket %d)", cliente_dispatch);
+    int cod_op_dispatch = recibir_operacion(cliente_dispatch, logger);
+    if (cod_op_dispatch == MENSAJE)
+        recibir_mensaje(cliente_dispatch, logger);
+
+    
+    //cpu interrupt
+    int cliente_interrupt = esperar_cliente(socket_interrupt, logger);
     log_info(logger, "CPU conectada por INTERRUPT (socket %d)", cliente_interrupt);
-    log_info(logger, "Modulo IO conectado (socket %d)", cliente_io);
+    int cod_op_interrupt = recibir_operacion(cliente_interrupt, logger);
+    if (cod_op_interrupt == MENSAJE)
+        recibir_mensaje(cliente_interrupt, logger);
+
+    //io
+    int cliente_io = esperar_cliente(socket_io, logger);
+    log_info(logger, "IO conectada por (socket %d)", cliente_io);
+    int cod_op_io = recibir_operacion(cliente_io, logger);
+    if (cod_op_io == MENSAJE)
+        recibir_mensaje(cliente_io, logger);
 
     terminar_programa(conexion,socket_dispatch,socket_interrupt,socket_io,cliente_dispatch,cliente_interrupt,cliente_io,logger,config);
     return EXIT_SUCCESS;
@@ -83,4 +97,4 @@ void terminar_programa(int conexion, int socket_dispatch, int socket_interrupt, 
     liberar_conexion(cliente_dispatch);
     liberar_conexion(cliente_interrupt);
     liberar_conexion(cliente_io);
-    }
+}

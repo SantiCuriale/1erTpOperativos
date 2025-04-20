@@ -1,6 +1,10 @@
-#include <utils/include/hello.h>
-#include <utils/include/socket_utils.h>
-#include <utils/include/op_code.h>
+#include <hello.h>
+#include <socket_utils.h>
+#include <op_code.h>
+#include <protocolo.h>
+#include <string.h>
+#include <commons/config.h>
+#include <commons/log.h>
 
 t_log* logger;  // Logger global
 
@@ -12,22 +16,38 @@ int main(int argc, char* argv[]) {
     logger = iniciar_logger("memoria.log","MEMORIA",LOG_LEVEL_INFO);
     t_config* config = leer_config("configM.cfg",logger);
 
-    int puerto = config_get_int_value(config,"PUERTO_MEMORIA");
-    log_info(logger,"Escuchando en el puerto %d...",puerto);
+    int puerto_memoria = config_get_int_value(config,"PUERTO_MEMORIA");
+    log_info(logger,"Escuchando en el puerto %d...",puerto_memoria);
 
-    int server_fd = iniciar_servidor(puerto,logger);
-    int cliente_fd = esperar_cliente(server_fd,logger); // por ahora solo escucha un cliente a la vez, lo proximo seria implementar hilos para q escuche a varios
+	int socket_memoria = iniciar_servidor(puerto_memoria, logger);
 
-    t_list* lista;
+	//conexion con kernel
+	int cliente_kernel = esperar_cliente(socket_memoria, logger);	
+	log_info(logger, "Se conectó el KERNEL (socket %d)", cliente_kernel);
+	int cod_op_kernel = recibir_operacion(cliente_kernel, logger);
+	if (cod_op_kernel == MENSAJE)
+    	recibir_mensaje(cliente_kernel, logger);
+
+	//conexion con cpu	
+	int cliente_cpu = esperar_cliente(socket_memoria, logger);
+	log_info(logger, "Se conectó la CPU (socket %d)", cliente_cpu);
+	int cod_op_cpu = recibir_operacion(cliente_cpu, logger);
+	if (cod_op_cpu == MENSAJE)
+    	recibir_mensaje(cliente_cpu, logger);
+
+	
+	// por ahora solo escucha un cliente a la vez, lo proximo seria implementar hilos para q escuche a varios
+
+    /*t_list* lista;
 	while (1) {
-		int cod_op = recibir_operacion(cliente_fd,logger);
+		int cod_op = recibir_operacion(cliente_kernel,logger);
 		log_info(logger, "Código de operación recibido: %d", cod_op);
 		switch (cod_op) {
 		case MENSAJE:
-			recibir_mensaje(cliente_fd,logger);
+			recibir_mensaje(cliente_kernel,logger);
 			break;
 		case PAQUETE:
-			lista = recibir_paquete(cliente_fd);
+			lista = recibir_paquete(cliente_kernel);
 			log_info(logger, "Me llegaron los siguientes valores:\n");
 			list_iterate(lista, iterator);  // sin cast, ya es del tipo correcto
 			break;
@@ -45,6 +65,6 @@ int main(int argc, char* argv[]) {
 			log_warning(logger,"Operacion desconocida");
 			break;
 		}
-	}
+	}*/
 	return EXIT_SUCCESS;
 }
