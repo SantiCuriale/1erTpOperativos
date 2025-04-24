@@ -4,6 +4,7 @@
 #include <protocolo.h>
 #include <commons/config.h>
 #include <commons/log.h>
+#include <include/thread_io.h>
 
 
 int main(int argc, char* argv[]) {
@@ -50,17 +51,24 @@ int main(int argc, char* argv[]) {
     int cod_op = recibir_operacion(conexion, logger);
     switch (cod_op) {
         case SOLICITUD_IO: {
-            t_peticion_io peticion = recibir_peticion_IO(conexion);
+             t_peticion_io peticion = recibir_peticion_IO(conexion);
 
-            log_info(logger,"## PID: %d - Inicio de IO - %d", peticion.pid, peticion.tiempo_io);
-            usleep(peticion.tiempo_io);
-            log_info(logger,"## PID %d - Fin de IO");
+                t_args_io* args = malloc(sizeof(t_args_io));
+                args->pid = peticion.pid;
+                args->tiempo_io = peticion.tiempo_io;
+                args->socket_kernel = conexion;
+                args->logger = logger;
 
-            enviar_mensaje("FIN IO",conexion,logger);
-            break;
+                pthread_t hilo_io;
+                pthread_create(&hilo_io, NULL, atender_io, args);
+                pthread_detach(hilo_io);
+                break;
         }
         case -1:
             log_error(logger, "Se desconectó el Kernel");
+            config_destroy(config);
+            log_destroy(logger);
+            liberar_conexion(conexion);
             return EXIT_FAILURE;
 
         default:

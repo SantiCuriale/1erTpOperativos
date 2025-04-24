@@ -4,6 +4,7 @@
         "socket_utils.h": "c",
         "string.h": "c",
         "protocolo.h": "c",
-        "op_code.h": "c"
+        "op_code.h": "c",
+        "thread_io.h": "c"
     }
 }
