@@ -1,4 +1,5 @@
 #include <hello.h>
+#include <cpu.h>
 #include <string.h>
 #include <op_code.h>
 #include <commons/config.h>
@@ -17,27 +18,39 @@ int main(int argc, char* argv[]) {
     int puerto_dispatch = config_get_int_value(config, "PUERTO_KERNEL_DISPATCH");
     int puerto_interrupt = config_get_int_value(config, "PUERTO_KERNEL_INTERRUPT");
 
-    //conexion memoria
+    // Conexiones
     int conexion_memoria = crear_conexion(ip_memoria, puerto_memoria);
-    enviar_mensaje("Hola Memoria, soy CPU", conexion_memoria, logger);
-    log_info(logger, "Te conectaste a MEMORIA (socket %d)", conexion_memoria);
+    int conexion_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
+    int conexion_interrupt = crear_conexion(ip_kernel, puerto_interrupt);  
 
-    //conexion kernel dispatch
-    int conexion_kernel_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
-    enviar_mensaje("Hola Kernel Dispatch, soy CPU", conexion_kernel_dispatch, logger);
-    log_info(logger, "Te conectaste a KERNEL DISPATCH (socket %d)", conexion_kernel_dispatch);
+    log_info(logger, "CPU Conectada a Memoria y Kernel (los dos)");
 
-    //conexion kernel interrupt
-    int conexion_kernel_interrupt = crear_conexion(ip_kernel, puerto_interrupt);
-    enviar_mensaje("Hola Kernel Interrupt, soy CPU", conexion_kernel_interrupt, logger);
-    log_info(logger, "Te conectaste a KERNEL INTERRUPT (socket %d)", conexion_kernel_interrupt);    
+    t_pcb pcb = recibir_pcb(conexion_dispatch, logger);
+
+    while (1) {
+        char* instruccion = fetch(conexion_memoria, pcb.program_counter, logger);
+
+        if (instruccion == NULL) break;
+
+        decode_and_execute(instruccion, logger);
+
+        pcb.program_counter++;
+
+        if (check_interrupt(conexion_interrupt, logger)) {
+            log_info(logger, "Proceso interrumpido, finalizando.");
+            free(instruccion);
+            break;
+        }
+
+        free(instruccion);
+    }
 
     config_destroy(config);
     log_destroy(logger);
     liberar_conexion(conexion_memoria);
-    liberar_conexion(conexion_kernel_dispatch);
-    liberar_conexion(conexion_kernel_interrupt);
+    liberar_conexion(conexion_dispatch);
+    liberar_conexion(conexion_interrupt);
+
     return EXIT_SUCCESS;
- 
 }
 

@@ -4,7 +4,7 @@
 #include <protocolo.h>
 #include <commons/config.h>
 #include <commons/log.h>
-#include <include/thread_io.h>
+#include <thread_io.h>
 
 
 int main(int argc, char* argv[]) {
