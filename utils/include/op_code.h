@@ -2,12 +2,14 @@
 #define OP_CODE_H
 
 typedef enum {
-    HANDSHAKE,
+    
     INICIAR_PROCESO,
     FINALIZAR_PROCESO,
     SUSPENDER_PROCESO,
     SOLICITUD_IO,
     FIN_IO,
+
+
     DESALOJO,
     EJECUTAR_CONTEXTO,
     DEVOLVER_CONTEXTO,
@@ -17,6 +19,7 @@ typedef enum {
     OBTENER_MARCO,
     MEMORY_DUMP,
 
+    
     SYSCALL_IO,
     SYSCALL_INIT_PROC,
     SYSCALL_DUMP_MEMORY,
@@ -24,7 +27,7 @@ typedef enum {
 
     MENSAJE,
     PAQUETE,
-    
+    HANDSHAKE,
 } op_code;
 
 typedef struct {
