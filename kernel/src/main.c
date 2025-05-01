@@ -3,9 +3,12 @@
 #include <op_code.h>
 #include <commons/config.h>
 #include <commons/log.h>
+#include <socket_utils.h>
 #include <protocolo.h>
 
 void terminar_programa(int conexion, int socket_dispatch, int socket_interrupt, int socket_io, int cliente_dispatch, int cliente_interrupt, int cliente_io, t_log* logger, t_config* config);
+
+t_log* logger;
 
 int main(int argc, char* argv[]) {
     // creo un logger default
@@ -89,7 +92,7 @@ int main(int argc, char* argv[]) {
 
 void terminar_programa(int conexion, int socket_dispatch, int socket_interrupt, int socket_io, int cliente_dispatch, int cliente_interrupt, int cliente_io, t_log* logger, t_config* config){
     config_destroy(config);
-    log_destroy(logger); // despues hacer una func terminar programa
+    log_destroy(logger); 
     liberar_conexion(conexion);
     liberar_conexion(socket_dispatch);
     liberar_conexion(socket_interrupt);

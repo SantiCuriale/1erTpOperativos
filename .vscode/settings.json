@@ -5,6 +5,7 @@
         "string.h": "c",
         "protocolo.h": "c",
         "op_code.h": "c",
-        "thread_io.h": "c"
+        "thread_io.h": "c",
+        "threads_kernel.h": "c"
     }
 }
