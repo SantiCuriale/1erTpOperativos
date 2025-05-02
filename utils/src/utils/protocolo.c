@@ -1,4 +1,8 @@
 #include "protocolo.h"
+#include <commons/log.h>
+#include <commons/collections/list.h>
+#include <stdio.h>
+#include <netdb.h>
 
 
 void enviar_mensaje(char* mensaje, int socket_cliente,t_log* logger){
@@ -58,8 +62,7 @@ int recibir_operacion(int socket_cliente,t_log* logger)
 }
 
 
-t_list* recibir_paquete(int socket_cliente)
-{
+t_list* recibir_paquete(int socket_cliente){
 	int size;
 	int desplazamiento = 0;
 	void * buffer;
@@ -120,7 +123,7 @@ void* serializar_peticion_IO(t_peticion_io* peticion){ // pido el puntero a t_pe
 }
 
 void enviar_peticion_IO(t_peticion_io* peticion,int socket_IO){
-	void* peticion_serializada = serializar_peticion_IO(&peticion);
+	void* peticion_serializada = serializar_peticion_IO(peticion);
 
 	t_paquete* paquete = malloc(sizeof(t_paquete));
 	paquete->codigo_operacion = SOLICITUD_IO; 

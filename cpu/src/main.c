@@ -1,14 +1,23 @@
 #include <hello.h>
 #include <cpu.h>
+#include <thread_dispatch.h>
+#include <thread_interrupt.h>
 #include <string.h>
 #include <op_code.h>
 #include <commons/config.h>
 #include <commons/log.h>
 #include <protocolo.h>
+#include <pthread.h>
+
+
+int socket_memoria;
+int socket_dispatch;
+int socket_interrupt;
+t_log* logger;
 
 int main(int argc, char* argv[]) {
-    //inicio el logger
-    t_log* logger = iniciar_logger("cpu.log","CPU",LOG_LEVEL_INFO);
+
+    logger = iniciar_logger("cpu.log","CPU",LOG_LEVEL_INFO);
 
     //leo config
     t_config* config = leer_config("configC.cfg", logger);
@@ -19,37 +28,22 @@ int main(int argc, char* argv[]) {
     int puerto_interrupt = config_get_int_value(config, "PUERTO_KERNEL_INTERRUPT");
 
     // Conexiones
-    int conexion_memoria = crear_conexion(ip_memoria, puerto_memoria);
-    int conexion_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
-    int conexion_interrupt = crear_conexion(ip_kernel, puerto_interrupt);  
+    socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
+    socket_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
+    socket_interrupt = crear_conexion(ip_kernel, puerto_interrupt);  
 
     log_info(logger, "CPU Conectada a Memoria y Kernel (los dos)");
 
-    t_pcb pcb = recibir_pcb(conexion_dispatch, logger);
+    pthread_t tid_dispatch, tid_interrupt;
 
-    while (1) {
-        char* instruccion = fetch(conexion_memoria, pcb.program_counter, logger);
+    pthread_create(&tid_dispatch, NULL, thread_dispatch , NULL); //hilo dispatch
+    pthread_create(&tid_interrupt, NULL, thread_interrupt, NULL); //hilo interrupt
 
-        if (instruccion == NULL) break;
-
-        decode_and_execute(instruccion, logger);
-
-        pcb.program_counter++;
-
-        if (check_interrupt(conexion_interrupt, logger)) {
-            log_info(logger, "Proceso interrumpido, finalizando.");
-            free(instruccion);
-            break;
-        }
-
-        free(instruccion);
-    }
+    pthread_join(tid_dispatch, NULL);
+    pthread_join(tid_interrupt, NULL);
 
     config_destroy(config);
     log_destroy(logger);
-    liberar_conexion(conexion_memoria);
-    liberar_conexion(conexion_dispatch);
-    liberar_conexion(conexion_interrupt);
 
     return EXIT_SUCCESS;
 }

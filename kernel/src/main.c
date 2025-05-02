@@ -63,15 +63,17 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Error al conectar con la memoria.");
         return EXIT_FAILURE;
     }
+    
     log_info(logger, "Conectado con MEMORIA (socket %d)", conexion);
     enviar_mensaje("Hola Memoria, soy KERNEL", conexion, logger);
 
     // Iniciar hilos para escuchar CPU e IO
     iniciar_hilos_escucha(puerto_io, puerto_dispatch, puerto_interrupt);
 
+    //un poco de hardcodeo para q no crasheee
     while (kernel_ctx.socket_dispatch == -1) {
-    usleep(1000);
-}
+        usleep(1000);
+    }
 
     // Iniciar planificadores
     iniciar_planificadores();
@@ -82,6 +84,9 @@ int main(int argc, char* argv[]) {
 
     // Quedarse vivo
     pause();
+
+    recibir_pcb(kernel_ctx.socket_dispatch, logger);
+    recibir_pcb(kernel_ctx.socket_dispatch, logger);
 
     // Cleanup
     config_destroy(config);

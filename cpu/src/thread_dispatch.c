@@ -1,0 +1,56 @@
+#include <cpu.h>
+#include "thread_interrupt.h"
+#include <protocolo.h>
+#include <commons/log.h>
+#include <unistd.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
+extern int socket_memoria;
+extern int socket_dispatch;
+extern t_log* logger;
+extern volatile bool interrupcion;
+
+void* thread_dispatch(void* args){
+
+    log_info(logger, "Dispatch: Hilo Iniciado");
+
+    while (1){ //este while(1) tomenlo con pinzas q capaz se borra xq lo puse para probar
+        log_info(logger, "Dispatch: esperando PCB...");
+
+        t_pcb pcb = recibir_pcb(socket_dispatch, logger);
+
+        if (pcb.pid == -1) {
+            log_warning(logger, "PCB inválido recibido, cerrando hilo dispatch");
+            break;
+        }
+
+        log_info(logger, "Dispatch: inicio ciclo instrucciones, interrupcion = %d", interrupcion);
+
+
+        while (!interrupcion){
+            char* instruccion = fetch(socket_memoria, pcb.program_counter, logger);
+            if (instruccion == NULL) break;
+        
+            decode_and_execute(instruccion, logger);
+            pcb.program_counter++;
+            free(instruccion);
+
+            log_info(logger, "Cerro el Hilo Dispatch");
+        
+        }
+
+        log_info(logger, "Dispatch: se terminó el ciclo por interrupción");
+
+        pcb.estado = ESTADO_READY;
+
+        log_info(logger, "Devolviendo PCB a Kernel...");
+        enviar_pcb(&pcb, socket_dispatch);
+
+        interrupcion = false;
+
+    }
+    
+    return NULL;
+}

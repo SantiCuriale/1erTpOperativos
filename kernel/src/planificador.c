@@ -166,14 +166,16 @@ void enviar_pcb(t_pcb* pcb, int socket, t_log* logger) {
 }
 
 t_pcb* recibir_pcb(int socket, t_log* logger) { 
+
     int size = sizeof(int) * 3 + sizeof(estado_proceso_t); 
     void* buffer = malloc(size); 
     int offset = 0;
     int recibido = recv(socket, buffer, size, MSG_WAITALL);
+
     if (recibido <= 0) {
-    log_error(logger, "Error al recibir PCB desde CPU");
-    free(buffer);
-    return NULL;
+        log_error(logger, "Error al recibir PCB desde CPU");
+        free(buffer);
+        return NULL;
     }
 
     t_pcb* pcb = malloc(sizeof(t_pcb));
@@ -190,4 +192,5 @@ t_pcb* recibir_pcb(int socket, t_log* logger) {
 
     log_info(logger, "KERNEL ← CPU: Recibido PCB PID=%d (estado=%d)", pcb->pid, pcb->estado);
     return pcb;
+    
 }

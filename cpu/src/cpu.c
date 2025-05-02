@@ -5,6 +5,8 @@
 #include <protocolo.h>
 #include <op_code.h>
 #include <commons/log.h>
+#include <stdio.h>
+#include <netdb.h>
 
 t_pcb recibir_pcb(int socket_dispatch, t_log* logger){
     t_pcb pcb;
@@ -20,9 +22,38 @@ t_pcb recibir_pcb(int socket_dispatch, t_log* logger){
     return pcb;
 }
 
+void enviar_pcb(t_pcb* pcb, int socket_dispatch) {
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = DEVOLVER_CONTEXTO;
+
+    t_buffer* buffer = malloc(sizeof(t_buffer));
+    buffer->size = sizeof(int) * 3 + sizeof(estado_proceso_t);
+    buffer->stream = malloc(buffer->size);
+
+    int offset = 0;
+    memcpy(buffer->stream + offset, &(pcb->pid), sizeof(int));
+    offset += sizeof(int);
+    int tamanio_fake = 64; // O un valor que kernel use — solo por compatibilidad
+    memcpy(buffer->stream + offset, &tamanio_fake, sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer->stream + offset, &(pcb->program_counter), sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer->stream + offset, &(pcb->estado), sizeof(estado_proceso_t));
+
+    paquete->buffer = buffer;
+
+    int bytes = buffer->size + 2 * sizeof(int);
+    void* a_enviar = serializar_paquete(paquete, bytes);
+    send(socket_dispatch, a_enviar, bytes, 0);
+
+    free(a_enviar);
+    eliminar_paquete(paquete);
+}
+
+
 char* fetch(int socket_memoria, int program_counter, t_log* logger) {
     // Mando solicitud a Memoria
-    enviar_mensaje((char*)&program_counter, socket_memoria, logger); // Esto puede variar dependiendo del protocolo real
+    enviar_mensaje((char*)&program_counter, socket_memoria, logger); 
     log_info(logger, "Pedido instrucción para PC=%d", program_counter);
 
     // Recibo instrucción
@@ -40,14 +71,14 @@ char* fetch(int socket_memoria, int program_counter, t_log* logger) {
 }
 
 void decode_and_execute(char* instruccion, t_log* logger) {
-    log_info(logger, "Decodificando y ejecutando: %s", instruccion);
+    log_info(logger, "Ejecutando: %s", instruccion);
 
     if (strcmp(instruccion, "NO_OP") == 0) {
         sleep(1); // Simula hacer nada 1 segundo
     }
     else if (strcmp(instruccion, "EXIT") == 0) {
         log_info(logger, "EXIT: Proceso terminado");
-        // En el proyecto real deberías avisar al Kernel
+        // Hay q avisar al Kernel
     }
     else if (strncmp(instruccion, "IO", 2) == 0) {
         log_info(logger, "Simulando IO...");
@@ -56,16 +87,4 @@ void decode_and_execute(char* instruccion, t_log* logger) {
     else {
         log_warning(logger, "Instrucción no reconocida: %s", instruccion);
     }
-}
-
-bool check_interrupt(int socket_interrupt, t_log* logger) {
-    int cod_op;
-    int result = recv(socket_interrupt, &cod_op, sizeof(int), MSG_DONTWAIT);
-
-    if (result > 0) {
-        log_warning(logger, "¡Interrupción recibida! Código: %d", cod_op);
-        return true;
-    }
-
-    return false;
 }

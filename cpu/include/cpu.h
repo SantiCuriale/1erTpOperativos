@@ -4,17 +4,25 @@
 #include <stdbool.h>
 #include <commons/log.h>
 
+typedef enum {
+    ESTADO_NEW,
+    ESTADO_READY,
+    ESTADO_EXEC,
+    ESTADO_BLOCKED,
+    ESTADO_EXIT
+} estado_proceso_t;
 typedef struct {
     int pid;
     int program_counter;
+    estado_proceso_t estado;
 } t_pcb;
 
 t_pcb recibir_pcb(int socket_dispatch, t_log* logger);
 
+void enviar_pcb(t_pcb* pcb, int socket_dispatch);
+
 char* fetch(int socket_memoria, int program_counter, t_log* logger);
 
 void decode_and_execute(char* instruccion, t_log* logger);
-
-bool check_interrupt(int socket_interrupt, t_log* logger);
 
 #endif
