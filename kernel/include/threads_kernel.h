@@ -17,6 +17,8 @@ typedef struct
     pthread_mutex_t lock_interrupt;
 } t_contexto_kernel;
 
+extern t_contexto_kernel kernel_ctx;
+
 typedef struct {
     int puerto;
     const char* nombre;
