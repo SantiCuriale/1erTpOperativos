@@ -1,7 +1,10 @@
 #include <threads_mem.h>
+#include <operaciones_m.h>
 #include <socket_utils.h>
 #include <stdlib.h>
 #include <string.h>
+
+//acepta conexiones, inicia un hilo por cliente
 
 void iniciar_servidor_memoria(t_log* logger, int puerto) {
     int socket_servidor = iniciar_servidor(puerto, logger);
@@ -12,6 +15,7 @@ void iniciar_servidor_memoria(t_log* logger, int puerto) {
 
         if (socket_cliente == -1) {
             log_error(logger, "Error aceptando cliente");
+            continue;
         }
 
         t_args_server* args = malloc(sizeof(t_args_server));
@@ -19,15 +23,15 @@ void iniciar_servidor_memoria(t_log* logger, int puerto) {
         args->logger = logger;
 
         pthread_t hilo_cliente;
-        pthread_create(&hilo_cliente, NULL, atender_cliente, (void)args);
+        pthread_create(&hilo_cliente, NULL, atender_cliente, (void*)args);
         pthread_detach(hilo_cliente); 
     }
 }
 
-void atender_cliente(void* args) {
-    t_args_server* datos = (t_args_server) args;
+void* atender_cliente(void* args) {
+    t_args_server* datos = (t_args_server*) args;
     int socket_cliente = datos->socket_cliente;
-    t_log logger = datos->logger;
+    t_log* logger = datos->logger;
     free(datos); // ya copie los datos, puedo liberar
 
     while (1) {

@@ -1,4 +1,10 @@
 #include <memoria/include/operaciones_m.h>
+#include <stdlib.h>
+#include <commons/log.h>
+#include <string.h>
+#include <socket_utils.h>
+
+//logica de operacion que maneja Memoria
 
 t_list* crear_mock_list(){
     t_list* instrucciones = list_create();
@@ -8,4 +14,23 @@ t_list* crear_mock_list(){
     list_add(instrucciones,"EXIT");
 
     return instrucciones;
+}
+
+void manejar_iniciar_proceso(int socket_cliente, t_log* logger){
+    t_list* instrucciones = crear_mock_list();
+    int cantidad_instrucciones = list_size(instrucciones);
+
+
+    for (int i=0 ; i < cantidad_instrucciones; i++){
+        char* instruccion = list_get(instrucciones, i);
+        enviar_mensaje(instruccion[i], socket_cliente);
+        log_info(logger, "Envié instrucción: %s", instrucciones[i]);       
+    }
+    list_destroy_and_destroy_elements(instrucciones, free);
+}
+
+void manejar_espacio_libre(int socket_cliente, t_log* logger){
+    int espacio_mock = 2048; //valor mock
+    send(socket_cliente, &espacio_mock, sizeof(int), 0);
+    log_info(logger, "Respondí espacio libre: %d", espacio_mock);
 }
