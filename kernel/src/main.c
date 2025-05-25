@@ -11,7 +11,6 @@
 // Declaración global de logger
 t_log* logger;
 
-
 int main(int argc, char* argv[]) {
     // Inicialización del logger
     t_log_level nivel_log = LOG_LEVEL_INFO; // Por defecto
@@ -55,10 +54,6 @@ int main(int argc, char* argv[]) {
     int tiempo_suspension = config_get_int_value(config, "TIEMPO_SUSPENSION");
     char* log_level = config_get_string_value(config, "LOG_LEVEL");
 
-
-
-
-
     // Log de la configuración
     log_info(logger, "KERNEL arrancando...");
     log_info(logger, "IP_MEMORIA = %s", ip_memoria);
@@ -73,23 +68,20 @@ int main(int argc, char* argv[]) {
     log_info(logger, "TIEMPO_SUSPENSION = %d", tiempo_suspension);
     log_info(logger, "LOG_LEVEL = %s", log_level);
 
-
-
-
     // Conectarse con Memoria
     int conexion = crear_conexion(ip_memoria, puerto_memoria);
     if (conexion == -1) {
         log_error(logger, "Error al conectar con la memoria.");
         return EXIT_FAILURE;
     }
-    
+
     log_info(logger, "Conectado con MEMORIA (socket %d)", conexion);
     enviar_mensaje("Hola Memoria, soy KERNEL", conexion, logger);
 
     // Iniciar hilos para escuchar CPU e IO
     iniciar_hilos_escucha(puerto_io, puerto_dispatch, puerto_interrupt);
 
-    //un poco de hardcodeo para q no crasheee
+    // Esperar hasta tener conexión de dispatch
     while (kernel_ctx.socket_dispatch == -1) {
         usleep(1000);
     }
@@ -100,12 +92,12 @@ int main(int argc, char* argv[]) {
     // Crear procesos de prueba
     crear_proceso(1, 64);
 
+    // Recibir PCBs de prueba (simulación)
+    recibir_pcb(kernel_ctx.socket_dispatch, logger);
+    recibir_pcb(kernel_ctx.socket_dispatch, logger);
+
     // Quedarse vivo
     pause();
-
-
-    recibir_pcb(kernel_ctx.socket_dispatch, logger);
-    recibir_pcb(kernel_ctx.socket_dispatch, logger);
 
     // Cleanup
     config_destroy(config);

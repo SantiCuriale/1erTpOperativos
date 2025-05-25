@@ -26,5 +26,6 @@ void crear_proceso(int pid, int tamanio);
 void iniciar_planificadores();
 void enviar_pcb(t_pcb* pcb, int socket, t_log* logger);
 t_pcb* recibir_pcb(int socket, t_log* logger);
+t_pcb* recibir_pcb(int socket_cpu, t_log* logger);
 
 #endif // PLANIFICADOR_H

@@ -164,3 +164,52 @@ void iniciar_planificadores() {
     pthread_create(&hilo_pcp, NULL, planificador_corto_plazo, NULL);
     pthread_detach(hilo_pcp);
 }
+
+void enviar_pcb(t_pcb* pcb, int socket, t_log* logger) { 
+    int size = sizeof(int) * 3 + sizeof(estado_proceso_t); 
+    void* buffer = malloc(size); 
+    int offset = 0;
+    memcpy(buffer + offset, &pcb->pid, sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, &pcb->tamanio, sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, &pcb->program_counter, sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, &pcb->estado, sizeof(estado_proceso_t));
+
+    send(socket, buffer, size, 0);
+    log_info(logger, "KERNEL → CPU: Enviado PCB PID=%d", pcb->pid);
+
+    free(buffer);
+}
+
+t_pcb* recibir_pcb(int socket_cpu, t_log* logger) {
+    int size_buffer;
+    void* buffer = recibir_buffer(&size_buffer, socket_cpu);
+
+    if (buffer == NULL) {
+        log_error(logger, "Error al recibir el buffer del PCB.");
+        return NULL;
+    }
+
+    t_pcb* pcb = malloc(sizeof(t_pcb));
+    int offset = 0;
+
+    memcpy(&(pcb->pid), buffer + offset, sizeof(int));
+    offset += sizeof(int);
+
+    memcpy(&(pcb->tamanio), buffer + offset, sizeof(int));
+    offset += sizeof(int);
+
+    memcpy(&(pcb->program_counter), buffer + offset, sizeof(int));
+    offset += sizeof(int);
+
+    memcpy(&(pcb->estado), buffer + offset, sizeof(estado_proceso_t));
+    offset += sizeof(estado_proceso_t);
+
+    log_info(logger, "Se recibió PCB PID=%d, TAM=%d, PC=%d, ESTADO=%d",
+             pcb->pid, pcb->tamanio, pcb->program_counter, pcb->estado);
+
+    free(buffer);
+    return pcb;
+}
