@@ -17,6 +17,13 @@ t_log* logger;
 
 int main(int argc, char* argv[]) {
 
+    if (argc < 2) {
+        printf("Falta argumento: ./bin/cpu [identificador]\n");
+        return EXIT_FAILURE;
+    }
+
+    char* identificador = argv[1];
+
     logger = iniciar_logger("cpu.log","CPU",LOG_LEVEL_INFO);
 
     //leo config
@@ -26,6 +33,13 @@ int main(int argc, char* argv[]) {
     char* ip_kernel = config_get_string_value(config, "IP_KERNEL");
     int puerto_dispatch = config_get_int_value(config, "PUERTO_KERNEL_DISPATCH");
     int puerto_interrupt = config_get_int_value(config, "PUERTO_KERNEL_INTERRUPT");
+    
+    int entradas_tlb = config_get_int_value(config, "ENTRADAS_TLB");
+    char* reemplazo_tlb = config_get_string_value(config, "REEMPLAZO_TLB");
+
+    int entradas_cache = config_get_int_value(config, "ENTRADAS_CACHE");
+    char* reemplazo_cache = config_get_string_value(config, "REEMPLAZO_CACHE");
+    int retardo_cache = config_get_int_value(config, "RETARDO_CACHE");
 
     // Conexiones
     socket_memoria = crear_conexion(ip_memoria, puerto_memoria);

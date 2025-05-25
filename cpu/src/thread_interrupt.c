@@ -23,6 +23,7 @@ void* thread_interrupt(void* args){
         }
 
         if (op_code == DESALOJO){
+            log_info(logger, "## Llega interrupción al puerto Interrupt");
             interrupcion = true;
             log_info(logger, "Interrupt: se recibió DESALOJO, activando interrupción");
         } else {

@@ -1,12 +1,14 @@
 #include "cpu.h"
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <unistd.h>
 #include <protocolo.h>
 #include <op_code.h>
 #include <commons/log.h>
 #include <stdio.h>
 #include <netdb.h>
+
 
 t_pcb recibir_pcb(int socket_dispatch, t_log* logger){
     t_pcb pcb;
@@ -51,8 +53,9 @@ void enviar_pcb(t_pcb* pcb, int socket_dispatch) {
 }
 
 
-char* fetch(int socket_memoria, int program_counter, t_log* logger) {
+char* fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb pcb) {
     // Mando solicitud a Memoria
+    log_info(logger, "## PID: %d - FETCH - Program Counter: %d", pcb.pid, program_counter);
     enviar_mensaje((char*)&program_counter, socket_memoria, logger); 
     log_info(logger, "Pedido instrucción para PC=%d", program_counter);
 
@@ -70,21 +73,45 @@ char* fetch(int socket_memoria, int program_counter, t_log* logger) {
     return instruccion;
 }
 
-void decode_and_execute(char* instruccion, t_log* logger) {
-    log_info(logger, "Ejecutando: %s", instruccion);
+void decode_and_execute(char* instruccion, t_log* logger, t_pcb* pcb) {
+    char instruccion_copia[256];
+    strcpy(instruccion_copia, instruccion);
 
-    if (strcmp(instruccion, "NO_OP") == 0) {
-        sleep(1); // Simula hacer nada 1 segundo
-    }
-    else if (strcmp(instruccion, "EXIT") == 0) {
-        log_info(logger, "EXIT: Proceso terminado");
-        // Hay q avisar al Kernel
-    }
-    else if (strncmp(instruccion, "IO", 2) == 0) {
-        log_info(logger, "Simulando IO...");
-        // Podrías parsear el tiempo del IO y simularlo
-    }
+    char* comando = strtok(instruccion_copia, " ");
+    char* arg1 = strtok(NULL, " ");
+    char* arg2 = strtok(NULL, " ");
+
+    log_info(logger, "## PID: %d - Ejecutando: %s %s %s", pcb->pid, comando, arg1 ? arg1 : "", arg2 ? arg2 : "");
+
+    if (strcmp(comando, "NO_OP") == 0) {
+        sleep(1);
+    } 
+    else if (strcmp(comando, "GOTO") == 0 && arg1 != NULL) {
+        int nuevo_pc = atoi(arg1);
+        pcb->program_counter = nuevo_pc;
+        return; // no sumar 1 al final del ciclo
+    } 
+    else if (strcmp(comando, "EXIT") == 0) {
+        pcb->estado = ESTADO_EXIT;
+    } 
+    else if (strcmp(comando, "IO") == 0 && arg2 != NULL) {
+        pcb->estado = ESTADO_BLOCKED;
+        log_info(logger, "Simulando IO: %s %s", arg1, arg2);
+    } 
     else {
-        log_warning(logger, "Instrucción no reconocida: %s", instruccion);
+        log_warning(logger, "Instrucción desconocida: %s", comando);
     }
+}
+
+void traducir_direccion_logica(int dir_logica, int tam_pagina, int entradas_por_tabla, int niveles, t_log* logger) {
+    int nro_pagina = dir_logica / tam_pagina;
+    int desplazamiento = dir_logica % tam_pagina;
+
+    log_info(logger, "Dirección lógica: %d", dir_logica);
+    for (int nivel = 1; nivel <= niveles; nivel++) {
+        int entrada = (nro_pagina / (int)pow(entradas_por_tabla, niveles - nivel)) % entradas_por_tabla;
+        log_info(logger, "Nivel %d - Entrada: %d", nivel, entrada);
+    }
+
+    log_info(logger, "Desplazamiento: %d", desplazamiento);
 }

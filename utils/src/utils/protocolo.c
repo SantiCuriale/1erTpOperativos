@@ -142,7 +142,7 @@ void enviar_peticion_IO(t_peticion_io* peticion,int socket_IO){
 
 t_peticion_io recibir_peticion_IO(int socket_cliente){
 	int tamanio;
-	void* buffer = recibir_buffer(tamanio,socket_cliente);
+	void* buffer = recibir_buffer(&tamanio ,socket_cliente);
 
 	t_peticion_io peticion;	
 	int desplazamiento = 0;

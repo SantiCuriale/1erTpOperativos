@@ -30,12 +30,15 @@ void* thread_dispatch(void* args){
 
 
         while (!interrupcion){
-            char* instruccion = fetch(socket_memoria, pcb.program_counter, logger);
+            char* instruccion = fetch(socket_memoria, pcb.program_counter, logger, pcb);
             if (instruccion == NULL) break;
         
-            decode_and_execute(instruccion, logger);
-            pcb.program_counter++;
-            free(instruccion);
+            decode_and_execute(instruccion, logger, &pcb);
+
+            if (strcmp(instruccion, "GOTO") != 0) {
+                pcb.program_counter++;
+            }       
+
 
             log_info(logger, "Cerro el Hilo Dispatch");
         

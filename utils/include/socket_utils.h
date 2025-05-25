@@ -28,7 +28,6 @@ int esperar_cliente(int servidor_fd, t_log* logger);
 
 int crear_conexion(char* ip, int puerto);
 
-void enviar_mensaje(char* mensaje, int socket_cliente);
 
 
 

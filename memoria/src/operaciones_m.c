@@ -1,7 +1,8 @@
-#include <memoria/include/operaciones_m.h>
+#include "operaciones_m.h"
 #include <stdlib.h>
 #include <commons/log.h>
 #include <string.h>
+#include <commons/collections/list.h>
 #include <socket_utils.h>
 
 //logica de operacion que maneja Memoria
