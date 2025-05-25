@@ -23,5 +23,6 @@ t_list* crear_mock_list();
 
 void manejar_iniciar_proceso(int socket_cliente, t_log* logger);
 void manejar_espacio_libre(int socket_cliente, t_log* logger);
+void manejar_fetch(int socket_cliente, t_log* logger);
 
 #endif

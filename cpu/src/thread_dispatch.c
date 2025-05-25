@@ -49,7 +49,7 @@ void* thread_dispatch(void* args){
         pcb.estado = ESTADO_READY;
 
         log_info(logger, "Devolviendo PCB a Kernel...");
-        enviar_pcb(&pcb, socket_dispatch);
+        enviar_pcb(&pcb, socket_dispatch, logger);
 
         interrupcion = false;
 

@@ -9,48 +9,91 @@
 #include <stdio.h>
 #include <netdb.h>
 
+void* serializar_pcb(t_pcb* pcb, int* size) {
+    int tam = sizeof(int) * 3 + sizeof(estado_proceso_t);
+    void* buffer = malloc(tam);
+    int offset = 0;
 
-t_pcb recibir_pcb(int socket_dispatch, t_log* logger){
+    memcpy(buffer + offset, &(pcb->pid), sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, &(pcb->tamanio), sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, &(pcb->program_counter), sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, &(pcb->estado), sizeof(estado_proceso_t));
+    offset += sizeof(estado_proceso_t);
+
+    *size = tam;
+    return buffer;
+}
+
+// Función auxiliar: deserializar PCB
+t_pcb deserializar_pcb(void* buffer) {
     t_pcb pcb;
+    int offset = 0;
 
-    int buffer[2];
-    recv(socket_dispatch, buffer, sizeof(buffer), MSG_WAITALL);
+    memcpy(&(pcb.pid), buffer + offset, sizeof(int));
+    offset += sizeof(int);
 
-    pcb.pid = buffer[0];
-    pcb.program_counter = buffer[1];
+    memcpy(&(pcb.tamanio), buffer + offset, sizeof(int));
+    offset += sizeof(int);
 
-    log_info(logger, "Recibí PCB: PID=%d, PC=%d", pcb.pid, pcb.program_counter);
+    memcpy(&(pcb.program_counter), buffer + offset, sizeof(int));
+    offset += sizeof(int);
+
+    memcpy(&(pcb.estado), buffer + offset, sizeof(estado_proceso_t));
 
     return pcb;
 }
 
-void enviar_pcb(t_pcb* pcb, int socket_dispatch) {
+
+t_pcb recibir_pcb(int socket_dispatch, t_log* logger){
+    int size;
+
+    int cod_op = recibir_operacion(socket_dispatch, logger);
+
+    if (cod_op != EJECUTAR_CONTEXTO) {
+        log_error(logger, "Código inesperado recibido en CPU: %d", cod_op);
+        t_pcb pcb_error = { .pid = -1, .program_counter = 0, .estado = ESTADO_NEW };
+        return pcb_error;
+    }
+
+    void* buffer = recibir_buffer(&size, socket_dispatch);
+
+    if (buffer == NULL) {
+        log_error(logger, "CPU: Error al recibir buffer del PCB");
+        t_pcb pcb_error = { .pid = -1, .program_counter = 0, .estado = ESTADO_NEW };
+        return pcb_error;
+    }
+
+    t_pcb pcb = deserializar_pcb(buffer);
+    free(buffer);
+
+    log_info(logger, "Recibí PCB: PID=%d, PC=%d, ESTADO=%d", pcb.pid, pcb.program_counter, pcb.estado);
+    return pcb;
+}
+
+
+void enviar_pcb(t_pcb* pcb, int socket_dispatch, t_log* logger) {
+    int size;
+    void* buffer = serializar_pcb(pcb, &size); // usamos la función correcta
+
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = DEVOLVER_CONTEXTO;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = size;
+    paquete->buffer->stream = buffer;
 
-    t_buffer* buffer = malloc(sizeof(t_buffer));
-    buffer->size = sizeof(int) * 3 + sizeof(estado_proceso_t);
-    buffer->stream = malloc(buffer->size);
+    int total_bytes = size + sizeof(int) * 2;
+    void* a_enviar = serializar_paquete(paquete, total_bytes);
+    send(socket_dispatch, a_enviar, total_bytes, 0);
 
-    int offset = 0;
-    memcpy(buffer->stream + offset, &(pcb->pid), sizeof(int));
-    offset += sizeof(int);
-    int tamanio_fake = 64; // O un valor que kernel use — solo por compatibilidad
-    memcpy(buffer->stream + offset, &tamanio_fake, sizeof(int));
-    offset += sizeof(int);
-    memcpy(buffer->stream + offset, &(pcb->program_counter), sizeof(int));
-    offset += sizeof(int);
-    memcpy(buffer->stream + offset, &(pcb->estado), sizeof(estado_proceso_t));
-
-    paquete->buffer = buffer;
-
-    int bytes = buffer->size + 2 * sizeof(int);
-    void* a_enviar = serializar_paquete(paquete, bytes);
-    send(socket_dispatch, a_enviar, bytes, 0);
+    log_info(logger, "CPU → Kernel: PCB PID=%d devuelto con estado %d", pcb->pid, pcb->estado);
 
     free(a_enviar);
     eliminar_paquete(paquete);
 }
+
 
 
 char* fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb pcb) {

@@ -6,11 +6,11 @@
 #include <commons/log.h>
 #include <string.h>
 #include <unistd.h>
-#include "threads_kernel.h"  // Estructuras globales y contexto del kernel
+#include <threads_kernel.h>  // Estructuras globales y contexto del kernel
 #include "planificador.h"
-#include "protocolo.h"       // serialización del PCB
-#include "socket_utils.h"
-#include "op_code.h"
+#include <protocolo.h>    // serialización del PCB
+#include <socket_utils.h>
+#include <op_code.h>
 
 extern t_log* logger;
 

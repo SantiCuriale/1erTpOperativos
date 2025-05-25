@@ -11,15 +11,21 @@ typedef enum {
     ESTADO_BLOCKED,
     ESTADO_EXIT
 } estado_proceso_t;
+
 typedef struct {
     int pid;
+    int tamanio;
     int program_counter;
     estado_proceso_t estado;
 } t_pcb;
 
+t_pcb deserializar_pcb(void* buffer);
+
+void* serializar_pcb(t_pcb* pcb, int* size);
+
 t_pcb recibir_pcb(int socket_dispatch, t_log* logger);
 
-void enviar_pcb(t_pcb* pcb, int socket_dispatch);
+void enviar_pcb(t_pcb* pcb, int socket_dispatch, t_log* logger);
 
 char* fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb pcb);
 

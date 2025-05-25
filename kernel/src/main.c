@@ -5,8 +5,8 @@
 #include <commons/log.h>
 #include <socket_utils.h>
 #include <protocolo.h>
-#include "threads_kernel.h"
-#include "planificador.h"
+#include <threads_kernel.h>
+#include <planificador.h>
 
 // Declaración global de logger
 t_log* logger;
@@ -90,10 +90,9 @@ int main(int argc, char* argv[]) {
     iniciar_planificadores();
 
     // Crear procesos de prueba
-    crear_proceso(1, 64);
+    crear_proceso(8, 16);
 
     // Recibir PCBs de prueba (simulación)
-    recibir_pcb(kernel_ctx.socket_dispatch, logger);
     recibir_pcb(kernel_ctx.socket_dispatch, logger);
 
     // Quedarse vivo
