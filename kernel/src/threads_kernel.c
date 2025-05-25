@@ -14,6 +14,7 @@ t_contexto_kernel kernel_ctx = {
 
 // variable global 
 
+
 void* thread_escucha_modulo(void* args){
     t_args_escucha* data = (t_args_escucha*) args;
 
@@ -60,4 +61,25 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
     args_interrupt->logger = kernel_ctx.logger;
     pthread_create(&hilo_interrupt, NULL, thread_escucha_modulo, (void*) args_interrupt);
 
+}
+
+void* escuchar_io(void* args) {
+while (1) {
+int cod_op = recibir_operacion(kernel_ctx.socket_io, kernel_ctx.logger);
+    if (cod_op == FIN_IO) {
+        int pid;
+        recv(kernel_ctx.socket_io, &pid, sizeof(int), MSG_WAITALL);
+        log_info(kernel_ctx.logger, "[IO] Proceso PID=%d finalizó IO, lo pasamos a READY", pid);
+
+        // Acá deberías buscar el PCB y pasarlo a READY, por ahora solo logeamos
+        // En una implementación real: buscar PCB, cambiar estado, encolar en READY, etc.
+
+    } else if (cod_op == -1) {
+        log_error(kernel_ctx.logger, "[IO] Se cerró la conexión con IO");
+        break;
+    } else {
+        log_warning(kernel_ctx.logger, "[IO] Código de operación desconocido: %d", cod_op);
+    }
+}
+return NULL;
 }
