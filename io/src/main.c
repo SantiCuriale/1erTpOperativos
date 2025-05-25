@@ -44,14 +44,14 @@ int main(int argc, char* argv[]) {
     log_info(logger, "IP KERNEL: %s", ip_kernel);
     log_info(logger, "PUERTO KERNEL: %d", puerto_kernel);
     
-    enviar_mensaje("hola kernel, soy io", conexion, logger);
+
     enviar_mensaje(nombre_dispositivo,conexion,logger); // handshake inicia, mando el nombre del dispositivo 
 
     while (1) {
     int cod_op = recibir_operacion(conexion, logger);
     switch (cod_op) {
         case SOLICITUD_IO: {
-             t_peticion_io peticion = recibir_peticion_IO(conexion);
+                t_peticion_io peticion = recibir_peticion_IO(conexion);
 
                 t_args_io* args = malloc(sizeof(t_args_io));
                 args->pid = peticion.pid;

@@ -24,7 +24,7 @@ int main(int argc, char* argv[]) {
 
     char* identificador = argv[1];
 
-    logger = iniciar_logger("cpu.log","CPU",LOG_LEVEL_INFO);
+    logger = iniciar_logger("cpu.log","CPU", LOG_LEVEL_INFO);
 
     //leo config
     t_config* config = leer_config("configC.cfg", logger);

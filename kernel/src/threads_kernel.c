@@ -2,6 +2,7 @@
 #include <socket_utils.h>
 #include <stdlib.h>
 #include <string.h>
+#include <kernel_io.h>
 
 t_contexto_kernel kernel_ctx = {
     .socket_io = -1,
@@ -41,7 +42,7 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
     args_io->socket_destino = &kernel_ctx.socket_io;
     args_io->lock = &kernel_ctx.lock_io;
     args_io->logger = kernel_ctx.logger;
-    pthread_create(&hilo_io, NULL, thread_escucha_modulo, (void*) args_io);
+    pthread_create(&hilo_io, NULL, thread_escucha_io, (void*) args_io);
 
     // DISPATCH
     t_args_escucha* args_dispatch = malloc(sizeof(t_args_escucha));
@@ -63,23 +64,49 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
 
 }
 
-void* escuchar_io(void* args) {
-while (1) {
-int cod_op = recibir_operacion(kernel_ctx.socket_io, kernel_ctx.logger);
-    if (cod_op == FIN_IO) {
-        int pid;
-        recv(kernel_ctx.socket_io, &pid, sizeof(int), MSG_WAITALL);
-        log_info(kernel_ctx.logger, "[IO] Proceso PID=%d finalizó IO, lo pasamos a READY", pid);
+void* thread_escucha_io(void* args) {
+    t_args_escucha* data = (t_args_escucha*) args;
 
-        // Acá deberías buscar el PCB y pasarlo a READY, por ahora solo logeamos
-        // En una implementación real: buscar PCB, cambiar estado, encolar en READY, etc.
+    log_info(data->logger, "[%s] Escuchando en el puerto %d", data->nombre, data->puerto);
 
-    } else if (cod_op == -1) {
-        log_error(kernel_ctx.logger, "[IO] Se cerró la conexión con IO");
-        break;
-    } else {
-        log_warning(kernel_ctx.logger, "[IO] Código de operación desconocido: %d", cod_op);
+    // 1. Iniciar servidor y esperar conexión
+    int servidor = iniciar_servidor(data->puerto, data->logger);
+    int cliente = esperar_cliente(servidor, data->logger);
+
+    log_info(data->logger, "[%s] Cliente conectado en socket %d", data->nombre, cliente);
+
+    // 2. Guardar socket en kernel_ctx
+    pthread_mutex_lock(data->lock);
+    *(data->socket_destino) = cliente;
+    pthread_mutex_unlock(data->lock);
+
+    //codigo faltante:
+
+
+    // 3. Escuchar mensajes de IO
+    while (1) {
+        int cod_op = recibir_operacion(cliente, data->logger);
+
+        if (cod_op != NULL){
+            enviar_a_io(5, 10);
+        }
+
+        if (cod_op == FIN_IO) {
+            int pid;
+            recv(cliente, &pid, sizeof(int), MSG_WAITALL);
+            log_info(data->logger, "[%s] Proceso PID=%d finalizó IO, pasarlo a READY", data->nombre, pid);
+
+            // FUTURO: buscar PCB, cambiar estado y mover a READY
+        }
+        else if (cod_op == -1) {
+            log_error(data->logger, "[%s] Se cerró la conexión con IO", data->nombre);
+            break;
+        }
+        else {
+            log_warning(data->logger, "[%s] Código de operación desconocido: %d", data->nombre, cod_op);
+        }
     }
-}
-return NULL;
+
+    free(data);
+    return NULL;
 }

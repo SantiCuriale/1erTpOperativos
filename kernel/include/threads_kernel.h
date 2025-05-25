@@ -27,6 +27,7 @@ typedef struct {
     t_log* logger;
 } t_args_escucha;
 
+void* thread_escucha_io(void* args);
 void* thread_escucha_modulo(void* args);
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt);
 #endif
