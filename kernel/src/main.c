@@ -80,10 +80,10 @@ int main(int argc, char* argv[]) {
 
     // Crear procesos de prueba
     crear_proceso(1, 64);
-    crear_proceso(2, 128);
 
     // Quedarse vivo
     pause();
+
 
     recibir_pcb(kernel_ctx.socket_dispatch, logger);
     recibir_pcb(kernel_ctx.socket_dispatch, logger);

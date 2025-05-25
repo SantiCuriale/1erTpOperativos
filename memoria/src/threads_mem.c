@@ -1,6 +1,7 @@
-#include <threads_mem.h>
+#include "threads_mem.h"
 #include <operaciones_m.h>
 #include <socket_utils.h>
+#include <commons/log.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -35,8 +36,9 @@ void* atender_cliente(void* args) {
     free(datos); // ya copie los datos, puedo liberar
 
     while (1) {
+        
         int cod_op = recibir_operacion(socket_cliente, logger);
-
+        
         switch (cod_op) {
             case INICIAR_PROCESO:
                 manejar_iniciar_proceso(socket_cliente, logger);
@@ -44,6 +46,10 @@ void* atender_cliente(void* args) {
 
             case CONSULTAR_ESPACIO_LIBRE:
                 manejar_espacio_libre(socket_cliente, logger);
+                break;
+
+            case MENSAJE:
+                manejar_fetch(socket_cliente, logger);
                 break;
 
             case -1:

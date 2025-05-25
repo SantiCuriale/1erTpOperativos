@@ -35,3 +35,12 @@ void manejar_espacio_libre(int socket_cliente, t_log* logger){
     send(socket_cliente, &espacio_mock, sizeof(int), 0);
     log_info(logger, "Respondí espacio libre: %d", espacio_mock);
 }
+
+void manejar_fetch(int socket_cliente, t_log* logger) {
+    int pc;
+    recv(socket_cliente, &pc, sizeof(int), 0); // recibís el PC
+    char* instruccion = strdup("NO_OP"); // respuesta mockeada
+    enviar_mensaje(instruccion, socket_cliente, logger);
+    log_info(logger, "Envié instrucción para PC=%d: %s", pc, instruccion);
+    free(instruccion);
+}

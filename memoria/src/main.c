@@ -7,11 +7,12 @@
 #include <commons/log.h>
 #include <pthread.h>
 #include <stdlib.h>
+#include "threads_mem.h"
 
 //inicia logger, lee config, levanta servidor
 
- t_log* logger;  // Logger global
- t_config* config;
+t_log* logger;  // Logger global
+t_config* config;
 
 
 int main(int argc, char* argv[]){
@@ -20,7 +21,10 @@ int main(int argc, char* argv[]){
 	config = leer_config("configM.cfg", logger);
 
 	int puerto_memoria = config_get_int_value(config, "PUERTO_MEMORIA");
-	iniciar_servidor(puerto_memoria, logger);
+
+	iniciar_servidor_memoria(logger, puerto_memoria);
+
+	
 
 	return EXIT_SUCCESS;
 }
@@ -59,32 +63,6 @@ int main(int argc, char* argv[]){
 	// por ahora solo escucha un cliente a la vez, lo proximo seria implementar hilos para q escuche a varios
 
     /*t_list* lista;
-	while (1) {
-		int cod_op = recibir_operacion(cliente_kernel,logger);
-		log_info(logger, "Código de operación recibido: %d", cod_op);
-		switch (cod_op) {
-		case MENSAJE:
-			recibir_mensaje(cliente_kernel,logger);
-			break;
-		case PAQUETE:
-			lista = recibir_paquete(cliente_kernel);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, iterator);  // sin cast, ya es del tipo correcto
-			break;
-		case INICIAR_PROCESO:
-		case FINALIZAR_PROCESO:
-		case SUSPENDER_PROCESO:
-		case LEER_PAGINA:
-		case ESCRIBIR_PAGINA:
-		case OBTENER_MARCO:
-		case MEMORY_DUMP:
-		case -1:
-			log_error(logger,"El cliente se desconecto. Terminando servidor");
-			return EXIT_FAILURE;
-		default:
-			log_warning(logger,"Operacion desconocida");
-			break;
-		}
 	}*/
 //  	return EXIT_SUCCESS;
 //  }

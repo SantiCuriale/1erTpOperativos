@@ -56,11 +56,12 @@ void enviar_pcb(t_pcb* pcb, int socket_dispatch) {
 char* fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb pcb) {
     // Mando solicitud a Memoria
     log_info(logger, "## PID: %d - FETCH - Program Counter: %d", pcb.pid, program_counter);
-    enviar_mensaje((char*)&program_counter, socket_memoria, logger); 
+    enviar_mensaje((char*)&program_counter, socket_memoria, logger);
     log_info(logger, "Pedido instrucción para PC=%d", program_counter);
 
     // Recibo instrucción
     int cod_op = recibir_operacion(socket_memoria, logger);
+
     if (cod_op != MENSAJE) {
         log_error(logger, "Esperaba MENSAJE, recibí otro código: %d", cod_op);
         return NULL;
@@ -85,19 +86,19 @@ void decode_and_execute(char* instruccion, t_log* logger, t_pcb* pcb) {
 
     if (strcmp(comando, "NO_OP") == 0) {
         sleep(1);
-    } 
+    }
     else if (strcmp(comando, "GOTO") == 0 && arg1 != NULL) {
         int nuevo_pc = atoi(arg1);
         pcb->program_counter = nuevo_pc;
         return; // no sumar 1 al final del ciclo
-    } 
+    }
     else if (strcmp(comando, "EXIT") == 0) {
         pcb->estado = ESTADO_EXIT;
-    } 
+    }
     else if (strcmp(comando, "IO") == 0 && arg2 != NULL) {
         pcb->estado = ESTADO_BLOCKED;
         log_info(logger, "Simulando IO: %s %s", arg1, arg2);
-    } 
+    }
     else {
         log_warning(logger, "Instrucción desconocida: %s", comando);
     }
