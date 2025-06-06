@@ -105,24 +105,37 @@ char* fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb pcb) {
     // Recibo instrucción
     int cod_op = recibir_operacion(socket_memoria, logger);
 
-    int size;
-    char* instruccion = recibir_buffer(&size, socket_memoria);
-
-    log_info(logger, "Instrucción recibida: %s", instruccion);
-    return instruccion;
+    log_info(logger, "Instrucción recibida: %s", parametros);
+    return cod_op;
 }
 
-void decode_and_execute(int cod_op, t_log* logger, t_pcb* pcb) {
+void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb) {
 
     log_info(logger, "## PID: %d - Ejecutando: %s %s %s", pcb->pid, cod_op , );
 
     switch (cod_op) {
         case NOOP: {
-                
+            int cantidad = recibir_instruccion_con_int(socket);
+            for (int i = 0; i < cantidad; i++) {
+            usleep(5);
+            }
+            log_info(logger, "## PID: %d - Ejecutando: %s - %d ", pcb->pid, cod_op , cantidad);
+            break;
+        }        
+        case GOTO: {
+            int pc_nuevo = recibir_instruccion_con_int(socket);
+
         }
-        
+        case READ: {
+            // t_instruc_read soli = recibir_instruc_read(socket);
+
+        }
+        case WRITE: {
+            
+        }
+
         default:
-            log_warning(logger, "Operacion desconocida en IO");
+            log_warning(logger, "Instruccion desconocida");
             break;
     }
 

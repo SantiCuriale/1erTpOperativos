@@ -9,6 +9,7 @@ typedef enum {
     SOLICITUD_IO,
     FIN_IO,
     NOOP,
+    GOTO,
     
 
 

@@ -261,4 +261,35 @@ void *serializar_instruct_write(t_instruc_write *peticion)
 	return buffer;
 }
 
+void enviar_instruccion_con_int(op_code codigo, int valor, int socket) {
+    void* stream = malloc(sizeof(int));
+    memcpy(stream, &valor, sizeof(int));
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = codigo;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = sizeof(int);
+    paquete->buffer->stream = stream;
+
+    int size_total = sizeof(op_code) + sizeof(int) + sizeof(int); // op_code + buffer.size + int
+    void* paquete_serializado = serializar_paquete(paquete, size_total);
+
+    send(socket, paquete_serializado, size_total, 0);
+
+    free(paquete_serializado);
+    free(stream);
+    eliminar_paquete(paquete);
+}
+
+int recibir_instruccion_con_int(int socket) {
+    int size;
+    void* buffer = recibir_buffer(&size, socket);
+
+    int valor;
+    memcpy(&valor, buffer, sizeof(int));
+
+    free(buffer);
+    return valor;
+}
+
 
