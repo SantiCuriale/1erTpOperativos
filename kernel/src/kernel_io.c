@@ -18,3 +18,4 @@ if (kernel_ctx.socket_io == -1) {
 log_info(kernel_ctx.logger, "[IO] Enviando petición IO: PID=%d Tiempo=%d ms", pid, tiempo_io);
 enviar_peticion_IO(&peticion, kernel_ctx.socket_io);
 }
+

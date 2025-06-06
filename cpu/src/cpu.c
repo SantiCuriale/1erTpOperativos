@@ -105,11 +105,6 @@ char* fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb pcb) {
     // Recibo instrucción
     int cod_op = recibir_operacion(socket_memoria, logger);
 
-    if (cod_op != MENSAJE) {
-        log_error(logger, "Esperaba MENSAJE, recibí otro código: %d", cod_op);
-        return NULL;
-    }
-
     int size;
     char* instruccion = recibir_buffer(&size, socket_memoria);
 
@@ -117,34 +112,21 @@ char* fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb pcb) {
     return instruccion;
 }
 
-void decode_and_execute(char* instruccion, t_log* logger, t_pcb* pcb) {
-    char instruccion_copia[256];
-    strcpy(instruccion_copia, instruccion);
+void decode_and_execute(int cod_op, t_log* logger, t_pcb* pcb) {
 
-    char* comando = strtok(instruccion_copia, " ");
-    char* arg1 = strtok(NULL, " ");
-    char* arg2 = strtok(NULL, " ");
+    log_info(logger, "## PID: %d - Ejecutando: %s %s %s", pcb->pid, cod_op , );
 
-    log_info(logger, "## PID: %d - Ejecutando: %s %s %s", pcb->pid, comando, arg1 ? arg1 : "", arg2 ? arg2 : "");
+    switch (cod_op) {
+        case NOOP: {
+                
+        }
+        
+        default:
+            log_warning(logger, "Operacion desconocida en IO");
+            break;
+    }
 
-    if (strcmp(comando, "NO_OP") == 0) {
-        sleep(1);
-    }
-    else if (strcmp(comando, "GOTO") == 0 && arg1 != NULL) {
-        int nuevo_pc = atoi(arg1);
-        pcb->program_counter = nuevo_pc;
-        return; // no sumar 1 al final del ciclo
-    }
-    else if (strcmp(comando, "EXIT") == 0) {
-        pcb->estado = ESTADO_EXIT;
-    }
-    else if (strcmp(comando, "IO") == 0 && arg2 != NULL) {
-        pcb->estado = ESTADO_BLOCKED;
-        log_info(logger, "Simulando IO: %s %s", arg1, arg2);
-    }
-    else {
-        log_warning(logger, "Instrucción desconocida: %s", comando);
-    }
+
 }
 
 void traducir_direccion_logica(int dir_logica, int tam_pagina, int entradas_por_tabla, int niveles, t_log* logger) {

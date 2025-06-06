@@ -8,14 +8,16 @@ typedef enum {
     SUSPENDER_PROCESO,
     SOLICITUD_IO,
     FIN_IO,
+    NOOP,
+    
 
 
     DESALOJO,
     EJECUTAR_CONTEXTO,
     DEVOLVER_CONTEXTO,
 
-    LEER_PAGINA,
-    ESCRIBIR_PAGINA,
+    READ,
+    WRITE,
     OBTENER_MARCO,
     MEMORY_DUMP,
 
@@ -35,5 +37,17 @@ typedef struct {
     int pid;
     int tiempo_io;
 } t_peticion_io;
+
+typedef struct {
+    int direccion;
+    char* datos;
+} t_instruc_write;
+
+typedef struct {
+    int direccion;
+    int tamanio;
+} t_instruc_read;
+
+
 
 #endif

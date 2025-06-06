@@ -7,12 +7,14 @@
 
 //logica de operacion que maneja Memoria
 
+t_peticion_io* peticionIO;
+
 t_list* crear_mock_list(){
     t_list* instrucciones = list_create();
 
-    list_add(instrucciones,"IO PANTALLA 5000");
-    list_add(instrucciones,"NO_OP 1");
-    list_add(instrucciones,"EXIT");
+    list_add(instrucciones,  );
+    list_add(instrucciones, NOOP );
+    list_add(instrucciones, SYSCALL_EXIT );
 
     return instrucciones;
 }
