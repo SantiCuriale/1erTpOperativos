@@ -105,13 +105,10 @@ char* fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb pcb) {
     // Recibo instrucción
     int cod_op = recibir_operacion(socket_memoria, logger);
 
-    log_info(logger, "Instrucción recibida: %s", parametros);
     return cod_op;
 }
 
 void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb) {
-
-    log_info(logger, "## PID: %d - Ejecutando: %s %s %s", pcb->pid, cod_op , );
 
     switch (cod_op) {
         case NOOP: {

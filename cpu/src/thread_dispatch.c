@@ -33,7 +33,7 @@ void* thread_dispatch(void* args){
             char* instruccion = fetch(socket_memoria, pcb.program_counter, logger, pcb);
             if (instruccion == NULL) break;
         
-            decode_and_execute(instruccion, logger, &pcb);
+            decode_and_execute(instruccion,socket_memoria, logger, &pcb);
 
             if (strcmp(instruccion, "GOTO") != 0) {
                 pcb.program_counter++;

@@ -261,7 +261,8 @@ void *serializar_instruct_write(t_instruc_write *peticion)
 	return buffer;
 }
 
-void enviar_instruccion_con_int(op_code codigo, int valor, int socket) {
+void enviar_instruccion_con_int(op_code codigo, int valor, int socket) 
+{
     void* stream = malloc(sizeof(int));
     memcpy(stream, &valor, sizeof(int));
 
@@ -281,7 +282,8 @@ void enviar_instruccion_con_int(op_code codigo, int valor, int socket) {
     eliminar_paquete(paquete);
 }
 
-int recibir_instruccion_con_int(int socket) {
+int recibir_instruccion_con_int(int socket) 
+{
     int size;
     void* buffer = recibir_buffer(&size, socket);
 

@@ -54,5 +54,20 @@ void enviar_peticion_IO(t_peticion_io* peticion,int socket_IO);
 
 t_peticion_io recibir_peticion_IO(int socket_cliente);
 
+t_instruc_read recibir_instruc_read(int socket_cliente);
+
+void enviar_instruct_read(t_instruc_read *peticion, int socket_cpu);
+
+void *serializar_instruct_read(t_instruc_read *peticion);
+
+t_instruc_write recibir_instruc_write(int socket_cliente);
+
+void enviar_instruct_write(t_instruc_write *peticion, int socket_cpu);
+
+void *serializar_instruct_write(t_instruc_write *peticion);
+
+void enviar_instruccion_con_int(op_code codigo, int valor, int socket);
+
+int recibir_instruccion_con_int(int socket);
 
 #endif

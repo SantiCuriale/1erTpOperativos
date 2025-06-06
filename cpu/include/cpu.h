@@ -29,6 +29,6 @@ void enviar_pcb(t_pcb* pcb, int socket_dispatch, t_log* logger);
 
 char* fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb pcb);
 
-void decode_and_execute(char* instruccion, t_log* logger, t_pcb* pcb);
+void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb);
 
 #endif

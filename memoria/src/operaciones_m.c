@@ -12,7 +12,7 @@ t_peticion_io* peticionIO;
 t_list* crear_mock_list(){
     t_list* instrucciones = list_create();
 
-    list_add(instrucciones,  );
+    list_add(instrucciones, NOOP );
     list_add(instrucciones, NOOP );
     list_add(instrucciones, SYSCALL_EXIT );
 
@@ -38,10 +38,23 @@ void manejar_espacio_libre(int socket_cliente, t_log* logger){
     log_info(logger, "Respondí espacio libre: %d", espacio_mock);
 }
 
+// ejemplo 
+
+void enviar_instruccion_a_cpu(int socket_cpu, t_log* logger) {
+    int cantidad = 3; // Por ejemplo, NOOP 3
+    enviar_instruccion_con_int(NOOP, cantidad, socket_cpu);
+    log_info(logger, "Le envié a CPU: NO_OP %d", cantidad);
+}
+
+//
+
 void manejar_fetch(int socket_cliente, t_log* logger) {
     int pc;
     recv(socket_cliente, &pc, sizeof(int), 0); // recibís el PC
     char* instruccion = strdup("NO_OP"); // respuesta mockeada
+
+    enviar_instruccion_a_cpu(socket_cliente,logger);
+
     enviar_mensaje(instruccion, socket_cliente, logger);
     log_info(logger, "Envié instrucción para PC=%d: %s", pc, instruccion);
     free(instruccion);
