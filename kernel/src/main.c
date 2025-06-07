@@ -13,6 +13,13 @@ t_log* logger;
 
 int main(int argc, char* argv[]) {
     // Inicialización del logger
+
+
+    if (argc < 2) {
+        printf("Falta argumento: ./bin/kernel [archivo_pseudocodigo]\n , [tamanio_proceso]\n");
+        return EXIT_FAILURE;
+    }
+
     t_log_level nivel_log = LOG_LEVEL_INFO; // Por defecto
     logger = iniciar_logger("kernel.log", "KERNEL", nivel_log); // Inicialización provisional
 
@@ -53,20 +60,6 @@ int main(int argc, char* argv[]) {
     int estimacion_inicial = config_get_int_value(config, "ESTIMACION_INICIAL");
     int tiempo_suspension = config_get_int_value(config, "TIEMPO_SUSPENSION");
     char* log_level = config_get_string_value(config, "LOG_LEVEL");
-
-    // Log de la configuración
-    log_info(logger, "KERNEL arrancando...");
-    log_info(logger, "IP_MEMORIA = %s", ip_memoria);
-    log_info(logger, "PUERTO_MEMORIA = %d", puerto_memoria);
-    log_info(logger, "PUERTO_DISPATCH = %d", puerto_dispatch);
-    log_info(logger, "PUERTO_INTERRUPT = %d", puerto_interrupt);
-    log_info(logger, "PUERTO_IO = %d", puerto_io);
-    log_info(logger, "PLANIFICACION = %s", planificacion);
-    log_info(logger, "INGRESO_READY = %s", ingreso_ready);
-    log_info(logger, "ALFA = %s", alfa);
-    log_info(logger, "ESTIMACION INICIAL = %d", estimacion_inicial);
-    log_info(logger, "TIEMPO_SUSPENSION = %d", tiempo_suspension);
-    log_info(logger, "LOG_LEVEL = %s", log_level);
 
     // Conectarse con Memoria
     int conexion = crear_conexion(ip_memoria, puerto_memoria);
