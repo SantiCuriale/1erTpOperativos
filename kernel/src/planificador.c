@@ -41,24 +41,24 @@ void* serializar_pcb(t_pcb* pcb, int* size) {
     memcpy(buffer + offset, &(pcb->program_counter), sizeof(int));
     offset += sizeof(int);
     memcpy(buffer + offset, &(pcb->estado), sizeof(estado_proceso_t));
-    offset += sizeof(estado_proceso_t);
 
     *size = tam;
     return buffer;
 }
 
+
 // Función auxiliar: deserializar PCB
-t_pcb* deserializar_pcb(void* buffer) {
-    t_pcb* pcb = malloc(sizeof(t_pcb));
+t_pcb deserializar_pcb(void* buffer) {
+    t_pcb pcb;
     int offset = 0;
 
-    memcpy(&(pcb->pid), buffer + offset, sizeof(int));
+    memcpy(&(pcb.pid), buffer + offset, sizeof(int));
     offset += sizeof(int);
-    memcpy(&(pcb->tamanio), buffer + offset, sizeof(int));
+    memcpy(&(pcb.tamanio), buffer + offset, sizeof(int));
     offset += sizeof(int);
-    memcpy(&(pcb->program_counter), buffer + offset, sizeof(int));
+    memcpy(&(pcb.program_counter), buffer + offset, sizeof(int));
     offset += sizeof(int);
-    memcpy(&(pcb->estado), buffer + offset, sizeof(estado_proceso_t));
+    memcpy(&(pcb.estado), buffer + offset, sizeof(estado_proceso_t));
 
     return pcb;
 }
@@ -118,14 +118,14 @@ void* planificador_corto_plazo(void* args) {
         if (cod_op == DEVOLVER_CONTEXTO) {
             int tamanio;
             void* buffer_recibido = recibir_buffer(&tamanio, kernel_ctx.socket_dispatch);
-            t_pcb* pcb_devuelto = deserializar_pcb(buffer_recibido);
-            log_info(logger, "[PCP] CPU devolvió PCB PID=%d PC=%d", pcb_devuelto->pid, pcb_devuelto->program_counter);
-            free(buffer_recibido);
+            t_pcb pcb_devuelto = deserializar_pcb(buffer_recibido);
+            log_info(logger, "[PCP] CPU devolvió PCB PID=%d PC=%d", pcb_devuelto.pid, pcb_devuelto.program_counter);
+            free(buffer_recibido); 
 
             // Por ahora, el proceso termina
-            pcb_devuelto->estado = ESTADO_EXIT;
+            pcb_devuelto.estado = ESTADO_EXIT;
             pthread_mutex_lock(&mutex_exit);
-            queue_push(cola_exit, pcb_devuelto);
+            queue_push(cola_exit,&pcb_devuelto);
             pthread_mutex_unlock(&mutex_exit);
         }
     }
@@ -165,22 +165,23 @@ void iniciar_planificadores() {
     pthread_detach(hilo_pcp);
 }
 
-void enviar_pcb(t_pcb* pcb, int socket, t_log* logger) { 
-    int size = sizeof(int) * 3 + sizeof(estado_proceso_t); 
-    void* buffer = malloc(size); 
-    int offset = 0;
-    memcpy(buffer + offset, &pcb->pid, sizeof(int));
-    offset += sizeof(int);
-    memcpy(buffer + offset, &pcb->tamanio, sizeof(int));
-    offset += sizeof(int);
-    memcpy(buffer + offset, &pcb->program_counter, sizeof(int));
-    offset += sizeof(int);
-    memcpy(buffer + offset, &pcb->estado, sizeof(estado_proceso_t));
+void enviar_pcb(t_pcb* pcb, int socket, t_log* logger) {
+    int size;
+    void* buffer = serializar_pcb(pcb, &size);
 
-    send(socket, buffer, size, 0);
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = EJECUTAR_CONTEXTO;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = size;
+    paquete->buffer->stream = buffer;
+
+    void* a_enviar = serializar_paquete(paquete, size + 2 * sizeof(int));
+    send(socket, a_enviar, size + 2 * sizeof(int), 0);
+
     log_info(logger, "KERNEL → CPU: Enviado PCB PID=%d", pcb->pid);
 
-    free(buffer);
+    free(a_enviar);
+    eliminar_paquete(paquete);
 }
 
 t_pcb* recibir_pcb(int socket_cpu, t_log* logger) {

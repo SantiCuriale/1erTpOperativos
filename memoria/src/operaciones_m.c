@@ -51,11 +51,19 @@ void enviar_instruccion_a_cpu(int socket_cpu, t_log* logger) {
 void manejar_fetch(int socket_cliente, t_log* logger) {
     int pc;
     recv(socket_cliente, &pc, sizeof(int), 0); // recibís el PC
-    char* instruccion = strdup("NO_OP"); // respuesta mockeada
+    log_info(logger, "Memoria recibió FETCH para PC=%d", pc);
 
-    enviar_instruccion_a_cpu(socket_cliente,logger);
 
-    enviar_mensaje(instruccion, socket_cliente, logger);
-    log_info(logger, "Envié instrucción para PC=%d: %s", pc, instruccion);
-    free(instruccion);
+    enviar_instruccion_a_cpu(socket_cliente, logger);
+    // Simulamos que la instrucción es NOOP 3
+    int cantidad_noop = 3;
+
+    // 1. Enviamos el opcode NOOP
+    op_code cod_op = NOOP;
+    send(socket_cliente, &cod_op, sizeof(op_code), 0);
+
+    // 2. Enviamos el entero con el parámetro de la instrucción
+    send(socket_cliente, &cantidad_noop, sizeof(int), 0);
+
+    log_info(logger, "Memoria → CPU: enviado NOOP con cantidad=%d", cantidad_noop);
 }

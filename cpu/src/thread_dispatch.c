@@ -30,15 +30,19 @@ void* thread_dispatch(void* args){
 
 
         while (!interrupcion){
-            char* instruccion = fetch(socket_memoria, pcb.program_counter, logger, pcb);
-            if (instruccion == NULL) break;
-        
-            decode_and_execute(instruccion,socket_memoria, logger, &pcb);
+            int cod_op = fetch(socket_memoria, pcb.program_counter, logger, &pcb);
 
-            if (strcmp(instruccion, "GOTO") != 0) {
+            if (cod_op == -1) {
+                log_info(logger, "UUU LOS CABLES WACHO JAJAJA");
+                break;
+            }
+
+            log_info(logger, "dale que estamos");
+            decode_and_execute(cod_op, socket_memoria, logger, &pcb);
+
+            if (cod_op != GOTO){
                 pcb.program_counter++;
             }       
-
 
             log_info(logger, "Cerro el Hilo Dispatch");
         
@@ -46,7 +50,9 @@ void* thread_dispatch(void* args){
 
         log_info(logger, "Dispatch: se terminó el ciclo por interrupción");
 
-        pcb.estado = ESTADO_READY;
+        if(pcb.estado != ESTADO_EXIT && pcb.estado != ESTADO_BLOCKED){
+            pcb.estado = ESTADO_READY;
+        }
 
         log_info(logger, "Devolviendo PCB a Kernel...");
         enviar_pcb(&pcb, socket_dispatch, logger);

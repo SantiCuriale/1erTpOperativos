@@ -278,7 +278,6 @@ void enviar_instruccion_con_int(op_code codigo, int valor, int socket)
     send(socket, paquete_serializado, size_total, 0);
 
     free(paquete_serializado);
-    free(stream);
     eliminar_paquete(paquete);
 }
 

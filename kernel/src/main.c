@@ -76,8 +76,7 @@ int main(int argc, char* argv[]) {
     }
 
     log_info(logger, "Conectado con MEMORIA (socket %d)", conexion);
-    enviar_mensaje("Hola Memoria, soy KERNEL", conexion, logger);
-
+    
     // Iniciar hilos para escuchar CPU e IO
     iniciar_hilos_escucha(puerto_io, puerto_dispatch, puerto_interrupt);
 

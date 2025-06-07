@@ -74,6 +74,7 @@ t_pcb recibir_pcb(int socket_dispatch, t_log* logger){
 }
 
 
+
 void enviar_pcb(t_pcb* pcb, int socket_dispatch, t_log* logger) {
     int size;
     void* buffer = serializar_pcb(pcb, &size); // usamos la función correcta
@@ -96,20 +97,25 @@ void enviar_pcb(t_pcb* pcb, int socket_dispatch, t_log* logger) {
 
 
 
-char* fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb pcb) {
+int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb) {
     // Mando solicitud a Memoria
-    log_info(logger, "## PID: %d - FETCH - Program Counter: %d", pcb.pid, program_counter);
+    log_info(logger, "## PID: %d - FETCH - Program Counter: %d", pcb->pid, program_counter);
     enviar_mensaje((char*)&program_counter, socket_memoria, logger);
     log_info(logger, "Pedido instrucción para PC=%d", program_counter);
 
     // Recibo instrucción
-    int cod_op = recibir_operacion(socket_memoria, logger);
+    log_info(logger, "Antes de recibir_operacion (fetch)");
 
+    int cod_op = recibir_operacion(socket_memoria, logger);
+    
+    log_info(logger, "Después de recibir_operacion: %d", cod_op);
+
+
+    log_info(logger, "Instrucción recibida: %d", cod_op);
     return cod_op;
 }
 
 void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb) {
-
     switch (cod_op) {
         case NOOP: {
             int cantidad = recibir_instruccion_con_int(socket);
@@ -121,14 +127,15 @@ void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb) {
         }        
         case GOTO: {
             int pc_nuevo = recibir_instruccion_con_int(socket);
-
+            pcb->program_counter = pc_nuevo;
+            return;
         }
         case READ: {
             // t_instruc_read soli = recibir_instruc_read(socket);
-
+            break;
         }
         case WRITE: {
-            
+            break;
         }
 
         default:
