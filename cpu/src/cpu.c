@@ -9,6 +9,10 @@
 #include <stdio.h>
 #include <netdb.h>
 
+int T_CICLO = 5000; // ????????? (a chequear)
+
+
+
 void* serializar_pcb(t_pcb* pcb, int* size) {
     int tam = sizeof(int) * 3 + sizeof(estado_proceso_t);
     void* buffer = malloc(tam);
@@ -126,35 +130,50 @@ int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb) {
 
 
 void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb) {
+    log_info(logger,"entre al decode");
     switch (cod_op) {
         case NOOP: {
+            log_info(logger,"1 entre a noop");
             int cantidad = recibir_instruccion_con_int(socket);
-            for (int i = 0; i < cantidad; i++) {
-            usleep(5);
-            }
-            log_info(logger, "## PID: %d - Ejecutando: %d - %d ", pcb->pid, cod_op , cantidad);
+            ejecutar_noop(cantidad,cod_op,logger,pcb);
             break;
         }        
         case GOTO: {
+            log_info(logger,"2 entre a goto");
             int pc_nuevo = recibir_instruccion_con_int(socket);
-            pcb->program_counter = pc_nuevo;
-            log_info(logger, "## PID: %d - Ejecutando: %d - %d ", pcb->pid, cod_op , pc_nuevo);
+            ejecutar_goto(pc_nuevo,cod_op,logger,pcb);
             return;
         }
         case READ: {
+            log_info(logger,"3 entre a read");
             // t_instruc_read soli = recibir_instruc_read(socket);
             break;
         }
         case WRITE: {
+            log_info(logger,"4 entre a write");
             break;
         }
 
         default:
-            log_warning(logger, "Instruccion desconocida");
+            log_warning(logger, "Instruccion desconocida!!!!!!!!!!!!!!!!!!!!!");
             break;
     }
 
 
+}
+
+void ejecutar_noop (int cantidad,int cod_op ,t_log* logger,t_pcb* pcb){
+    for (int i = 0; i < cantidad; i++) {
+        usleep(T_CICLO);
+    }
+    log_info(logger, "## PID: %d - Ejecutando: NOOP - %d ", pcb->pid , cantidad);
+    return;
+}
+
+void ejecutar_goto(int pc_nuevo,int cod_op ,t_log* logger,t_pcb* pcb){
+    pcb->program_counter = pc_nuevo;
+    log_info(logger, "## PID: %d - Ejecutando: GOTO - %d ", pcb->pid, pc_nuevo);
+    return;
 }
 
 void traducir_direccion_logica(int dir_logica, int tam_pagina, int entradas_por_tabla, int niveles, t_log* logger) {

@@ -212,54 +212,58 @@ void *serializar_instruct_read(t_instruc_read *peticion)
 	return buffer;
 }
 
+t_instruc_write recibir_instruc_write(int socket_cliente) {
+    int tamanio;
+    void* buffer = recibir_buffer(&tamanio, socket_cliente);
 
-t_instruc_write recibir_instruc_write(int socket_cliente)
-{
-	int tamanio;
-	void *buffer = recibir_buffer(&tamanio, socket_cliente);
+    t_instruc_write peticion;
+    int desplazamiento = 0;
+	int longitud = tamanio - sizeof(int);
 
-	t_instruc_write peticion;
-	int desplazamiento = 0;
+    memcpy(&(peticion.direccion), buffer + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
 
-	memcpy(&(peticion.direccion), buffer + desplazamiento, sizeof(int));
-	desplazamiento += sizeof(int);
-	memcpy(&(peticion.datos), buffer + desplazamiento, sizeof(char*)); // copio los valores que trae el buffer al nuevo t_instruc_write
+    peticion.datos = malloc(longitud);
+    memcpy(peticion.datos, buffer + desplazamiento, longitud);
 
-	free(buffer);
-	return peticion;
+    free(buffer);
+    return peticion;
 }
 
-void enviar_instruct_write(t_instruc_write *peticion, int socket_cpu)
-{
-	void *instruct_serializada = serializar_instruct_write(peticion);
+void enviar_instruct_write(t_instruc_write* peticion, int socket_cpu) {
+    void* instruct_serializada = serializar_instruct_write(peticion);
+    int longitud = strlen(peticion->datos) + 1;
+    int size_total = sizeof(int) + longitud;
 
-	t_paquete *paquete = malloc(sizeof(t_paquete));
-	paquete->codigo_operacion = READ;
-	paquete->buffer = malloc(sizeof(t_buffer));		// inicializo el buffer
-	paquete->buffer->size = sizeof(int) + sizeof(char*);		// tamanio que necesito para la peticion serializada
-	paquete->buffer->stream = instruct_serializada; // cargo la peticion
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = WRITE;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = size_total;
+    paquete->buffer->stream = instruct_serializada;
 
-	int size_total = sizeof(int) * 3 + sizeof(char*); // tengo op_code,size,direccion,datos (4 ints)
-	void *paquete_serializado = serializar_paquete(paquete, size_total);
-	send(socket_cpu, paquete_serializado, size_total, 0);
+    int paquete_size = sizeof(int) * 2 + size_total; // op_code + buffer.size + payload
+    void* paquete_serializado = serializar_paquete(paquete, paquete_size);
+    send(socket_cpu, paquete_serializado, paquete_size, 0);
 
-	free(paquete_serializado);
-	free(instruct_serializada);
-	eliminar_paquete(paquete);
+    free(paquete_serializado);
+    eliminar_paquete(paquete);
 }
 
-void *serializar_instruct_write(t_instruc_write *peticion)
-{											
-	void *buffer = malloc(sizeof(int) + sizeof(char*)); // direccion(int) + datos(char*)
-	int desplazamiento = 0;
 
-	memcpy(buffer + desplazamiento, &(peticion->direccion), sizeof(int));
-	desplazamiento += sizeof(int);
-	memcpy(buffer + desplazamiento, &(peticion->datos), sizeof(int));
-	desplazamiento += sizeof(char*); // copio los valores de los campos en el buffer
+void* serializar_instruct_write(t_instruc_write* peticion) {
+    int longitud = strlen(peticion->datos) + 1; 
+    int size_total = sizeof(int) + longitud;
 
-	return buffer;
+    void* buffer = malloc(size_total);
+    int desplazamiento = 0;
+
+    memcpy(buffer + desplazamiento, &(peticion->direccion), sizeof(int));
+    desplazamiento += sizeof(int);
+    memcpy(buffer + desplazamiento, peticion->datos, longitud);
+
+    return buffer;
 }
+
 
 void enviar_instruccion_con_int(op_code codigo, int valor, int socket) 
 {

@@ -49,6 +49,10 @@ typedef struct {
     int direccion;
     int tamanio;
 } t_instruc_read;
+typedef struct {
+    op_code codigo;
+    void* instruccion;
+} t_instruccion;  // Wrapper para que puedas meter todo en una sola lista
 
 
 
