@@ -7,20 +7,24 @@
 #include <protocolo.h>
 #include <threads_kernel.h>
 #include <planificador.h>
+#include <stdlib.h>
 
 // Declaración global de logger
 t_log* logger;
+int tiempo_suspension; // lo usás en otros módulos
 
 int main(int argc, char* argv[]) {
-    // Inicialización del logger
-
-
-    if (argc < 2) {
-        printf("Falta argumento: ./bin/kernel [archivo_pseudocodigo]\n , [tamanio_proceso]\n");
+    // Validación de argumentos
+    if (argc < 3) {
+        printf("Uso: ./bin/kernel <archivo_pseudocodigo> <tamanio_proceso>\n");
         return EXIT_FAILURE;
     }
 
-    t_log_level nivel_log = LOG_LEVEL_INFO; // Por defecto
+    char* archivo_pseudocodigo = argv[1];
+    int tamanio_proceso = atoi(argv[2]);
+
+    // Inicialización del logger
+    t_log_level nivel_log = LOG_LEVEL_INFO;
     logger = iniciar_logger("kernel.log", "KERNEL", nivel_log); // Inicialización provisional
 
     // Leer archivo de configuración
@@ -42,11 +46,11 @@ int main(int argc, char* argv[]) {
     else if (strcmp(log_level_str, "WARNING") == 0) nivel_log = LOG_LEVEL_WARNING;
     else if (strcmp(log_level_str, "ERROR") == 0) nivel_log = LOG_LEVEL_ERROR;
 
-    // Crear un nuevo logger con el nivel ajustado
     log_destroy(logger);  // Liberamos el logger anterior
     logger = iniciar_logger("kernel.log", "KERNEL", nivel_log);
-
     kernel_ctx.logger = logger;
+
+ 
 
     // Leer valores de configuración
     char* ip_memoria = config_get_string_value(config, "IP_MEMORIA");
@@ -58,8 +62,7 @@ int main(int argc, char* argv[]) {
     char* ingreso_ready = config_get_string_value(config, "ALGORITMO_INGRESO_A_READY");
     char* alfa = config_get_string_value(config, "ALFA");
     int estimacion_inicial = config_get_int_value(config, "ESTIMACION_INICIAL");
-    int tiempo_suspension = config_get_int_value(config, "TIEMPO_SUSPENSION");
-    char* log_level = config_get_string_value(config, "LOG_LEVEL");
+    tiempo_suspension = config_get_int_value(config, "TIEMPO_SUSPENSION");
 
     // Conectarse con Memoria
     int conexion = crear_conexion(ip_memoria, puerto_memoria);
@@ -75,16 +78,21 @@ int main(int argc, char* argv[]) {
 
     // Esperar hasta tener conexión de dispatch
     while (kernel_ctx.socket_dispatch == -1) {
-        usleep(1000);
+        usleep(100);
     }
 
-    // Iniciar planificadores
+
+    // Esperar ENTER para arrancar planificación
+    log_info(logger, "Presione ENTER para iniciar planificación...");
+    getchar();
+
+    // Iniciar planificadores (Largo/Corto Plazo)
     iniciar_planificadores();
 
-    // Crear procesos de prueba
-    crear_proceso(8, 16);
+    // Crear proceso inicial desde pseudocódigo
+    crear_proceso_con_pseudocodigo(archivo_pseudocodigo, tamanio_proceso);
 
-    // Recibir PCBs de prueba (simulación)
+    // Recibir PCBs (simulación)
     recibir_pcb(kernel_ctx.socket_dispatch, logger);
 
     // Quedarse vivo
