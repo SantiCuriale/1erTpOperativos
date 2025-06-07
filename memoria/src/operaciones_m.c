@@ -1,5 +1,6 @@
 #include "operaciones_m.h"
 #include <stdlib.h>
+#include <protocolo.h>
 #include <commons/log.h>
 #include <string.h>
 #include <commons/collections/list.h>
@@ -26,7 +27,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger){
 
     for (int i=0 ; i < cantidad_instrucciones; i++){
         char* instruccion = list_get(instrucciones, i);
-        enviar_mensaje(instruccion[i], socket_cliente);
+        enviar_mensaje(instruccion[i], socket_cliente, logger);
         log_info(logger, "Envié instrucción: %s", instrucciones[i]);       
     }
     list_destroy_and_destroy_elements(instrucciones, free);
@@ -46,24 +47,56 @@ void enviar_instruccion_a_cpu(int socket_cpu, t_log* logger) {
     log_info(logger, "Le envié a CPU: NO_OP %d", cantidad);
 }
 
-//
 
 void manejar_fetch(int socket_cliente, t_log* logger) {
     int pc;
-    recv(socket_cliente, &pc, sizeof(int), 0); // recibís el PC
-    log_info(logger, "Memoria recibió FETCH para PC=%d", pc);
+    int size;
+    
+    // Recibir el program counter como int
+    void* buffer = recibir_buffer(&size, socket_cliente);
+    memcpy(&pc, buffer, sizeof(int));
+    free(buffer);
 
+    log_info(logger, "Memoria: Recibí FETCH con PC = %d", pc);
 
-    enviar_instruccion_a_cpu(socket_cliente, logger);
-    // Simulamos que la instrucción es NOOP 3
-    int cantidad_noop = 3;
+    // Mock de instrucción: devolvemos NOOP con cantidad = 3
+    int cantidad = 3;
 
-    // 1. Enviamos el opcode NOOP
-    op_code cod_op = NOOP;
-    send(socket_cliente, &cod_op, sizeof(op_code), 0);
+    // Enviar op_code primero
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = NOOP;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = sizeof(int);
+    paquete->buffer->stream = malloc(sizeof(int));
+    memcpy(paquete->buffer->stream, &cantidad, sizeof(int));
 
-    // 2. Enviamos el entero con el parámetro de la instrucción
-    send(socket_cliente, &cantidad_noop, sizeof(int), 0);
+    void* a_enviar = serializar_paquete(paquete, sizeof(int) * 2 + paquete->buffer->size);
+    send(socket_cliente, a_enviar, sizeof(int) * 2 + paquete->buffer->size, 0);
 
-    log_info(logger, "Memoria → CPU: enviado NOOP con cantidad=%d", cantidad_noop);
+    log_info(logger, "Envié instrucción NOOP con cantidad = %d", cantidad);
+
+    free(a_enviar);
+    eliminar_paquete(paquete);
 }
+
+
+
+
+//     old manejar fetch (uso correcto de funcion hay q cporbar)    
+//     recv(socket_cliente, &pc, sizeof(int), 0); // recibís el PC
+//     log_info(logger, "Memoria recibió FETCH para PC=%d", pc);
+
+
+//     enviar_instruccion_a_cpu(socket_cliente, logger);
+//     // Simulamos que la instrucción es NOOP 3
+//     int cantidad_noop = 3;
+
+//     // 1. Enviamos el opcode NOOP
+//     op_code cod_op = NOOP;
+//     send(socket_cliente, &cod_op, sizeof(op_code), 0);
+
+//     // 2. Enviamos el entero con el parámetro de la instrucción
+//     send(socket_cliente, &cantidad_noop, sizeof(int), 0);
+
+//     log_info(logger, "Memoria → CPU: enviado NOOP con cantidad=%d", cantidad_noop);
+// 

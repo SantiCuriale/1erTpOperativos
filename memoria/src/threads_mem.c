@@ -48,7 +48,7 @@ void* atender_cliente(void* args) {
                 manejar_espacio_libre(socket_cliente, logger);
                 break;
 
-            case MENSAJE:
+            case FETCH:
                 manejar_fetch(socket_cliente, logger);
                 break;
 

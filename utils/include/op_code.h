@@ -28,6 +28,7 @@ typedef enum {
     SYSCALL_DUMP_MEMORY,
     SYSCALL_EXIT,
 
+    FETCH,
     MENSAJE,
     PAQUETE,
     HANDSHAKE,

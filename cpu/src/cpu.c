@@ -98,22 +98,32 @@ void enviar_pcb(t_pcb* pcb, int socket_dispatch, t_log* logger) {
 
 
 int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb) {
-    // Mando solicitud a Memoria
     log_info(logger, "## PID: %d - FETCH - Program Counter: %d", pcb->pid, program_counter);
-    enviar_mensaje((char*)&program_counter, socket_memoria, logger);
+
+    // Armar el paquete
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = FETCH;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = sizeof(int);
+    paquete->buffer->stream = malloc(sizeof(int));
+    memcpy(paquete->buffer->stream, &program_counter, sizeof(int));
+
+    // Serializar y enviar
+    int bytes = sizeof(int) * 2 + sizeof(int); // header + buffer size + data
+    void* a_enviar = serializar_paquete(paquete, bytes);
+    send(socket_memoria, a_enviar, bytes, 0);
+
     log_info(logger, "Pedido instrucción para PC=%d", program_counter);
 
-    // Recibo instrucción
-    log_info(logger, "Antes de recibir_operacion (fetch)");
+    free(a_enviar);
+    eliminar_paquete(paquete);
 
+    // Ahora esperar la instrucción
     int cod_op = recibir_operacion(socket_memoria, logger);
-    
-    log_info(logger, "Después de recibir_operacion: %d", cod_op);
 
-
-    log_info(logger, "Instrucción recibida: %d", cod_op);
-    return cod_op;
+    return cod_op; // decode_and_execute lo interpretará
 }
+
 
 void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb) {
     switch (cod_op) {
@@ -122,12 +132,13 @@ void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb) {
             for (int i = 0; i < cantidad; i++) {
             usleep(5);
             }
-            log_info(logger, "## PID: %d - Ejecutando: %s - %d ", pcb->pid, cod_op , cantidad);
+            log_info(logger, "## PID: %d - Ejecutando: %d - %d ", pcb->pid, cod_op , cantidad);
             break;
         }        
         case GOTO: {
             int pc_nuevo = recibir_instruccion_con_int(socket);
             pcb->program_counter = pc_nuevo;
+            log_info(logger, "## PID: %d - Ejecutando: %d - %d ", pcb->pid, cod_op , pc_nuevo);
             return;
         }
         case READ: {

@@ -43,6 +43,11 @@ int main(int argc, char* argv[]) {
 
     // Conexiones
     socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
+ 
+    if (socket_memoria < 0) {
+        log_error(logger, "Socket de memoria inválido");
+        exit(EXIT_FAILURE);
+    }
     socket_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
     socket_interrupt = crear_conexion(ip_kernel, puerto_interrupt);  
 
