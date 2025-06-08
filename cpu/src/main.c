@@ -24,9 +24,12 @@ int main(int argc, char* argv[]) {
 
     char* identificador = argv[1];
 
-    logger = iniciar_logger("cpu.log","CPU", LOG_LEVEL_INFO);
+    char log_filename[256];
+    sprintf(log_filename, "cpu_%s.log", identificador);
 
-    //leo config
+    logger = iniciar_logger(log_filename, "CPU", LOG_LEVEL_INFO);
+
+    //Leo el archivo config para poder usarlo
     t_config* config = leer_config("configC.cfg", logger);
     char* ip_memoria = config_get_string_value(config, "IP_MEMORIA");
     int puerto_memoria = config_get_int_value(config, "PUERTO_MEMORIA");
@@ -41,13 +44,8 @@ int main(int argc, char* argv[]) {
     char* reemplazo_cache = config_get_string_value(config, "REEMPLAZO_CACHE");
     int retardo_cache = config_get_int_value(config, "RETARDO_CACHE");
 
-    // Conexiones
+    // Conexiones hechas en main porque CPU es cliente
     socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
- 
-    if (socket_memoria < 0) {
-        log_error(logger, "Socket de memoria inválido");
-        exit(EXIT_FAILURE);
-    }
     socket_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
     socket_interrupt = crear_conexion(ip_kernel, puerto_interrupt);  
 

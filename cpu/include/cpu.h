@@ -31,4 +31,7 @@ int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb);
 
 void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb);
 
+int traducir_direccion_logica_completa(int direccion_logica, t_log* logger, t_pcb* pcb, int socket);
+
+
 #endif

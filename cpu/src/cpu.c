@@ -11,8 +11,6 @@
 
 int T_CICLO = 5000; // ????????? (a chequear)
 
-
-
 void* serializar_pcb(t_pcb* pcb, int* size) {
     int tam = sizeof(int) * 3 + sizeof(estado_proceso_t);
     void* buffer = malloc(tam);
@@ -99,8 +97,6 @@ void enviar_pcb(t_pcb* pcb, int socket_dispatch, t_log* logger) {
     eliminar_paquete(paquete);
 }
 
-
-
 int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb) {
     log_info(logger, "## PID: %d - FETCH - Program Counter: %d", pcb->pid, program_counter);
 
@@ -130,7 +126,6 @@ int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb) {
 
 
 void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb) {
-    log_info(logger,"entre al decode");
     switch (cod_op) {
         case NOOP: {
             log_info(logger,"1 entre a noop");
@@ -146,14 +141,33 @@ void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb) {
         }
         case READ: {
             log_info(logger,"3 entre a read");
+            t_instruc_read readin = recibir_instruc_read(socket);
+            ejecutar_read(&readin, logger, pcb, socket);
             // t_instruc_read soli = recibir_instruc_read(socket);
             break;
         }
         case WRITE: {
             log_info(logger,"4 entre a write");
+            t_instruc_write writin = recibir_instruc_write(socket);
+            ejecutar_write(&writin, logger, pcb, socket);
             break;
         }
-
+        case IO:{
+            // la posta no tengo idea q hace esto. ni lo dice jajaja
+            break;
+        }
+        case INIT_PROC:{
+            //nosotros aca recibiriamos 2 parametros, el aRcHivO de pSeUdOcOdIgO y el tamaño del proceso en memoria y lse lo mandamos devuelta a kernel al toque
+            break;
+        }
+        case DUMP_MEMORY:{
+            //textual lo q dice la consigna "Esta syscall le solicita a la memoria, junto al PID que lo solicitó, que haga un dump del proceso"
+            break;
+        }
+        case EXIT:{
+            // aca el proceso va a exit, finiquitando
+            break;
+        }
         default:
             log_warning(logger, "Instruccion desconocida!!!!!!!!!!!!!!!!!!!!!");
             break;
@@ -176,15 +190,88 @@ void ejecutar_goto(int pc_nuevo,int cod_op ,t_log* logger,t_pcb* pcb){
     return;
 }
 
-void traducir_direccion_logica(int dir_logica, int tam_pagina, int entradas_por_tabla, int niveles, t_log* logger) {
-    int nro_pagina = dir_logica / tam_pagina;
-    int desplazamiento = dir_logica % tam_pagina;
+void ejecutar_read(t_instruct_read* readin,t_log* logger, t_pcb* pcb, int socket){
+    
+    int direccion_logica = readin->direccion;
+    int tamanio =  readin->tamanio;
 
-    log_info(logger, "Dirección lógica: %d", dir_logica);
-    for (int nivel = 1; nivel <= niveles; nivel++) {
-        int entrada = (nro_pagina / (int)pow(entradas_por_tabla, niveles - nivel)) % entradas_por_tabla;
-        log_info(logger, "Nivel %d - Entrada: %d", nivel, entrada);
+    log_info(logger, "## PID: %d - Ejecutando: READ - %d %d", pcb->pid, direccion_logica, tamanio);
+
+    int marco = traducir_direccion_logica_completa(direccion_logica, logger, pcb);
+    int direccion_fisica = marco * TAM_PAGINA + (direccion_logica % TAM_PAGINA);
+    
+    // Enviar a Memoria
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = READ;
+    paquete->buffer = malloc(sizeof(t_buffer));
+
+    int payload_size = sizeof(int) * 2;
+    void* buffer = malloc(payload_size);
+    int offset = 0;
+    memcpy(buffer + offset, &direccion_fisica, sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, &tamanio, sizeof(int));
+
+    paquete->buffer->stream = buffer;
+    paquete->buffer->size = payload_size;
+
+    void* a_enviar = serializar_paquete(paquete, payload_size + sizeof(int) * 2);
+    send(socket_memoria, a_enviar, payload_size + sizeof(int) * 2, 0);
+
+    log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d", pcb->pid, direccion_fisica);
+
+    // Recibir dato
+    int size_valor;
+    char* valor = recibir_buffer(&size_valor, socket_memoria);
+    log_info(logger, "PID: %d - Valor Leído: %s", pcb->pid, valor);
+
+    // Limpieza
+    free(valor);
+    free(a_enviar);
+    eliminar_paquete(paquete);
+}
+
+
+
+void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket){
+    
+}
+
+
+int traducir_direccion_logica_completa(int direccion_logica, t_log* logger, t_pcb* pcb) {
+    int nro_pagina = direccion_logica / TAM_PAGINA;
+
+    // Buscar en TLB
+    int marco = buscar_en_tlb(pcb->pid, nro_pagina);
+    if (marco != -1) {
+        log_info(logger, "PID: %d - TLB HIT - Pagina: %d", pcb->pid, nro_pagina);
+        return marco;
     }
 
-    log_info(logger, "Desplazamiento: %d", desplazamiento);
+    log_info(logger, "PID: %d - TLB MISS - Pagina: %d", pcb->pid, nro_pagina);
+
+    // Pedir marco a Memoria
+    marco = pedir_marco_a_memoria(pcb->pid, nro_pagina);
+
+    // Agregar a TLB
+    agregar_a_tlb(pcb->pid, nro_pagina, marco);
+
+    log_info(logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pcb->pid, nro_pagina, marco);
+
+    return marco;
 }
+
+
+// Creo que es la funcion mas AL PEDO que hice jamas
+// void traducir_direccion_logica(int dir_logica, int tam_pagina, int entradas_por_tabla, int niveles, t_log* logger) {
+//     int nro_pagina = dir_logica / tam_pagina;
+//     int desplazamiento = dir_logica % tam_pagina;
+
+//     log_info(logger, "Dirección lógica: %d", dir_logica);
+//     for (int nivel = 1; nivel <= niveles; nivel++) {
+//         int entrada = (nro_pagina / (int)pow(entradas_por_tabla, niveles - nivel)) % entradas_por_tabla;
+//         log_info(logger, "Nivel %d - Entrada: %d", nivel, entrada);
+//     }
+
+//     log_info(logger, "Desplazamiento: %d", desplazamiento);
+// }
