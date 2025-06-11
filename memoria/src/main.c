@@ -13,6 +13,13 @@
 
 t_log* logger;  // Logger global
 t_config* config;
+int tam_pagina;
+
+
+void* memoria_usuario = NULL;
+bool* bitmap_marcos = NULL;
+int cantidad_marcos = 0;
+t_list* lista_procesos = NULL; // lista de t_proceso*
 
 
 int main(int argc, char* argv[]){
@@ -24,7 +31,21 @@ int main(int argc, char* argv[]){
 
 	iniciar_servidor_memoria(logger, puerto_memoria);
 
-	
+	int tam_memoria = config_get_int_value(config, "TAM_MEMORIA");
+	int tam_pagina = config_get_int_value(config, "TAM_PAGINA");
+
+		cantidad_marcos = tam_memoria / tam_pagina;
+		memoria_usuario = malloc(tam_memoria);
+		bitmap_marcos = calloc(cantidad_marcos, sizeof(bool)); // false = libre
+		lista_procesos = list_create();
+
+			log_info(logger, "Memoria principal reservada (%d bytes)", tam_memoria);
+			log_info(logger, "Cantidad de marcos: %d", cantidad_marcos);
+
+		for (int i = 0; i < cantidad_marcos; i++) {
+    		printf("Marco %d está %s\n", i, bitmap_marcos[i] ? "ocupado" : "libre");
+		}
+
 
 	return EXIT_SUCCESS;
 }

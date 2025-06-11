@@ -1,4 +1,5 @@
 #include "operaciones_m.h"
+#include "main.c"
 #include <stdlib.h>
 #include <protocolo.h>
 #include <commons/log.h>
@@ -30,18 +31,134 @@ t_list* crear_mock_instrucciones() {
     return lista;
 }
 
-void manejar_iniciar_proceso(int socket_cliente, t_log* logger){
-    t_list* instrucciones = crear_mock_instrucciones();
-    int cantidad_instrucciones = list_size(instrucciones);
-
-
-    for (int i=0 ; i < cantidad_instrucciones; i++){
-        char* instruccion = list_get(instrucciones, i);
-        enviar_mensaje(instruccion[i], socket_cliente, logger);
-        log_info(logger, "Envié instrucción: %s", instrucciones[i]);       
+t_proceso* buscar_proceso(uint32_t pid) {
+    for (int i = 0; i < list_size(lista_procesos); i++) {
+        t_proceso* p = list_get(lista_procesos, i);
+        if (p->pid == pid)
+            return p;
     }
-    list_destroy_and_destroy_elements(instrucciones, free);
+    return NULL;
 }
+
+
+void manejar_iniciar_proceso(int socket_cliente) {
+    uint32_t pid;
+    uint32_t tamanio;
+
+    if (recv(socket_cliente, &pid, sizeof(uint32_t), 0) <= 0) {
+        log_error(logger, "Fallo al recibir PID");
+        return;
+    }
+
+    if (recv(socket_cliente, &tamanio, sizeof(uint32_t), 0) <= 0) {
+        log_error(logger, "Fallo al recibir tamaño del proceso");
+        return;
+    }
+
+    log_info(logger, "## PID: %d - Proceso Creado - Tamaño: %d", pid, tamanio);
+
+    int paginas_necesarias = ceil((double)tamanio / tam_pagina);
+
+    // Verificar marcos disponibles
+    int libres = 0;
+    for (int i = 0; i < cantidad_marcos; i++) {
+        if (!bitmap_marcos[i]) libres++;
+    }
+
+    if (libres < paginas_necesarias) {
+        log_warning(logger, "No hay marcos suficientes para PID %d", pid);
+        char* msg = "FAIL";
+        send(socket_cliente, msg, strlen(msg) + 1, 0);
+        return;
+    }
+
+    // Crear proceso
+    t_proceso* proceso = malloc(sizeof(t_proceso));
+    proceso->pid = pid;
+    proceso->tamanio = tamanio;
+    proceso->paginas = list_create();
+
+    for (int i = 0; i < paginas_necesarias; i++) {
+        t_pagina* pagina = malloc(sizeof(t_pagina));
+
+        // Buscar marco libre
+        int marco = -1;
+        for (int j = 0; j < cantidad_marcos; j++) {
+            if (!bitmap_marcos[j]) {
+                marco = j;
+                bitmap_marcos[j] = true;
+                break;
+            }
+        }
+
+        pagina->marco = marco;
+        pagina->presente = true;
+        pagina->modificada = false;
+        pagina->uso = false;
+
+        list_add(proceso->paginas, pagina);
+    }
+
+    list_add(lista_procesos, proceso);
+
+    char* mensaje_ok = "OK";
+    send(socket_cliente, mensaje_ok, strlen(mensaje_ok) + 1, 0);
+}
+
+
+void leer_memoria(uint32_t pid, uint32_t direccion_logica, void* destino, size_t tamanio) {
+    t_proceso* proceso = buscar_proceso(pid);
+    if (!proceso) {
+        log_error(logger, "PID %d no encontrado en leer_memoria", pid);
+        return;
+    }
+
+    uint32_t nro_pagina = direccion_logica / tam_pagina;
+    uint32_t desplazamiento = direccion_logica % tam_pagina;
+
+    t_pagina* pagina = list_get(proceso->paginas, nro_pagina);
+
+    if (!pagina->presente) {
+        log_warning(logger, "PID %d - Página %d no presente", pid, nro_pagina);
+        return;
+    }
+
+    uint32_t marco = pagina->marco;
+    uint32_t direccion_fisica = marco * tam_pagina + desplazamiento;
+
+    memcpy(destino, memoria_usuario + direccion_fisica, tamanio);
+
+    log_info(logger, "## PID: %d - Lectura - Dir. Fisica: %d", pid, direccion_fisica);
+}
+
+
+void escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* origen, size_t tamanio) {
+    t_proceso* proceso = buscar_proceso(pid);
+    if (!proceso) {
+        log_error(logger, "PID %d no encontrado en escribir_memoria", pid);
+        return;
+    }
+
+    uint32_t nro_pagina = direccion_logica / tam_pagina;
+    uint32_t desplazamiento = direccion_logica % tam_pagina;
+
+    t_pagina* pagina = list_get(proceso->paginas, nro_pagina);
+
+    if (!pagina->presente) {
+        log_warning(logger, "PID %d - Página %d no presente", pid, nro_pagina);
+        return;
+    }
+
+    uint32_t marco = pagina->marco;
+    uint32_t direccion_fisica = marco * tam_pagina + desplazamiento;
+
+    memcpy(memoria_usuario + direccion_fisica, origen, tamanio);
+    pagina->modificada = true;
+
+    log_info(logger, "## PID: %d - Escritura - Dir. Fisica: %d", pid, direccion_fisica);
+}
+
+
 
 void manejar_espacio_libre(int socket_cliente, t_log* logger){
     int espacio_mock = 2048; //valor mock
