@@ -190,7 +190,7 @@ void ejecutar_goto(int pc_nuevo,int cod_op ,t_log* logger,t_pcb* pcb){
     return;
 }
 
-void ejecutar_read(t_instruct_read* readin,t_log* logger, t_pcb* pcb, int socket){
+void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_memoria){
     
     int direccion_logica = readin->direccion;
     int tamanio =  readin->tamanio;
@@ -225,17 +225,55 @@ void ejecutar_read(t_instruct_read* readin,t_log* logger, t_pcb* pcb, int socket
     char* valor = recibir_buffer(&size_valor, socket_memoria);
     log_info(logger, "PID: %d - Valor Leído: %s", pcb->pid, valor);
 
-    // Limpieza
     free(valor);
     free(a_enviar);
     eliminar_paquete(paquete);
-}
+} // Memoria tiene que devolver el valor y lo leemos en el ultimno log_info
 
 
 
-void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket){
-    
-}
+void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket_memoria){
+    int direccion_logica = writin->direccion;
+    char* datos = writin->datos;
+
+    log_info(logger, "## PID: %d - Ejecutando: WRITE - Dirección: %d - Datos: %s", 
+             pcb->pid, direccion_logica, datos);
+
+    int marco = traducir_direccion_logica_completa(direccion_logica, logger, pcb);
+    int direccion_fisica = marco * TAM_PAGINA + (direccion_logica % TAM_PAGINA);
+
+    // Enviar a Memoria
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = WRITE;
+    paquete->buffer = malloc(sizeof(t_buffer));
+
+    int size_datos = strlen(datos) + 1; // +1 por el \0
+    int payload_size = sizeof(int) + size_datos;
+    void* buffer = malloc(payload_size);
+
+    int offset = 0;
+    memcpy(buffer + offset, &direccion_fisica, sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, datos, size_datos); // copia string completo
+
+    paquete->buffer->stream = buffer;
+    paquete->buffer->size = payload_size;
+
+    void* a_enviar = serializar_paquete(paquete, payload_size + sizeof(int)*2);
+    send(socket_memoria, a_enviar, payload_size + sizeof(int)*2, 0);
+
+    log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Datos: %s", 
+             pcb->pid, direccion_fisica, datos);
+
+    // Esperar respuesta de mem (un tipo mensaje literal "OK")
+    int size_respuesta;
+    char* respuesta = recibir_buffer(&size_respuesta, socket_memoria);
+    log_info(logger, "PID: %d - Respuesta de Memoria: %s", pcb->pid, respuesta);
+
+    free(respuesta);
+    free(a_enviar);
+    eliminar_paquete(paquete);
+} // Le mandamos donde escribir, memoria escribe y nos confirma la escritura con el mensaje "OK"
 
 
 int traducir_direccion_logica_completa(int direccion_logica, t_log* logger, t_pcb* pcb) {
@@ -259,7 +297,7 @@ int traducir_direccion_logica_completa(int direccion_logica, t_log* logger, t_pc
     log_info(logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pcb->pid, nro_pagina, marco);
 
     return marco;
-}
+} // ACA HAY TRES FUNCIONES POR CODEAR........
 
 
 // Creo que es la funcion mas AL PEDO que hice jamas
