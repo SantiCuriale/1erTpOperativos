@@ -10,6 +10,7 @@
 #include <pthread.h>
 
 
+int TAM_PAGINA;
 int socket_memoria;
 int socket_dispatch;
 int socket_interrupt;
@@ -46,6 +47,24 @@ int main(int argc, char* argv[]) {
 
     // Conexiones hechas en main porque CPU es cliente
     socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
+
+    int op = HANDSHAKE_CPU;
+    send(socket_memoria, &op, sizeof(int), 0);
+
+    // Esperar la respuesta
+    int cod_op = recibir_operacion(socket_memoria, logger);
+    if (cod_op != HANDSHAKE_RESPUESTA) {
+        log_error(logger, "No recibí handshake de Memoria");
+        exit(EXIT_FAILURE);
+    }   
+
+int size;
+void* buffer = recibir_buffer(&size, socket_memoria);
+memcpy(&TAM_PAGINA, buffer, sizeof(int));
+free(buffer);
+
+log_info(logger, "Tamaño de página recibido desde Memoria: %d", TAM_PAGINA);
+
     socket_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
     socket_interrupt = crear_conexion(ip_kernel, puerto_interrupt);  
 

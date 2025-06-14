@@ -4,6 +4,7 @@
 #include <commons/log.h>
 #include <stdlib.h>
 #include <string.h>
+#include <protocolo.h>
 
 //acepta conexiones, inicia un hilo por cliente
 
@@ -40,6 +41,29 @@ void* atender_cliente(void* args) {
         int cod_op = recibir_operacion(socket_cliente, logger);
         
         switch (cod_op) {
+
+            case HANDSHAKE_CPU: {
+                log_info(logger, "Recibí handshake desde CPU");
+
+                int tam_pagina = 256; // O lo que estés usando como TAM_PAGINA
+
+                t_paquete* paquete = malloc(sizeof(t_paquete));
+                paquete->codigo_operacion = HANDSHAKE_RESPUESTA;
+                paquete->buffer = malloc(sizeof(t_buffer));
+                paquete->buffer->size = sizeof(int);
+                paquete->buffer->stream = malloc(sizeof(int));
+                memcpy(paquete->buffer->stream, &tam_pagina, sizeof(int));
+
+                int size_total = sizeof(int) * 2 + sizeof(int); // cod_op + size + int
+                void* a_enviar = serializar_paquete(paquete, size_total);
+                send(socket_cliente, a_enviar, size_total, 0);
+
+                log_info(logger, "Memoria → CPU: Enviado tamaño de página = %d", tam_pagina);
+
+                free(a_enviar);
+                eliminar_paquete(paquete);
+                break;
+            } 
             case INICIAR_PROCESO:
                 manejar_iniciar_proceso(socket_cliente, logger);
                 break;

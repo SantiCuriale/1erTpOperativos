@@ -38,7 +38,7 @@ void* thread_dispatch(void* args){
             }
 
             log_info(logger, "dale que estamos");
-            decode_and_execute(cod_op, socket_memoria, logger, &pcb);
+            decode_and_execute(cod_op, socket_memoria,socket_dispatch, logger, &pcb);
 
             if (cod_op != GOTO){
                 pcb.program_counter++;

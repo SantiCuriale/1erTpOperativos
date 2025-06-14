@@ -125,35 +125,46 @@ int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb) {
 }
 
 
-void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb) {
+void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* logger, t_pcb* pcb) {
     switch (cod_op) {
         case NOOP: {
             log_info(logger,"1 entre a noop");
-            int cantidad = recibir_instruccion_con_int(socket);
+            int cantidad = recibir_instruccion_con_int(socket_mem);
             ejecutar_noop(cantidad,cod_op,logger,pcb);
             break;
         }        
         case GOTO: {
             log_info(logger,"2 entre a goto");
-            int pc_nuevo = recibir_instruccion_con_int(socket);
+            int pc_nuevo = recibir_instruccion_con_int(socket_mem);
             ejecutar_goto(pc_nuevo,cod_op,logger,pcb);
             return;
         }
         case READ: {
             log_info(logger,"3 entre a read");
             t_instruc_read readin = recibir_instruc_read(socket);
-            ejecutar_read(&readin, logger, pcb, socket);
+            ejecutar_read(&readin, logger, pcb, socket_mem);
             // t_instruc_read soli = recibir_instruc_read(socket);
-            break;
+            break; 
         }
         case WRITE: {
             log_info(logger,"4 entre a write");
             t_instruc_write writin = recibir_instruc_write(socket);
-            ejecutar_write(&writin, logger, pcb, socket);
+            ejecutar_write(&writin, logger, pcb, socket_mem);
             break;
         }
-        case IO:{
-            // la posta no tengo idea q hace esto. ni lo dice jajaja
+        case IO: {
+            log_info(logger, "5 entre a IO");
+
+            t_peticion_io peticion = recibir_peticion_IO(socket_mem);
+
+            // actualizo el estado del PCB a bloqueado
+            pcb->estado = ESTADO_BLOCKED;
+
+            // envio el PCB y la soli de IO al Kernel
+            enviar_pcb(pcb, socket_kernel, logger);
+            enviar_peticion_IO(&peticion, socket_kernel);
+
+            log_info(logger, "## PID: %d - Ejecutando: IO - %d",pcb->pid,peticion.tiempo_io);
             break;
         }
         case INIT_PROC:{
@@ -161,11 +172,11 @@ void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb) {
             break;
         }
         case DUMP_MEMORY:{
-            //textual lo q dice la consigna "Esta syscall le solicita a la memoria, junto al PID que lo solicitó, que haga un dump del proceso"
+            ejecutar_dump_memory(logger,pcb,socket_mem);
             break;
         }
         case EXIT:{
-            // aca el proceso va a exit, finiquitando
+            ejecutar_exit(logger,pcb,socket_kernel);
             break;
         }
         default:
@@ -174,6 +185,31 @@ void decode_and_execute(int cod_op, int socket , t_log* logger, t_pcb* pcb) {
     }
 
 
+}
+
+void ejecutar_dump_memory(t_log* logger, t_pcb* pcb, int socket_memoria) {
+    log_info(logger, "## PID: %d - Ejecutando: DUMP_MEMORY", pcb->pid);
+
+    // enviar el PID a memoria  para el dump memory
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = DUMP_MEMORY;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = sizeof(int);
+    paquete->buffer->stream = malloc(sizeof(int));
+    memcpy(paquete->buffer->stream, &(pcb->pid), sizeof(int));
+
+    int size_total = sizeof(int) * 3; // op_code + size + pid
+    void* a_enviar = serializar_paquete(paquete, size_total);
+    send(socket_memoria, a_enviar, size_total, 0);
+
+    free(a_enviar);
+    eliminar_paquete(paquete);
+}
+
+void ejecutar_exit (t_log* logger,t_pcb* pcb, int socket_kernel){
+    pcb->estado = ESTADO_EXIT;
+    log_info(logger, "## PID: %d - Ejecutando: EXIT", pcb->pid );
+    enviar_pcb(pcb,socket_kernel,logger);
 }
 
 void ejecutar_noop (int cantidad,int cod_op ,t_log* logger,t_pcb* pcb){
@@ -298,6 +334,9 @@ int traducir_direccion_logica_completa(int direccion_logica, t_log* logger, t_pc
 
     return marco;
 } // ACA HAY TRES FUNCIONES POR CODEAR........
+
+
+
 
 
 // Creo que es la funcion mas AL PEDO que hice jamas

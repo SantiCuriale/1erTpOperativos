@@ -19,3 +19,15 @@ log_info(kernel_ctx.logger, "[IO] Enviando petición IO: PID=%d Tiempo=%d ms", p
 enviar_peticion_IO(&peticion, kernel_ctx.socket_io);
 }
 
+
+
+// void manejar_syscall_io(int socket_cpu, int socket_io, t_log* logger) {
+//     t_peticion_io peticion = recibir_peticion_IO(socket_cpu);
+//     log_info(logger, "KERNEL: Recibí SYSCALL_IO → PID: %d, Tiempo: %d", peticion.pid, peticion.tiempo_io);
+
+//     enviar_peticion_IO(&peticion, socket_io);
+//     log_info(logger, "KERNEL: Petición IO enviada a módulo IO");
+// }
+
+
+// ESO ES PARA MANEJAR LA SYSCALL DE IO QUE TE LLEGA DE CPU, KERNEL SOLO JECUTA IO CUANDO LE LLEGA UNA SYSCALL.

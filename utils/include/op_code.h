@@ -11,6 +11,8 @@ typedef enum {
     NOOP,
     GOTO,
     
+    HANDSHAKE_CPU,
+    HANDSHAKE_RESPUESTA,
 
 
     DESALOJO,
@@ -23,10 +25,10 @@ typedef enum {
     MEMORY_DUMP,
 
     
-    SYSCALL_IO,
-    SYSCALL_INIT_PROC,
-    SYSCALL_DUMP_MEMORY,
-    SYSCALL_EXIT,
+    IO,
+    INIT_PROC,
+    DUMP_MEMORY,
+    EXIT,
 
     FETCH,
     MENSAJE,

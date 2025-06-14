@@ -156,7 +156,7 @@ void escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* origen, siz
     pagina->modificada = true;
 
     log_info(logger, "## PID: %d - Escritura - Dir. Fisica: %d", pid, direccion_fisica);
-}
+} // FALTA QUE DEVUELVA UN MENSAJE DE "OK" PRA CONFIRMAR ESCRITURA, (A CPU)
 
 
 
@@ -243,7 +243,7 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
 
 
 
-
+// PARA EL MEMORY DUMP, RECIBEN EL OP_CODE, EL INT DEL PID
 
 
 //     old manejar fetch (uso correcto de funcion hay q cporbar)    
