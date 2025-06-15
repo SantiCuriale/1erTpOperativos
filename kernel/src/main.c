@@ -50,8 +50,6 @@ int main(int argc, char* argv[]) {
     logger = iniciar_logger("kernel.log", "KERNEL", nivel_log);
     kernel_ctx.logger = logger;
 
- 
-
     // Leer valores de configuración
     char* ip_memoria = config_get_string_value(config, "IP_MEMORIA");
     int puerto_memoria = config_get_int_value(config, "PUERTO_MEMORIA");

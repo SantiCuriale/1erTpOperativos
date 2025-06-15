@@ -30,6 +30,7 @@ typedef enum {
     DUMP_MEMORY,
     EXIT,
 
+    PEDIR_MARCO,
     FETCH,
     MENSAJE,
     PAQUETE,

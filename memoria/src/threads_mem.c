@@ -8,6 +8,8 @@
 
 //acepta conexiones, inicia un hilo por cliente
 
+extern int tam_pagina;
+
 void iniciar_servidor_memoria(t_log* logger, int puerto) {
     int socket_servidor = iniciar_servidor(puerto, logger);
     log_info(logger, "Servidor de Memoria escuchando en el puerto %d", puerto);
@@ -41,33 +43,13 @@ void* atender_cliente(void* args) {
         int cod_op = recibir_operacion(socket_cliente, logger);
         
         switch (cod_op) {
-
             case HANDSHAKE_CPU: {
-                log_info(logger, "Recibí handshake desde CPU");
-
-                int tam_pagina = 256; // O lo que estés usando como TAM_PAGINA
-
-                t_paquete* paquete = malloc(sizeof(t_paquete));
-                paquete->codigo_operacion = HANDSHAKE_RESPUESTA;
-                paquete->buffer = malloc(sizeof(t_buffer));
-                paquete->buffer->size = sizeof(int);
-                paquete->buffer->stream = malloc(sizeof(int));
-                memcpy(paquete->buffer->stream, &tam_pagina, sizeof(int));
-
-                int size_total = sizeof(int) * 2 + sizeof(int); // cod_op + size + int
-                void* a_enviar = serializar_paquete(paquete, size_total);
-                send(socket_cliente, a_enviar, size_total, 0);
-
-                log_info(logger, "Memoria → CPU: Enviado tamaño de página = %d", tam_pagina);
-
-                free(a_enviar);
-                eliminar_paquete(paquete);
+                handshake_memoria(logger, socket_cliente, tam_pagina);
                 break;
             } 
-            case INICIAR_PROCESO:
+            case INICIAR_PROCESO:{
                 manejar_iniciar_proceso(socket_cliente, logger);
-                break;
-
+            }
             case CONSULTAR_ESPACIO_LIBRE:
                 manejar_espacio_libre(socket_cliente, logger);
                 break;

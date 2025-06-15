@@ -1,14 +1,20 @@
 #include "operaciones_m.h"
-#include "main.c"
 #include <stdlib.h>
 #include <protocolo.h>
 #include <commons/log.h>
 #include <string.h>
+#include <math.h>
 #include <commons/collections/list.h>
 #include <socket_utils.h>
 
-//logica de operacion que maneja Memoria
 
+extern int tam_pagina;
+extern void* memoria_usuario;
+extern bool* bitmap_marcos;
+extern int cantidad_marcos;
+extern t_list* lista_procesos;
+
+//logica de operacion que maneja Memoria
 t_list* crear_mock_instrucciones() {
     t_list* lista = list_create();
 
@@ -31,7 +37,7 @@ t_list* crear_mock_instrucciones() {
     return lista;
 }
 
-t_proceso* buscar_proceso(uint32_t pid) {
+t_proceso* buscar_proceso(int pid) {
     for (int i = 0; i < list_size(lista_procesos); i++) {
         t_proceso* p = list_get(lista_procesos, i);
         if (p->pid == pid)
@@ -40,17 +46,16 @@ t_proceso* buscar_proceso(uint32_t pid) {
     return NULL;
 }
 
+void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
+    int pid;
+    int tamanio;
 
-void manejar_iniciar_proceso(int socket_cliente) {
-    uint32_t pid;
-    uint32_t tamanio;
-
-    if (recv(socket_cliente, &pid, sizeof(uint32_t), 0) <= 0) {
+    if (recv(socket_cliente, &pid, sizeof(int), 0) <= 0) {
         log_error(logger, "Fallo al recibir PID");
         return;
     }
 
-    if (recv(socket_cliente, &tamanio, sizeof(uint32_t), 0) <= 0) {
+    if (recv(socket_cliente, &tamanio, sizeof(int), 0) <= 0) {
         log_error(logger, "Fallo al recibir tamaño del proceso");
         return;
     }
@@ -106,15 +111,15 @@ void manejar_iniciar_proceso(int socket_cliente) {
 }
 
 
-void leer_memoria(uint32_t pid, uint32_t direccion_logica, void* destino, size_t tamanio) {
+void leer_memoria(int pid, int direccion_logica, void* destino, int tamanio, t_log* logger) {
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
         log_error(logger, "PID %d no encontrado en leer_memoria", pid);
         return;
     }
 
-    uint32_t nro_pagina = direccion_logica / tam_pagina;
-    uint32_t desplazamiento = direccion_logica % tam_pagina;
+    int nro_pagina = direccion_logica / tam_pagina;
+    int desplazamiento = direccion_logica % tam_pagina;
 
     t_pagina* pagina = list_get(proceso->paginas, nro_pagina);
 
@@ -123,8 +128,8 @@ void leer_memoria(uint32_t pid, uint32_t direccion_logica, void* destino, size_t
         return;
     }
 
-    uint32_t marco = pagina->marco;
-    uint32_t direccion_fisica = marco * tam_pagina + desplazamiento;
+    int marco = pagina->marco;
+    int direccion_fisica = marco * tam_pagina + desplazamiento;
 
     memcpy(destino, memoria_usuario + direccion_fisica, tamanio);
 
@@ -132,15 +137,15 @@ void leer_memoria(uint32_t pid, uint32_t direccion_logica, void* destino, size_t
 }
 
 
-void escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* origen, size_t tamanio) {
+void escribir_memoria(int pid, int direccion_logica, void* origen, int tamanio, t_log* logger) {
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
         log_error(logger, "PID %d no encontrado en escribir_memoria", pid);
         return;
     }
 
-    uint32_t nro_pagina = direccion_logica / tam_pagina;
-    uint32_t desplazamiento = direccion_logica % tam_pagina;
+    int nro_pagina = direccion_logica / tam_pagina;
+    int desplazamiento = direccion_logica % tam_pagina;
 
     t_pagina* pagina = list_get(proceso->paginas, nro_pagina);
 
@@ -149,8 +154,8 @@ void escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* origen, siz
         return;
     }
 
-    uint32_t marco = pagina->marco;
-    uint32_t direccion_fisica = marco * tam_pagina + desplazamiento;
+    int marco = pagina->marco;
+    int direccion_fisica = marco * tam_pagina + desplazamiento;
 
     memcpy(memoria_usuario + direccion_fisica, origen, tamanio);
     pagina->modificada = true;
@@ -164,14 +169,6 @@ void manejar_espacio_libre(int socket_cliente, t_log* logger){
     int espacio_mock = 2048; //valor mock
     send(socket_cliente, &espacio_mock, sizeof(int), 0);
     log_info(logger, "Respondí espacio libre: %d", espacio_mock);
-}
-
-// ejemplo 
-
-void enviar_instruccion_a_cpu(int socket_cpu, t_log* logger) {
-    int cantidad = 3; // Por ejemplo, NOOP 3
-    enviar_instruccion_con_int(NOOP, cantidad, socket_cpu);
-    log_info(logger, "Le envié a CPU: NO_OP %d", cantidad);
 }
 
 

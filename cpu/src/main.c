@@ -2,6 +2,7 @@
 #include <cpu.h>
 #include <thread_dispatch.h>
 #include <thread_interrupt.h>
+#include <tlb.h>
 #include <string.h>
 #include <op_code.h>
 #include <commons/config.h>
@@ -41,6 +42,9 @@ int main(int argc, char* argv[]) {
     int entradas_tlb = config_get_int_value(config, "ENTRADAS_TLB");
     char* reemplazo_tlb = config_get_string_value(config, "REEMPLAZO_TLB");
 
+    //cuando la cpu lee todo lo de la TLB, la arranca de una
+    iniciar_tlb(entradas_tlb, reemplazo_tlb); 
+
     int entradas_cache = config_get_int_value(config, "ENTRADAS_CACHE");
     char* reemplazo_cache = config_get_string_value(config, "REEMPLAZO_CACHE");
     int retardo_cache = config_get_int_value(config, "RETARDO_CACHE");
@@ -48,22 +52,7 @@ int main(int argc, char* argv[]) {
     // Conexiones hechas en main porque CPU es cliente
     socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
 
-    int op = HANDSHAKE_CPU;
-    send(socket_memoria, &op, sizeof(int), 0);
-
-    // Esperar la respuesta
-    int cod_op = recibir_operacion(socket_memoria, logger);
-    if (cod_op != HANDSHAKE_RESPUESTA) {
-        log_error(logger, "No recibí handshake de Memoria");
-        exit(EXIT_FAILURE);
-    }   
-
-int size;
-void* buffer = recibir_buffer(&size, socket_memoria);
-memcpy(&TAM_PAGINA, buffer, sizeof(int));
-free(buffer);
-
-log_info(logger, "Tamaño de página recibido desde Memoria: %d", TAM_PAGINA);
+    handshake_de_cpu(socket_memoria, logger, &TAM_PAGINA);
 
     socket_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
     socket_interrupt = crear_conexion(ip_kernel, puerto_interrupt);  
@@ -80,6 +69,7 @@ log_info(logger, "Tamaño de página recibido desde Memoria: %d", TAM_PAGINA);
 
     config_destroy(config);
     log_destroy(logger);
+    destruir_tlb();
 
     return EXIT_SUCCESS;
 }

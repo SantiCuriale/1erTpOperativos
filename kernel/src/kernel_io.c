@@ -7,22 +7,22 @@
 #include <unistd.h> // para sleep o usleep
 
 void enviar_a_io(int pid, int tiempo_io) {
-t_peticion_io peticion;
-peticion.pid = pid;
-peticion.tiempo_io = tiempo_io;
-if (kernel_ctx.socket_io == -1) {
-    log_error(kernel_ctx.logger, "[IO] Socket no disponible para enviar petición");
-    return;
-}
+    t_peticion_io peticion;
+    peticion.pid = pid;
+    peticion.tiempo_io = tiempo_io;
+    if (kernel_ctx.socket_io == -1) {
+        log_error(kernel_ctx.logger, "[IO] Socket no disponible para enviar petición");
+        return;
+    }
 
-log_info(kernel_ctx.logger, "[IO] Enviando petición IO: PID=%d Tiempo=%d ms", pid, tiempo_io);
-enviar_peticion_IO(&peticion, kernel_ctx.socket_io);
+    log_info(kernel_ctx.logger, "[IO] Enviando petición IO: PID=%d Tiempo=%d ms", pid, tiempo_io);
+    enviar_peticion_IO(&peticion, kernel_ctx.socket_io);
 }
 
 
 
 // void manejar_syscall_io(int socket_cpu, int socket_io, t_log* logger) {
-//     t_peticion_io peticion = recibir_peticion_IO(socket_cpu);
+//     t_peticion_io peticion = recibir_peticion_IO(socket_cpu);Add commentMore actions
 //     log_info(logger, "KERNEL: Recibí SYSCALL_IO → PID: %d, Tiempo: %d", peticion.pid, peticion.tiempo_io);
 
 //     enviar_peticion_IO(&peticion, socket_io);

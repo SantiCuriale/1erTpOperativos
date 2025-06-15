@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <commons/log.h>
+#include <op_code.h>
 
 typedef enum {
     ESTADO_NEW,
@@ -31,7 +32,20 @@ int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb);
 
 void decode_and_execute(int cod_op, int socket_memoria,int socket_kernel , t_log* logger, t_pcb* pcb);
 
-int traducir_direccion_logica_completa(int direccion_logica, t_log* logger, t_pcb* pcb, int socket);
+int traducir_direccion_logica_completa(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria);
+
+void handshake_de_cpu(int socket_memoria, t_log* logger, int* TAM_PAGINA); //wacho mi primera funcion sin chatgpt wtf jajaj
+
+int pedir_marco_a_memoria(int pid, int nro_pagina, int socket_memoria);
+
+//TODAS LAS FUNCIONES DE MIERDA QUE NO DECLARARON LRPM
+
+void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int* socket_memoria);
+void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket_memoria);
+void ejecutar_goto(int pc_nuevo,int cod_op ,t_log* logger,t_pcb* pcb);
+void ejecutar_noop (int cantidad,int cod_op ,t_log* logger,t_pcb* pcb);
+void ejecutar_exit (t_log* logger,t_pcb* pcb, int socket_kernel);
+void ejecutar_dump_memory(t_log* logger, t_pcb* pcb, int socket_memoria);
 
 
 #endif
