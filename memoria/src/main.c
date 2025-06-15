@@ -25,8 +25,6 @@ int main(int argc, char* argv[]){
 	
 	logger = iniciar_logger("memoria.log", "MEMORIA", LOG_LEVEL_INFO);
 	config = leer_config("configM.cfg", logger);
-	
-	//leer_consola(logger);
 
 	int puerto_memoria = config_get_int_value(config, "PUERTO_MEMORIA");
 

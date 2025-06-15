@@ -22,7 +22,7 @@ void enviar_a_io(int pid, int tiempo_io) {
 
 
 // void manejar_syscall_io(int socket_cpu, int socket_io, t_log* logger) {
-//     t_peticion_io peticion = recibir_peticion_IO(socket_cpu);Add commentMore actions
+//     t_peticion_io peticion = recibir_peticion_IO(socket_cpu);
 //     log_info(logger, "KERNEL: Recibí SYSCALL_IO → PID: %d, Tiempo: %d", peticion.pid, peticion.tiempo_io);
 
 //     enviar_peticion_IO(&peticion, socket_io);

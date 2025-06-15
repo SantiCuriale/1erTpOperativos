@@ -53,7 +53,8 @@ void* thread_dispatch(void* args){
         if(pcb.estado != ESTADO_EXIT && pcb.estado != ESTADO_BLOCKED){
             pcb.estado = ESTADO_READY;
         }
-
+        
+        limpiar_tlb_de_proceso(pcb.pid, logger);
         log_info(logger, "Devolviendo PCB a Kernel...");
         enviar_pcb(&pcb, socket_dispatch, logger);
 
