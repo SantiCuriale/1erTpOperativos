@@ -3,6 +3,7 @@
 #include <thread_dispatch.h>
 #include <thread_interrupt.h>
 #include <tlb.h>
+#include <cache.h>
 #include <string.h>
 #include <op_code.h>
 #include <commons/config.h>
@@ -49,6 +50,8 @@ int main(int argc, char* argv[]) {
     char* reemplazo_cache = config_get_string_value(config, "REEMPLAZO_CACHE");
     int retardo_cache = config_get_int_value(config, "RETARDO_CACHE");
 
+    iniciar_cache(entradas_cache, reemplazo_cache);
+
     // Conexiones hechas en main porque CPU es cliente
     socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
 
@@ -70,6 +73,7 @@ int main(int argc, char* argv[]) {
     config_destroy(config);
     log_destroy(logger);
     destruir_tlb();
+    destruir_cache();
 
     return EXIT_SUCCESS;
 }

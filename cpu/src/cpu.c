@@ -1,4 +1,6 @@
 #include "cpu.h"
+#include <tlb.h>
+#include <cache.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -308,12 +310,11 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
     eliminar_paquete(paquete);
 } // Le mandamos donde escribir, memoria escribe y nos confirma la escritura con el mensaje "OK"
 
-
 int traducir_direccion_logica_completa(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria) {
     int nro_pagina = direccion_logica / TAM_PAGINA;
 
     // Buscar en TLB
-    bool hit;
+    bool hit = false;
     int marco = consultar_tlb(pcb->pid, nro_pagina, logger, &hit);
     if (marco != -1) {
         log_info(logger, "PID: %d - TLB HIT - Pagina: %d", pcb->pid, nro_pagina);
@@ -331,8 +332,8 @@ int traducir_direccion_logica_completa(int direccion_logica, t_log* logger, t_pc
     log_info(logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pcb->pid, nro_pagina, marco);
 
     return marco;
-} // ACA HAY TRES FUNCIONES POR CODEAR........
-
+    
+} //FUNCIONES CODEADAS A NASHEX
 
 int pedir_marco_a_memoria(int pid, int nro_pagina, int socket_memoria) {
     t_paquete* paquete = malloc(sizeof(t_paquete));
