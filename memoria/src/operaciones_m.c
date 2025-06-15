@@ -238,6 +238,25 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     list_destroy_and_destroy_elements(instrucciones, free);
 }
 
+void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina){
+	log_info(logger, "Recibí handshake desde CPU");
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = HANDSHAKE_RESPUESTA;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = sizeof(int);
+    paquete->buffer->stream = malloc(sizeof(int));
+    memcpy(paquete->buffer->stream, &tam_pagina, sizeof(int));
+
+    int size_total = sizeof(int) * 2 + sizeof(int); // cod_op + size + int
+    void* a_enviar = serializar_paquete(paquete, size_total);
+    send(socket_cliente, a_enviar, size_total, 0);
+
+    log_info(logger, "Memoria → CPU: Enviado tamaño de página = %d", tam_pagina);
+
+    free(a_enviar);
+    eliminar_paquete(paquete);
+}
 
 
 // PARA EL MEMORY DUMP, RECIBEN EL OP_CODE, EL INT DEL PID

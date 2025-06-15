@@ -30,8 +30,6 @@ int main(int argc, char* argv[]){
 
 	int puerto_memoria = config_get_int_value(config, "PUERTO_MEMORIA");
 
-	iniciar_servidor_memoria(logger, puerto_memoria);
-
 	int tam_memoria = config_get_int_value(config, "TAM_MEMORIA");
 	tam_pagina = config_get_int_value(config, "TAM_PAGINA");
 
@@ -47,7 +45,8 @@ int main(int argc, char* argv[]){
     	printf("Marco %d está %s\n", i, bitmap_marcos[i] ? "ocupado" : "libre");
 	}
 
-	
+	iniciar_servidor_memoria(logger, puerto_memoria);
+
 
 	return EXIT_SUCCESS;
 }

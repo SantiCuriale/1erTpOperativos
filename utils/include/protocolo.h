@@ -70,6 +70,4 @@ void enviar_instruccion_con_int(op_code codigo, int valor, int socket);
 
 int recibir_instruccion_con_int(int socket);
 
-void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina);
-
 #endif

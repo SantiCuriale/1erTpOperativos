@@ -265,8 +265,6 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int* socket
     eliminar_paquete(paquete);
 } // Memoria tiene que devolver el valor y lo leemos en el ultimno log_info
 
-
-
 void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket_memoria){
     int direccion_logica = writin->direccion;
     char* datos = writin->datos;
@@ -378,7 +376,7 @@ void handshake_de_cpu(int socket_memoria, t_log* logger, int* TAM_PAGINA){
     memcpy(TAM_PAGINA, buffer, sizeof(int));   
     free(buffer);
 
-    log_info(logger, "Tamaño de página recibido desde Memoria: %d", TAM_PAGINA);
+    log_info(logger, "Tamaño de página recibido desde Memoria: %d", *TAM_PAGINA);
 }
 
 

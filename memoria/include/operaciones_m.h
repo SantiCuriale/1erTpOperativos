@@ -27,5 +27,6 @@ void manejar_fetch(int socket_cliente, t_log* logger);
 t_proceso* buscar_proceso(int pid);
 void leer_memoria(int pid, int direccion_logica, void* destino, int tamanio, t_log* logger);
 void escribir_memoria(int pid, int direccion_logica, void* origen, int tamanio, t_log* logger);
+void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina);
 
 #endif
