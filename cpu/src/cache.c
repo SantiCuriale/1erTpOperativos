@@ -2,67 +2,123 @@
 #include <commons/log.h>
 #include <commons/collections/list.h>
 #include <time.h>
+#include <cpu.h>
 #include <string.h>
 #include <stdlib.h>
 
 static t_list* cache;
 static int entradas_max_cache;
 static char* algoritmo_cache;
-static int contador_cache_global;
+static int puntero_clock = 0;
+
+extern int TAM_PAGINA;
 
 void iniciar_cache(int cantidad_entradas, char* algoritmo){
-
     cache = list_create();
     entradas_max_cache = cantidad_entradas;
     algoritmo_cache = strdup(algoritmo);
 }
 
-
-int consultar_cache(int pid, int pagina, bool* hit) {
+t_entrada_cache* buscar_entrada_cache(int pid, int pagina) {
     for (int i = 0; i < list_size(cache); i++) {
-        t_entrada_cache* entrada = list_get(cache, i);
-        if (entrada->pid == pid && entrada->pagina == pagina) {
-            *hit = true;
-            entrada->timestamp = contador_cache_global++;
-            return entrada->marco;
-        }
+        t_entrada_cache* e = list_get(cache, i);
+        if (e->pid == pid && e->pagina == pagina)
+            return e;
     }
-
-    *hit = false;
-    return -1;
+    return NULL;
 }
 
-void agregar_a_cache(int pid, int pagina, int marco, t_log* logger){
+void* leer_de_cache(int pid, int pagina, bool* hit) {
+    t_entrada_cache* entrada = buscar_entrada_cache(pid, pagina);
+    if (entrada) {
+        entrada->uso = true;
+        *hit = true;
+        return entrada->contenido;
+    }
+    *hit = false;
+    return NULL;
+}
+
+void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger) {
+    t_entrada_cache* entrada = buscar_entrada_cache(pid, pagina);
+    if (entrada) {
+        memcpy(entrada->contenido, datos, TAM_PAGINA);
+        entrada->uso = true;
+        entrada->modificado = true;
+        return;
+    }
+
+    // Crear nueva entrada
     t_entrada_cache* nueva = malloc(sizeof(t_entrada_cache));
     nueva->pid = pid;
     nueva->pagina = pagina;
-    nueva->marco = marco;
-    nueva->timestamp = contador_cache_global++;
+    nueva->contenido = malloc(TAM_PAGINA);
+    memcpy(nueva->contenido, datos, TAM_PAGINA);
+    nueva->uso = true;
+    nueva->modificado = true;
 
     if (list_size(cache) >= entradas_max_cache) {
-        int indice_reemplazo = 0;
+        int victima = seleccionar_victima();
+        t_entrada_cache* a_reemplazar = list_get(cache, victima);
 
-        if (strcmp(algoritmo_cache, "LRU") == 0) {
-            int min_ts = ((t_entrada_cache*)list_get(cache, 0))->timestamp;
-            for (int i = 1; i < list_size(cache); i++) {
-                t_entrada_cache* e = list_get(cache, i);
-                if (e->timestamp < min_ts) {
-                    min_ts = e->timestamp;
-                    indice_reemplazo = i;
-                }
-            }
-        } else if (strcmp(algoritmo_cache, "FIFO") == 0) {
-            indice_reemplazo = 0;
+        if (a_reemplazar->modificado) {
+            int direccion_fisica = traducir_direccion_logica(a_reemplazar->pid, a_reemplazar->pagina);
+            //enviar_escritura_a_memoria(direccion_fisica, a_reemplazar->contenido);
         }
 
-        t_entrada_cache* viejo = list_remove(cache, indice_reemplazo);
-        free(viejo);
+        free(a_reemplazar->contenido);
+        list_replace_and_destroy_element(cache, victima, nueva, free);
+    } else {
+        list_add(cache, nueva);
     }
 
-    list_add(cache, nueva);
     if (logger) {
-        log_info(logger, "CACHE: PID=%d - Página=%d - Marco=%d agregado", pid, pagina, marco);
-    }    
+        log_info(logger, "CACHE: PID=%d - Página=%d agregada", pid, pagina);
+    }
+}
+
+int seleccionar_victima() {
+    int intentos = 0;
+
+    while (intentos < 2 * list_size(cache)) {
+        t_entrada_cache* e = list_get(cache, puntero_clock);
+
+        if (strcmp(algoritmo_cache, "CLOCK") == 0) {
+            if (!e->uso) return puntero_clock;
+            e->uso = false;
+
+        } else if (strcmp(algoritmo_cache, "CLOCK-M") == 0) {
+            if (!e->uso && !e->modificado) return puntero_clock;
+        }
+
+        puntero_clock = (puntero_clock + 1) % list_size(cache);
+        intentos++;
+    }
+
+    // Si CLOCK-M no encuentra no modificado, busca modificado sin uso
+    if (strcmp(algoritmo_cache, "CLOCK-M") == 0) {
+        for (int i = 0; i < list_size(cache); i++) {
+            t_entrada_cache* e = list_get(cache, i);
+            if (!e->uso && e->modificado)
+                return i;
+            e->uso = false;
+        }
+    }
+
+    return puntero_clock;
+}
+
+void limpiar_cache_de_proceso(int pid, t_log* logger) {
+    for (int i = 0; i < list_size(cache); i++) {
+        t_entrada_cache* e = list_get(cache, i);
+        if (e->pid == pid && e->modificado) {
+            int dir_fisica = traducir_direccion_logica(e->pid, e->pagina);
+            //enviar_escritura_a_memoria(dir_fisica, e->contenido);
+        }
+    }
+
+    list_remove_and_destroy_all_by_condition(cache, misma_pid_cache, &pid);
+    log_info(logger, "CACHE: entradas de PID %d eliminadas", pid);
 }
 
 bool misma_pid_cache(void* elem, void* pid_ptr) {
@@ -71,14 +127,10 @@ bool misma_pid_cache(void* elem, void* pid_ptr) {
     return e->pid == pid;
 }
 
-void limpiar_cache_de_proceso(int pid, t_log* logger) {
-    list_remove_and_destroy_all_by_condition(cache, misma_pid_cache, &pid);
-    log_info(logger, "CACHE: entradas de PID %d eliminadas", pid);
-}
-
 void destruir_cache() {
-    list_destroy_and_destroy_elements(cache, free);
+    list_destroy_and_destroy_elements(cache, (void*)free);
 }
 
-
-//TODO ESTO HAY Q CAMBIARLO XQ ES UN COPY PASTE DE LA TLB Y LA CACHE SE MANEJA (parecido) PERO DISTINTO
+int traducir_direccion_logica(int pid, int pagina){
+    return 1;
+}

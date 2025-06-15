@@ -11,7 +11,6 @@
 #include <protocolo.h>
 #include <pthread.h>
 
-
 int TAM_PAGINA;
 int socket_memoria;
 int socket_dispatch;
@@ -44,13 +43,23 @@ int main(int argc, char* argv[]) {
     char* reemplazo_tlb = config_get_string_value(config, "REEMPLAZO_TLB");
 
     //cuando la cpu lee todo lo de la TLB, la arranca de una
-    iniciar_tlb(entradas_tlb, reemplazo_tlb); 
-
+    if (entradas_tlb == 0){
+        log_info(logger, "TLB Deshabilitada");
+    } else {
+        iniciar_tlb(entradas_tlb, reemplazo_tlb); 
+    }
+    
     int entradas_cache = config_get_int_value(config, "ENTRADAS_CACHE");
     char* reemplazo_cache = config_get_string_value(config, "REEMPLAZO_CACHE");
     int retardo_cache = config_get_int_value(config, "RETARDO_CACHE");
 
-    iniciar_cache(entradas_cache, reemplazo_cache);
+
+    if (entradas_cache == 0){
+        log_info(logger, "Cache Deshabilitada");
+    } else {
+        iniciar_cache(entradas_cache, reemplazo_cache);
+    }
+
 
     // Conexiones hechas en main porque CPU es cliente
     socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
