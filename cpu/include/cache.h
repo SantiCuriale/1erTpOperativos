@@ -12,20 +12,18 @@ typedef struct {
     bool uso;
 } t_entrada_cache;
 
+//Iniciar Cache
 void iniciar_cache(int cantidad_entradas, char* algoritmo);
 
+//Acceso a cache
 t_entrada_cache* buscar_entrada_cache(int pid, int pagina);
-
 void* leer_de_cache(int pid, int pagina, bool* hit);
-
 void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger);
-
 int seleccionar_victima();
 
+//Limpiar cache del proceso
 bool misma_pid_cache(void* elem, void* pid_ptr);
-
 void limpiar_cache_de_proceso(int pid, t_log* logger);
-
 void destruir_cache();
 
 

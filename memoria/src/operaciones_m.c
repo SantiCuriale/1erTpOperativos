@@ -250,8 +250,7 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 
 	enviar_datos_iniciales_cpu(HANDSHAKE_RESPUESTA, datos, socket_cliente);
 
-	log_info(logger, "Memoria → CPU: Enviado tamaño de página = %d, entradas por tabla = %d, niveles = %d",
-	         datos.tamanio_pag, datos.entradas_por_tabla, datos.cant_niveles);
+	log_info(logger, "Memoria → CPU: Enviado tamaño de página = %d, entradas por tabla = %d, niveles = %d", datos.tamanio_pag, datos.entradas_por_tabla, datos.cant_niveles);
 }
 
 

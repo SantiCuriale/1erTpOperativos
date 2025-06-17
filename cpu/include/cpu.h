@@ -36,11 +36,9 @@ int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_m
 
 void handshake_de_cpu(int socket_memoria, t_log* logger, int* TAM_PAGINA); //wacho mi primera funcion sin chatgpt wtf jajaj
 
-int pedir_marco_a_memoria(int pid, int nro_pagina, int socket_memoria);
-
 //TODAS LAS FUNCIONES DE MIERDA QUE NO DECLARARON LRPM
 
-void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int* socket_memoria);
+void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_memoria);
 void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket_memoria);
 void ejecutar_goto(int pc_nuevo,int cod_op ,t_log* logger,t_pcb* pcb);
 void ejecutar_noop (int cantidad,int cod_op ,t_log* logger,t_pcb* pcb);

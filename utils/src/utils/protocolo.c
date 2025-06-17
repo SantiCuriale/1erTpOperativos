@@ -197,7 +197,7 @@ void enviar_instruct_read(t_instruc_read *peticion, int socket_cpu)
 	free(paquete_serializado);
 	free(instruct_serializada);
 	eliminar_paquete(paquete);
-}
+} // si no funca, comenta free(paquete_serializado);
 
 void *serializar_instruct_read(t_instruc_read *peticion)
 {											
@@ -247,7 +247,7 @@ void enviar_instruct_write(t_instruc_write* peticion, int socket_cpu) {
 
     free(paquete_serializado);
     eliminar_paquete(paquete);
-}
+} // si no funca, comenta free(paquete_serializado);
 
 
 void* serializar_instruct_write(t_instruc_write* peticion) {
@@ -283,7 +283,7 @@ void enviar_instruccion_con_int(op_code codigo, int valor, int socket)
 
     free(paquete_serializado);
     eliminar_paquete(paquete);
-}
+} // si no funca, comenta free(paquete_serializado);
 
 int recibir_instruccion_con_int(int socket) 
 {
@@ -325,10 +325,9 @@ void enviar_datos_iniciales_cpu(op_code codigo, t_hand_inicial_cpu_mem datos, in
     send(socket, a_enviar, total_size, 0);
 
     free(a_enviar);
-    free(datos_serializados);
+    //free(datos_serializados);
     eliminar_paquete(paquete);
 }
-
 
 t_hand_inicial_cpu_mem recibir_datos_iniciales_cpu(int socket) {
     int size;
@@ -349,3 +348,46 @@ t_hand_inicial_cpu_mem recibir_datos_iniciales_cpu(int socket) {
 }
 
 
+void* serializar_entrada_paginacion(t_entrada_paginacion* entrada) {
+    void* buffer = malloc(sizeof(int) * 2);
+    int offset = 0;
+
+    memcpy(buffer + offset, &(entrada->entrada), sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, &(entrada->entrada_actual), sizeof(int));
+
+    return buffer;
+}
+
+void enviar_entrada_paginacion(t_entrada_paginacion* entrada, int socket, op_code codigo) {
+    void* serializado = serializar_entrada_paginacion(entrada);
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = codigo;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = sizeof(int) * 2;
+    paquete->buffer->stream = serializado;
+
+    int total = sizeof(int) * 4; // cod_op + size + dos ints
+    void* a_enviar = serializar_paquete(paquete, total);
+    send(socket, a_enviar, total, 0);
+
+    free(a_enviar);
+    free(serializado);
+    eliminar_paquete(paquete);
+}
+
+t_entrada_paginacion recibir_entrada_paginacion(int socket) {
+    int size;
+    void* buffer = recibir_buffer(&size, socket);
+
+    t_entrada_paginacion entrada;
+    int offset = 0;
+
+    memcpy(&(entrada.entrada), buffer + offset, sizeof(int));
+    offset += sizeof(int);
+    memcpy(&(entrada.entrada_actual), buffer + offset, sizeof(int));
+
+    free(buffer);
+    return entrada;
+}

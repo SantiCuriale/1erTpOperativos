@@ -13,6 +13,7 @@
 
 
 bool cache_activada = false;
+bool tlb_activada = false;
 
 //Pedir todo esto en función aparte o en handshake
 int TAM_PAGINA;
@@ -26,7 +27,6 @@ int socket_interrupt;
 t_log* logger;
 
 int main(int argc, char* argv[]) {
-
     if (argc < 2) {
         printf("Falta argumento: ./bin/cpu [identificador]\n");
         return EXIT_FAILURE;
@@ -54,7 +54,7 @@ int main(int argc, char* argv[]) {
     if (entradas_tlb == 0){
         log_info(logger, "TLB Deshabilitada");
     } else {
-        cache_activada = true;
+        tlb_activada = true;
         iniciar_tlb(entradas_tlb, reemplazo_tlb); 
     }
     
@@ -66,6 +66,7 @@ int main(int argc, char* argv[]) {
     if (entradas_cache == 0){
         log_info(logger, "Cache Deshabilitada");
     } else {
+        cache_activada = true;        
         iniciar_cache(entradas_cache, reemplazo_cache);
     }
 

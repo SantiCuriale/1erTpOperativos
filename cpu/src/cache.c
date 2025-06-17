@@ -80,9 +80,10 @@ void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger) {
 }
 
 int seleccionar_victima() {
+    int size = list_size(cache);
     int intentos = 0;
 
-    while (intentos < 2 * list_size(cache)) {
+    while (intentos < 2 * size) {
         t_entrada_cache* e = list_get(cache, puntero_clock);
 
         if (strcmp(algoritmo_cache, "CLOCK") == 0) {
@@ -93,13 +94,13 @@ int seleccionar_victima() {
             if (!e->uso && !e->modificado) return puntero_clock;
         }
 
-        puntero_clock = (puntero_clock + 1) % list_size(cache);
+        puntero_clock = (puntero_clock + 1) % size;
         intentos++;
     }
 
     // Si CLOCK-M no encuentra no modificado, busca modificado sin uso
     if (strcmp(algoritmo_cache, "CLOCK-M") == 0) {
-        for (int i = 0; i < list_size(cache); i++) {
+        for (int i = 0; i < size; i++) {
             t_entrada_cache* e = list_get(cache, i);
             if (!e->uso && e->modificado)
                 return i;
@@ -111,7 +112,8 @@ int seleccionar_victima() {
 }
 
 void limpiar_cache_de_proceso(int pid, t_log* logger) {
-    for (int i = 0; i < list_size(cache); i++) {
+    int size = list_size(cache);
+    for (int i = 0; i < size; i++) {
         t_entrada_cache* e = list_get(cache, i);
         if (e->pid == pid && e->modificado) {
             // int dir_fisica = traducir_direccion_logica(e->pid, e->pagina);

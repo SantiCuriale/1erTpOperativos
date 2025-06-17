@@ -13,8 +13,9 @@ typedef enum {
     
     HANDSHAKE_CPU,
     HANDSHAKE_RESPUESTA,
+    OBTENER_TABLA_O_MARCO,
 
-
+    LEER_PAGINA_COMPLETA,
     DESALOJO,
     EJECUTAR_CONTEXTO,
     DEVOLVER_CONTEXTO,
@@ -63,6 +64,9 @@ typedef struct {
     int cant_niveles;
 } t_hand_inicial_cpu_mem;
 
-
+typedef struct {
+    int entrada;
+    int entrada_actual;
+} t_entrada_paginacion;
 
 #endif

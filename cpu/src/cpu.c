@@ -148,7 +148,6 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             log_info(logger,"3 entre a read");
             t_instruc_read readin = recibir_instruc_read(socket_mem);
             ejecutar_read(&readin, logger, pcb, socket_mem);
-            // t_instruc_read soli = recibir_instruc_read(socket);
             break; 
         }
         case WRITE: {
@@ -214,7 +213,17 @@ void ejecutar_dump_memory(t_log* logger, t_pcb* pcb, int socket_memoria) {
 void ejecutar_exit (t_log* logger,t_pcb* pcb, int socket_kernel) {
     pcb->estado = ESTADO_EXIT;
     log_info(logger, "## PID: %d - Ejecutando: EXIT", pcb->pid );
+
+    if(cache_activada){
+        limpiar_cache_de_proceso(pcb->pid, logger);
+    }
+
+    if(tlb_activada){
+        limpiar_tlb_de_proceso(pcb->pid, logger);
+    }
+
     enviar_pcb(pcb,socket_kernel,logger);
+
 }
 
 void ejecutar_noop (int cantidad,int cod_op ,t_log* logger,t_pcb* pcb){
@@ -233,15 +242,36 @@ void ejecutar_goto(int pc_nuevo,int cod_op ,t_log* logger,t_pcb* pcb){
 
 
 
-void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int* socket_memoria){
+void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_memoria){
     
     int direccion_logica = readin->direccion;
-    int tamanio =  readin->tamanio;
+    int tamanio = readin->tamanio;
 
     log_info(logger, "## PID: %d - Ejecutando: READ - %d %d", pcb->pid, direccion_logica, tamanio);
 
-    int direccion_fisica = mmu_traduccion(direccion_logica, logger, pcb, socket_memoria);
-    
+    int numero_pagina = floor(direccion_logica / TAM_PAGINA);
+    int desplazamiento = direccion_logica % TAM_PAGINA;
+
+
+    if(cache_activada){
+        bool hit_cache = false;
+        void* contenido = leer_de_cache(pcb->pid, numero_pagina, &hit_cache);
+
+        if(hit_cache){
+            log_info(logger, "CACHE HIT - PID: %d - Página: %d", pcb->pid, numero_pagina);
+
+            char* valor_leido = malloc(tamanio + 1);
+            memcpy(valor_leido, contenido + desplazamiento, tamanio);
+            valor_leido[tamanio] = '\0';
+
+            log_info(logger, "PID: %d - Valor Leído desde CACHE: %s", pcb->pid, valor_leido);
+            free(valor_leido);
+            return;
+        }
+    }
+
+    int direccion_fisica = mmu_traduccion(direccion_logica, logger, &pcb, socket_memoria);
+
     // Enviar a Memoria
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = READ;
@@ -267,36 +297,78 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int* socket
     char* valor = recibir_buffer(&size_valor, socket_memoria);
     log_info(logger, "PID: %d - Valor Leído: %s", pcb->pid, valor);
 
+    
+    if (cache_activada) {
+        // Para poder escribir en cache, necesitamos los datos de toda la página
+        // Entonces pedimos explícitamente a memoria el contenido completo de la página
+
+        int direccion_fisica_base = direccion_fisica - desplazamiento;
+
+        // Enviar solicitud especial tipo "DAME_PAGINA"
+        t_paquete* pedir_pagina = malloc(sizeof(t_paquete));
+        pedir_pagina->codigo_operacion = LEER_PAGINA_COMPLETA;
+        pedir_pagina->buffer = malloc(sizeof(t_buffer));
+        pedir_pagina->buffer->size = sizeof(int); // dirección física base
+        pedir_pagina->buffer->stream = malloc(sizeof(int));
+        memcpy(pedir_pagina->buffer->stream, &direccion_fisica_base, sizeof(int));
+
+        void* serializado = serializar_paquete(pedir_pagina, sizeof(int)*3);
+        send(socket_memoria, serializado, sizeof(int)*3, 0);
+
+        free(serializado);
+        eliminar_paquete(pedir_pagina);
+
+        int size_pagina;
+        void* pagina_completa = recibir_buffer(&size_pagina, socket_memoria);
+
+        escribir_en_cache(pcb->pid, numero_pagina, pagina_completa, logger);
+
+        free(pagina_completa);
+    }
+
     free(valor);
     free(a_enviar);
     eliminar_paquete(paquete);
 } // Memoria tiene que devolver el valor y lo leemos en el ultimno log_info
 
 
-
-
-void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket_memoria){
+void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket_memoria) {
     int direccion_logica = writin->direccion;
     char* datos = writin->datos;
 
     log_info(logger, "## PID: %d - Ejecutando: WRITE - Dirección: %d - Datos: %s",
-                        pcb->pid,                       direccion_logica,   datos);
+             pcb->pid, direccion_logica, datos);
 
+    int nro_pagina = direccion_logica / TAM_PAGINA;
+    int desplazamiento = direccion_logica % TAM_PAGINA;
+
+    if (cache_activada) {
+        bool hit = false;
+        void* contenido = leer_de_cache(pcb->pid, nro_pagina, &hit);
+
+        if (hit) {
+            memcpy((char*)contenido + desplazamiento, datos, strlen(datos) + 1);
+            log_info(logger, "PID: %d - WRITE en caché - Página: %d - Offset: %d - Dato: %s",
+                     pcb->pid, nro_pagina, desplazamiento, datos);
+            return;
+        }
+    }
+
+    // Si no está en cache o no está activa: traducir con MMU y escribir en memoria
     int direccion_fisica = mmu_traduccion(direccion_logica, logger, pcb, socket_memoria);
 
-    // Enviar a Memoria
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = WRITE;
     paquete->buffer = malloc(sizeof(t_buffer));
 
-    int size_datos = strlen(datos) + 1; // +1 por el \0
+    int size_datos = strlen(datos) + 1; // Incluye \0
     int payload_size = sizeof(int) + size_datos;
-    void* buffer = malloc(payload_size);
 
+    void* buffer = malloc(payload_size);
     int offset = 0;
     memcpy(buffer + offset, &direccion_fisica, sizeof(int));
     offset += sizeof(int);
-    memcpy(buffer + offset, datos, size_datos); // copia string completo
+    memcpy(buffer + offset, datos, size_datos);
 
     paquete->buffer->stream = buffer;
     paquete->buffer->size = payload_size;
@@ -304,74 +376,92 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
     void* a_enviar = serializar_paquete(paquete, payload_size + sizeof(int)*2);
     send(socket_memoria, a_enviar, payload_size + sizeof(int)*2, 0);
 
-    log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Datos: %s", 
+    log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Datos: %s",
              pcb->pid, direccion_fisica, datos);
 
-    // Esperar respuesta de mem (un tipo mensaje literal "OK")
+    // Recibir respuesta de memoria ("OK")
     int size_respuesta;
     char* respuesta = recibir_buffer(&size_respuesta, socket_memoria);
     log_info(logger, "PID: %d - Respuesta de Memoria: %s", pcb->pid, respuesta);
 
+    // Escribir en cache si está activa (aunque no haya hit)
+    if (cache_activada) {
+        escribir_en_cache(pcb->pid, nro_pagina, datos, logger);
+    }
+
+    // Liberar
     free(respuesta);
     free(a_enviar);
     eliminar_paquete(paquete);
 } // Le mandamos donde escribir, memoria escribe y nos confirma la escritura con el mensaje "OK"
 
 
-
-
-
 int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria) {
-    int nro_pagina = direccion_logica / TAM_PAGINA;
+    int nro_pagina = floor(direccion_logica / TAM_PAGINA);
     int desplazamiento = direccion_logica % TAM_PAGINA;
 
     // Buscar en TLB
-    bool hit = false;
-    int marco = consultar_tlb(pcb->pid, nro_pagina, logger, &hit);
-    if (hit) {
-        log_info(logger, "PID: %d - TLB HIT - Pagina: %d", pcb->pid, nro_pagina);
-        return marco * TAM_PAGINA + desplazamiento;
-    }
+    if(tlb_activada){
+        bool hit = false;
+        int marco = consultar_tlb(pcb->pid, nro_pagina, logger, &hit);
+        if (hit) {
+            log_info(logger, "PID: %d - TLB HIT - Pagina: %d", pcb->pid, nro_pagina);
+            return marco * TAM_PAGINA + desplazamiento;
+        }
 
     log_info(logger, "PID: %d - TLB MISS - Pagina: %d", pcb->pid, nro_pagina);
 
-    // Pedir marco a Memoria
-    marco = pedir_marco_a_memoria(pcb->pid, nro_pagina, socket_memoria);
+    }
+    
+    // Pag. multinivel
+    int entrada = 0;
+    int tabla_actual = pcb->pid;  // Memoria espera el PID como tabla raíz
+
+    for (int nivel = 0; nivel < CANT_NIVELES; nivel++) {
+        entrada = (nro_pagina / (int)pow(ENTRADAS_POR_TABLA, (CANT_NIVELES - nivel - 1))) % ENTRADAS_POR_TABLA; 
+
+        // Armar paquete
+        t_paquete* paquete = malloc(sizeof(t_paquete));
+        paquete->codigo_operacion = OBTENER_TABLA_O_MARCO;
+        paquete->buffer = malloc(sizeof(t_buffer));
+        paquete->buffer->size = sizeof(int) * 2;
+        void* stream = malloc(paquete->buffer->size);
+
+        memcpy(stream, &tabla_actual, sizeof(int));
+        memcpy(stream + sizeof(int), &entrada, sizeof(int));
+
+        paquete->buffer->stream = stream;
+
+        // Enviar
+        int size_total = sizeof(int) * 2 + paquete->buffer->size;
+        void* a_enviar = serializar_paquete(paquete, size_total);
+        send(socket_memoria, a_enviar, size_total, 0);
+
+        // Recibir respuesta
+        int size_resp;
+        void* respuesta = recibir_buffer(&size_resp, socket_memoria);
+        int resultado;
+        memcpy(&resultado, respuesta, sizeof(int));
+
+        free(a_enviar);
+        free(respuesta);
+        eliminar_paquete(paquete);
+
+        tabla_actual = resultado;
+    }
+
+    int marco = tabla_actual;
 
     // Agregar a TLB
-    agregar_a_tlb(pcb->pid, nro_pagina, marco, logger);
+    if (tlb_activada){
+        agregar_a_tlb(pcb->pid, nro_pagina, marco, logger);
+    }
 
     log_info(logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pcb->pid, nro_pagina, marco);
 
     return marco * TAM_PAGINA + desplazamiento;
     
 } 
-
-int pedir_marco_a_memoria(int pid, int nro_pagina, int socket_memoria) {
-    t_paquete* paquete = malloc(sizeof(t_paquete));
-    paquete->codigo_operacion = PEDIR_MARCO;
-    paquete->buffer = malloc(sizeof(t_buffer));
-    paquete->buffer->size = sizeof(int) * 2;
-
-    void* stream = malloc(paquete->buffer->size);
-    memcpy(stream, &pid, sizeof(int));
-    memcpy(stream + sizeof(int), &nro_pagina, sizeof(int));
-    paquete->buffer->stream = stream;
-
-    int size_total = sizeof(int) * 2 + paquete->buffer->size;
-    void* serializado = serializar_paquete(paquete, size_total);
-    send(socket_memoria, serializado, size_total, 0);
-
-    int size;
-    void* buffer = recibir_buffer(&size, socket_memoria);
-    int marco;
-    memcpy(&marco, buffer, sizeof(int));
-
-    free(buffer);
-    free(serializado);
-    eliminar_paquete(paquete);
-    return marco;
-}
 
 void handshake_de_cpu(int socket_memoria, t_log* logger, int* TAM_PAGINA){
     int op = HANDSHAKE_CPU;
