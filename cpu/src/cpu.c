@@ -12,7 +12,11 @@
 #include <netdb.h>
 
 int T_CICLO = 5000; // ????????? (a chequear)
+
+//todo esto nos lo pasa memoria x hanshake o funcion aparte
 extern int TAM_PAGINA;
+extern int ENTRADAS_POR_TABLA;
+extern int CANT_NIVELES;
 
 void* serializar_pcb(t_pcb* pcb, int* size) {
     int tam = sizeof(int) * 3 + sizeof(estado_proceso_t);
@@ -234,8 +238,7 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int* socket
 
     log_info(logger, "## PID: %d - Ejecutando: READ - %d %d", pcb->pid, direccion_logica, tamanio);
 
-    int marco = traducir_direccion_logica_completa(direccion_logica, logger, pcb, socket_memoria);
-    int direccion_fisica = marco * TAM_PAGINA + (direccion_logica % TAM_PAGINA);
+    int direccion_fisica = mmu_traduccion(direccion_logica, logger, pcb, socket_memoria);
     
     // Enviar a Memoria
     t_paquete* paquete = malloc(sizeof(t_paquete));
@@ -267,15 +270,17 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int* socket
     eliminar_paquete(paquete);
 } // Memoria tiene que devolver el valor y lo leemos en el ultimno log_info
 
+
+
+
 void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket_memoria){
     int direccion_logica = writin->direccion;
     char* datos = writin->datos;
 
-    log_info(logger, "## PID: %d - Ejecutando: WRITE - Dirección: %d - Datos: %s", 
-             pcb->pid, direccion_logica, datos);
+    log_info(logger, "## PID: %d - Ejecutando: WRITE - Dirección: %d - Datos: %s",
+                        pcb->pid,                       direccion_logica,   datos);
 
-    int marco = traducir_direccion_logica_completa(direccion_logica, logger, pcb, socket_memoria);
-    int direccion_fisica = marco * TAM_PAGINA + (direccion_logica % TAM_PAGINA);
+    int direccion_fisica = mmu_traduccion(direccion_logica, logger, pcb, socket_memoria);
 
     // Enviar a Memoria
     t_paquete* paquete = malloc(sizeof(t_paquete));
@@ -310,15 +315,20 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
     eliminar_paquete(paquete);
 } // Le mandamos donde escribir, memoria escribe y nos confirma la escritura con el mensaje "OK"
 
-int traducir_direccion_logica_completa(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria) {
+
+
+
+
+int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria) {
     int nro_pagina = direccion_logica / TAM_PAGINA;
+    int desplazamiento = direccion_logica % TAM_PAGINA;
 
     // Buscar en TLB
     bool hit = false;
     int marco = consultar_tlb(pcb->pid, nro_pagina, logger, &hit);
-    if (marco != -1) {
+    if (hit) {
         log_info(logger, "PID: %d - TLB HIT - Pagina: %d", pcb->pid, nro_pagina);
-        return marco;
+        return marco * TAM_PAGINA + desplazamiento;
     }
 
     log_info(logger, "PID: %d - TLB MISS - Pagina: %d", pcb->pid, nro_pagina);
@@ -331,9 +341,9 @@ int traducir_direccion_logica_completa(int direccion_logica, t_log* logger, t_pc
 
     log_info(logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pcb->pid, nro_pagina, marco);
 
-    return marco;
+    return marco * TAM_PAGINA + desplazamiento;
     
-} //FUNCIONES CODEADAS A NASHEX
+} 
 
 int pedir_marco_a_memoria(int pid, int nro_pagina, int socket_memoria) {
     t_paquete* paquete = malloc(sizeof(t_paquete));

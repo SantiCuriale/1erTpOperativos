@@ -11,10 +11,18 @@
 #include <protocolo.h>
 #include <pthread.h>
 
+
+bool cache_activada = false;
+
+//Pedir todo esto en función aparte o en handshake
 int TAM_PAGINA;
+int ENTRADAS_POR_TABLA;
+int CANT_NIVELES;
+
 int socket_memoria;
 int socket_dispatch;
 int socket_interrupt;
+
 t_log* logger;
 
 int main(int argc, char* argv[]) {
@@ -46,6 +54,7 @@ int main(int argc, char* argv[]) {
     if (entradas_tlb == 0){
         log_info(logger, "TLB Deshabilitada");
     } else {
+        cache_activada = true;
         iniciar_tlb(entradas_tlb, reemplazo_tlb); 
     }
     
@@ -59,7 +68,6 @@ int main(int argc, char* argv[]) {
     } else {
         iniciar_cache(entradas_cache, reemplazo_cache);
     }
-
 
     // Conexiones hechas en main porque CPU es cliente
     socket_memoria = crear_conexion(ip_memoria, puerto_memoria);

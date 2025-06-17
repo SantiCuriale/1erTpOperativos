@@ -13,7 +13,11 @@
 
 t_log* logger;  // Logger global
 t_config* config;
+
+//mandar a cpu x handshake o funcion aparte
 int tam_pagina;
+int entradas_por_tabla;
+int cantidad_niveles;
 
 
 void* memoria_usuario;
@@ -30,6 +34,9 @@ int main(int argc, char* argv[]){
 
 	int tam_memoria = config_get_int_value(config, "TAM_MEMORIA");
 	tam_pagina = config_get_int_value(config, "TAM_PAGINA");
+	entradas_por_tabla = config_get_int_value(config, "ENTRADAS_POR_TABLA");
+	cantidad_niveles = config_get_int_value(config, "CANTIDAD_NIVELES");
+
 
 	cantidad_marcos = tam_memoria / tam_pagina;
 	memoria_usuario = malloc(tam_memoria);

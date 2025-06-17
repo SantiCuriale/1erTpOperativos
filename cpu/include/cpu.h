@@ -32,7 +32,7 @@ int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb);
 
 void decode_and_execute(int cod_op, int socket_memoria,int socket_kernel , t_log* logger, t_pcb* pcb);
 
-int traducir_direccion_logica_completa(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria);
+int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria);
 
 void handshake_de_cpu(int socket_memoria, t_log* logger, int* TAM_PAGINA); //wacho mi primera funcion sin chatgpt wtf jajaj
 

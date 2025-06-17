@@ -9,6 +9,8 @@
 //acepta conexiones, inicia un hilo por cliente
 
 extern int tam_pagina;
+extern int entradas_por_tabla;
+extern int cantidad_niveles;
 
 void iniciar_servidor_memoria(t_log* logger, int puerto) {
     int socket_servidor = iniciar_servidor(puerto, logger);

@@ -10,6 +10,8 @@ static t_list* cache;
 static int entradas_max_cache;
 static char* algoritmo_cache;
 static int puntero_clock = 0;
+extern bool cache_activada;
+
 
 extern int TAM_PAGINA;
 
@@ -128,9 +130,6 @@ bool misma_pid_cache(void* elem, void* pid_ptr) {
 }
 
 void destruir_cache() {
-    list_destroy_and_destroy_elements(cache, (void*)free);
+    list_destroy_and_destroy_elements(cache, free);
 }
 
-int traducir_direccion_logica(int pid, int pagina){
-    return 1;
-}

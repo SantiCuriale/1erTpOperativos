@@ -9,6 +9,8 @@
 
 
 extern int tam_pagina;
+extern int entradas_por_tabla;
+extern int cantidad_niveles;
 extern void* memoria_usuario;
 extern bool* bitmap_marcos;
 extern int cantidad_marcos;

@@ -55,6 +55,7 @@ void* thread_dispatch(void* args){
         }
         
         limpiar_tlb_de_proceso(pcb.pid, logger);
+        limpiar_cache_de_proceso(pcb.pid, logger);
         log_info(logger, "Devolviendo PCB a Kernel...");
         enviar_pcb(&pcb, socket_dispatch, logger);
 
