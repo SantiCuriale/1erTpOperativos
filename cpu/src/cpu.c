@@ -12,6 +12,8 @@
 #include <netdb.h>
 
 int T_CICLO = 5000; // ????????? (a chequear)
+extern bool cache_activada;
+extern bool tlb_activada;
 
 //todo esto nos lo pasa memoria x hanshake o funcion aparte
 extern int TAM_PAGINA;
@@ -315,6 +317,10 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
     eliminar_paquete(paquete);
 } // Le mandamos donde escribir, memoria escribe y nos confirma la escritura con el mensaje "OK"
 
+
+
+
+
 int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria) {
     int nro_pagina = direccion_logica / TAM_PAGINA;
     int desplazamiento = direccion_logica % TAM_PAGINA;
@@ -376,7 +382,7 @@ void handshake_de_cpu(int socket_memoria, t_log* logger, int* TAM_PAGINA){
     if (cod_op != HANDSHAKE_RESPUESTA) {
         log_error(logger, "No recibí handshake de Memoria");
         exit(EXIT_FAILURE);
-    }   
+    }
 
     t_hand_inicial_cpu_mem variables = recibir_datos_iniciales_cpu(socket_memoria);
 

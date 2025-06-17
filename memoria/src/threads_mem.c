@@ -7,7 +7,6 @@
 #include <protocolo.h>
 
 //acepta conexiones, inicia un hilo por cliente
-
 extern int tam_pagina;
 extern int entradas_por_tabla;
 extern int cantidad_niveles;
@@ -46,7 +45,7 @@ void* atender_cliente(void* args) {
         
         switch (cod_op) {
             case HANDSHAKE_CPU: {
-                handshake_memoria(logger, socket_cliente, tam_pagina,entradas_por_tabla,cantidad_niveles);
+                handshake_memoria(logger, socket_cliente, tam_pagina, entradas_por_tabla, cantidad_niveles);
                 break;
             } 
             case INICIAR_PROCESO:{

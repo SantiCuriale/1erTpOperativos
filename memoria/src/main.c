@@ -7,18 +7,17 @@
 #include <commons/log.h>
 #include <pthread.h>
 #include <stdlib.h>
-#include "threads_mem.h"
+#include <operaciones_m.h>
+#include <threads_mem.h>
 
 //inicia logger, lee config, levanta servidor
-
-t_log* logger;  // Logger global
+t_log* logger; 
 t_config* config;
 
 //mandar a cpu x handshake o funcion aparte
 int tam_pagina;
 int entradas_por_tabla;
 int cantidad_niveles;
-
 
 void* memoria_usuario;
 bool* bitmap_marcos;
@@ -30,13 +29,12 @@ int main(int argc, char* argv[]){
 	logger = iniciar_logger("memoria.log", "MEMORIA", LOG_LEVEL_INFO);
 	config = leer_config("configM.cfg", logger);
 
-	int puerto_memoria = config_get_int_value(config, "PUERTO_MEMORIA");
-
+	int puerto_memoria = config_get_int_value(config, "PUERTO_ESCUCHA");
+	
 	int tam_memoria = config_get_int_value(config, "TAM_MEMORIA");
 	tam_pagina = config_get_int_value(config, "TAM_PAGINA");
 	entradas_por_tabla = config_get_int_value(config, "ENTRADAS_POR_TABLA");
 	cantidad_niveles = config_get_int_value(config, "CANTIDAD_NIVELES");
-
 
 	cantidad_marcos = tam_memoria / tam_pagina;
 	memoria_usuario = malloc(tam_memoria);
