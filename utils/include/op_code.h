@@ -57,6 +57,12 @@ typedef struct {
     void* instruccion;
 } t_instruccion;  // Wrapper para que puedas meter todo en una sola lista
 
+typedef struct {
+    int tamanio_pag;
+    int entradas_por_tabla;
+    int cant_niveles;
+} t_hand_inicial_cpu_mem;
+
 
 
 #endif

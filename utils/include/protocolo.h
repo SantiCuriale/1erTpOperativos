@@ -70,4 +70,10 @@ void enviar_instruccion_con_int(op_code codigo, int valor, int socket);
 
 int recibir_instruccion_con_int(int socket);
 
+void *serializar_datos_iniciales_cpu(t_hand_inicial_cpu_mem *datos);
+
+void enviar_datos_iniciales_cpu(op_code codigo, t_hand_inicial_cpu_mem datos, int socket);
+
+t_hand_inicial_cpu_mem recibir_datos_iniciales_cpu(int socket);
+
 #endif

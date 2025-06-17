@@ -315,10 +315,6 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
     eliminar_paquete(paquete);
 } // Le mandamos donde escribir, memoria escribe y nos confirma la escritura con el mensaje "OK"
 
-
-
-
-
 int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria) {
     int nro_pagina = direccion_logica / TAM_PAGINA;
     int desplazamiento = direccion_logica % TAM_PAGINA;
@@ -382,12 +378,13 @@ void handshake_de_cpu(int socket_memoria, t_log* logger, int* TAM_PAGINA){
         exit(EXIT_FAILURE);
     }   
 
-    int size;
-    void* buffer = recibir_buffer(&size, socket_memoria);
-    memcpy(TAM_PAGINA, buffer, sizeof(int));   
-    free(buffer);
+    t_hand_inicial_cpu_mem variables = recibir_datos_iniciales_cpu(socket_memoria);
 
-    log_info(logger, "Tamaño de página recibido desde Memoria: %d", *TAM_PAGINA);
+    TAM_PAGINA = variables.tamanio_pag;
+    CANT_NIVELES = variables.cant_niveles;
+    ENTRADAS_POR_TABLA = variables.entradas_por_tabla;
+
+    log_info(logger, "TAM_PAGINA : %d | CANT_NIVELES : %d | ENTRADAS_POR_TABLA : %d", TAM_PAGINA,CANT_NIVELES,ENTRADAS_POR_TABLA);
 }
 
 

@@ -296,3 +296,56 @@ int recibir_instruccion_con_int(int socket)
     free(buffer);
     return valor;
 }
+
+void *serializar_datos_iniciales_cpu(t_hand_inicial_cpu_mem *datos) {
+    void *buffer = malloc(sizeof(int) * 3);
+    int offset = 0;
+
+    memcpy(buffer + offset, &(datos->tamanio_pag), sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, &(datos->entradas_por_tabla), sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, &(datos->cant_niveles), sizeof(int));
+
+    return buffer;
+}
+
+
+void enviar_datos_iniciales_cpu(op_code codigo, t_hand_inicial_cpu_mem datos, int socket) {
+    void* datos_serializados = serializar_datos_iniciales_cpu(&datos);
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = codigo;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = sizeof(int) * 3;
+    paquete->buffer->stream = datos_serializados;
+
+    int total_size = sizeof(int) * 5; // op_code + buffer.size + 3 ints
+    void* a_enviar = serializar_paquete(paquete, total_size);
+    send(socket, a_enviar, total_size, 0);
+
+    free(a_enviar);
+    free(datos_serializados);
+    eliminar_paquete(paquete);
+}
+
+
+t_hand_inicial_cpu_mem recibir_datos_iniciales_cpu(int socket) {
+    int size;
+    void* buffer = recibir_buffer(&size, socket);
+
+    t_hand_inicial_cpu_mem datos;
+    int offset = 0;
+
+    memcpy(&datos.tamanio_pag, buffer + offset, sizeof(int));
+    offset += sizeof(int);
+    memcpy(&datos.entradas_por_tabla, buffer + offset, sizeof(int));
+    offset += sizeof(int);
+    memcpy(&datos.cant_niveles, buffer + offset, sizeof(int));
+
+    free(buffer);
+
+    return datos; 
+}
+
+

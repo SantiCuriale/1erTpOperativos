@@ -240,24 +240,18 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     list_destroy_and_destroy_elements(instrucciones, free);
 }
 
-void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina){
+void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int entradas_por_tabla, int cant_niveles) {
 	log_info(logger, "Recibí handshake desde CPU");
 
-    t_paquete* paquete = malloc(sizeof(t_paquete));
-    paquete->codigo_operacion = HANDSHAKE_RESPUESTA;
-    paquete->buffer = malloc(sizeof(t_buffer));
-    paquete->buffer->size = sizeof(int);
-    paquete->buffer->stream = malloc(sizeof(int));
-    memcpy(paquete->buffer->stream, &tam_pagina, sizeof(int));
+	t_hand_inicial_cpu_mem datos;
+	datos.tamanio_pag = tam_pagina;
+	datos.entradas_por_tabla = entradas_por_tabla;
+	datos.cant_niveles = cant_niveles;
 
-    int size_total = sizeof(int) * 2 + sizeof(int); // cod_op + size + int
-    void* a_enviar = serializar_paquete(paquete, size_total);
-    send(socket_cliente, a_enviar, size_total, 0);
+	enviar_datos_iniciales_cpu(HANDSHAKE_RESPUESTA, datos, socket_cliente);
 
-    log_info(logger, "Memoria → CPU: Enviado tamaño de página = %d", tam_pagina);
-
-    free(a_enviar);
-    eliminar_paquete(paquete);
+	log_info(logger, "Memoria → CPU: Enviado tamaño de página = %d, entradas por tabla = %d, niveles = %d",
+	         datos.tamanio_pag, datos.entradas_por_tabla, datos.cant_niveles);
 }
 
 

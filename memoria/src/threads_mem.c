@@ -46,7 +46,7 @@ void* atender_cliente(void* args) {
         
         switch (cod_op) {
             case HANDSHAKE_CPU: {
-                handshake_memoria(logger, socket_cliente, tam_pagina);
+                handshake_memoria(logger, socket_cliente, tam_pagina,entradas_por_tabla,cantidad_niveles);
                 break;
             } 
             case INICIAR_PROCESO:{
