@@ -64,8 +64,8 @@ void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger) {
         t_entrada_cache* a_reemplazar = list_get(cache, victima);
 
         if (a_reemplazar->modificado) {
-           // int direccion_fisica = traducir_direccion_logica(a_reemplazar->pid, a_reemplazar->pagina);
-            //enviar_escritura_a_memoria(direccion_fisica, a_reemplazar->contenido);
+           /int direccion_fisica = traducir_direccion_logica(a_reemplazar->pid, a_reemplazar->pagina);//FALTA ESTO LRPM
+           /enviar_escritura_a_memoria(direccion_fisica, a_reemplazar->contenido);//FALTA ESTO LRPM
         }
 
         free(a_reemplazar->contenido);
@@ -116,8 +116,8 @@ void limpiar_cache_de_proceso(int pid, t_log* logger) {
     for (int i = 0; i < size; i++) {
         t_entrada_cache* e = list_get(cache, i);
         if (e->pid == pid && e->modificado) {
-            // int dir_fisica = traducir_direccion_logica(e->pid, e->pagina);
-            //enviar_escritura_a_memoria(dir_fisica, e->contenido);
+            int dir_fisica = traducir_direccion_logica(e->pid, e->pagina); //FALTA ESTO LRPM
+            enviar_escritura_a_memoria(dir_fisica, e->contenido); //FALTA ESTO LRPM
         }
     }
 
