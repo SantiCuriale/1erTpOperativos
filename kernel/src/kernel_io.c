@@ -26,8 +26,7 @@ void enviar_a_io(int pid, int tiempo_io) {
 //     log_info(logger, "KERNEL: Recibí SYSCALL_IO → PID: %d, Tiempo: %d", peticion.pid, peticion.tiempo_io);
 
 //     enviar_peticion_IO(&peticion, socket_io);
-//     log_info(logger, "KERNEL: Petición IO enviada a módulo IO");
+//     log_info(logger, "KERNEL: Petición IO enviada a módulo IO");
 // }
-
 
 // ESO ES PARA MANEJAR LA SYSCALL DE IO QUE TE LLEGA DE CPU, KERNEL SOLO JECUTA IO CUANDO LE LLEGA UNA SYSCALL.

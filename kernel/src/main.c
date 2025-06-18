@@ -84,7 +84,7 @@ int main(int argc, char* argv[]) {
     log_info(logger, "Presione ENTER para iniciar planificación...");
     getchar();
 
-    // Iniciar planificadores (Largo/Corto Plazo)
+    // Iniciar planificadores (Largo/Mediano/Corto Plazo)
     iniciar_planificadores();
 
     // Crear proceso inicial desde pseudocódigo

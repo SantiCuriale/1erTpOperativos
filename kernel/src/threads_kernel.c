@@ -1,4 +1,4 @@
-#include <threads_kernel.h>
+#include "threads_kernel.h"
 #include <socket_utils.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,7 +51,7 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
     args_dispatch->socket_destino = &kernel_ctx.socket_dispatch;
     args_dispatch->lock = &kernel_ctx.lock_dispatch;
     args_dispatch->logger = kernel_ctx.logger;
-    pthread_create(&hilo_dispatch, NULL, thread_escucha_modulo, (void*) args_dispatch);
+    pthread_create(&hilo_dispatch, NULL, thread_dispatch_handler, (void*) args_dispatch);
 
     // INTERRUPT
     t_args_escucha* args_interrupt = malloc(sizeof(t_args_escucha));
@@ -61,6 +61,60 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
     args_interrupt->lock = &kernel_ctx.lock_interrupt;
     args_interrupt->logger = kernel_ctx.logger;
     pthread_create(&hilo_interrupt, NULL, thread_escucha_modulo, (void*) args_interrupt);
+
+}
+
+void* thread_dispatch_handler(void* args){
+    t_args_escucha* data = (t_args_escucha*) args;
+
+    log_info(data->logger,"[%s] Escuchando en el puerto %d",data->nombre, data->puerto);
+
+    int servidor = iniciar_servidor(data->puerto,data->logger);
+    int cliente = esperar_cliente(servidor,data->logger);
+
+    log_info(data->logger, "[%s] Cliente conectado en socket %d", data->nombre, cliente);
+
+    pthread_mutex_lock(data->lock);
+    *(data->socket_destino) = cliente; // para asegurarse de que no se sobreescriba el socket
+    pthread_mutex_unlock(data->lock);
+
+    while (1){
+        int cod_op = recibir_operacion(cliente, data->logger);
+
+        if (cod_op == DEVOLVER_CONTEXTO){
+            t_pcb* pcb = recibir_pcb(cliente, data->logger);
+
+            log_info(data->logger, "## (%d) - Devuelto por CPU - Estado: %d", pcb->pid, pcb->estado);
+
+            switch (pcb->estado){
+                case ESTADO_BLOCKED: {
+                    log_info(data->logger, "## (%d) - Pasa a BLOCKED", pcb->pid);
+                    //codigo
+                    break;
+                }
+                
+
+                case ESTADO_EXIT: {
+                    log_info(data->logger, "## (%d) - Finaliza el proceso", pcb->pid);
+                    syscall_exit();
+                    break;
+                }
+                
+                case ESTADO_READY: {
+                    //codigo
+                }
+
+                default:
+                    break;
+            }
+        } else if (cod_op == -1) {
+            log_error(data->logger, "error, conexion cpu distpach cerrada");
+            break;
+        } 
+        
+    }
+    
+
 
 }
 
