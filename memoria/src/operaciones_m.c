@@ -254,6 +254,143 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 }
 
 
+void dump_memoria(uint32_t pid) {
+    t_proceso* proceso = buscar_proceso(pid);
+    if (!proceso) {
+        log_error(logger, "PID %d no encontrado para dump", pid);
+        return;
+    }
+
+    time_t ahora = time(NULL);
+    char nombre_archivo[64];
+    snprintf(nombre_archivo, sizeof(nombre_archivo), "%d-%ld.dmp", pid, ahora);
+
+    FILE* dump = fopen(nombre_archivo, "wb");
+    if (!dump) {
+        log_error(logger, "Error al crear archivo de dump");
+        return;
+    }
+
+    for (int i = 0; i < list_size(proceso->paginas); i++) {
+        t_pagina* pagina = list_get(proceso->paginas, i);
+        if (pagina->presente && pagina->marco != -1) {
+            void* origen = memoria_usuario + (pagina->marco * tam_pagina);
+            fwrite(origen, tam_pagina, 1, dump);
+        }
+    }
+
+    fclose(dump);
+    log_info(logger, "## PID: %d - Memory Dump generado en: %s", pid, nombre_archivo);
+}
+
+void finalizar_proceso(uint32_t pid) {
+    t_proceso* proceso = buscar_proceso(pid);
+    if (!proceso) {
+        log_error(logger, "PID %d no encontrado en finalizar_proceso", pid);
+        return;
+    }
+
+    int paginas_liberadas = 0;
+
+    for (int i = 0; i < list_size(proceso->paginas); i++) {
+        t_pagina* pagina = list_get(proceso->paginas, i);
+        if (pagina->presente && pagina->marco != -1) {
+            bitmap_marcos[pagina->marco] = false;
+            paginas_liberadas++;
+        }
+        free(pagina);
+    }
+
+    list_destroy(proceso->paginas);
+
+    // Eliminar proceso de lista
+    for (int i = 0; i < list_size(lista_procesos); i++) {
+        t_proceso* p = list_get(lista_procesos, i);
+        if (p->pid == pid) {
+            list_remove(lista_procesos, i);
+            free(p);
+            break;
+        }
+    }
+
+    log_info(logger, "## PID: %d - Proceso destruido - Páginas liberadas: %d", pid, paginas_liberadas);
+}
+
+void desuspender_proceso(uint32_t pid) {
+    t_proceso* proceso = buscar_proceso(pid);
+    if (!proceso) {
+        log_error(logger, "PID %d no encontrado en desuspender_proceso", pid);
+        return;
+    }
+
+    int paginas_a_cargar = 0;
+    for (int i = 0; i < list_size(proceso->paginas); i++) {
+        t_pagina* pagina = list_get(proceso->paginas, i);
+        if (!pagina->presente)
+            paginas_a_cargar++;
+    }
+
+    // Verificar si hay suficientes marcos libres
+    int libres = 0;
+    for (int i = 0; i < cantidad_marcos; i++) {
+        if (!bitmap_marcos[i]) libres++;
+    }
+
+    if (libres < paginas_a_cargar) {
+        log_warning(logger, "No hay marcos suficientes para restaurar PID %d", pid);
+        return;
+    }
+
+    FILE* swap = fopen("swapfile.bin", "rb");
+    if (!swap) {
+        log_error(logger, "No se pudo abrir swapfile.bin para lectura");
+        return;
+    }
+
+    uint32_t reg_pid, nro_pagina;
+    void* buffer = malloc(tam_pagina);
+    int restauradas = 0;
+
+    while (fread(&reg_pid, sizeof(uint32_t), 1, swap) == 1 &&
+           fread(&nro_pagina, sizeof(uint32_t), 1, swap) == 1 &&
+           fread(buffer, tam_pagina, 1, swap) == 1) {
+
+        if (reg_pid == pid) {
+            t_pagina* pagina = list_get(proceso->paginas, nro_pagina);
+
+            // Asignar nuevo marco
+            int marco = -1;
+            for (int i = 0; i < cantidad_marcos; i++) {
+                if (!bitmap_marcos[i]) {
+                    marco = i;
+                    bitmap_marcos[i] = true;
+                    break;
+                }
+            }
+
+            if (marco == -1) {
+                log_error(logger, "Error interno: sin marcos disponibles durante restauración");
+                break;
+            }
+
+            uint32_t dir_fisica = marco * tam_pagina;
+            memcpy(memoria_usuario + dir_fisica, buffer, tam_pagina);
+
+            pagina->marco = marco;
+            pagina->presente = true;
+            pagina->uso = false;
+            pagina->modificada = false;
+
+            restauradas++;
+        }
+    }
+
+    fclose(swap);
+    free(buffer);
+
+    log_info(logger, "## PID: %d - Proceso des-suspendido - Páginas restauradas: %d", pid, restauradas);
+}
+
 // PARA EL MEMORY DUMP, RECIBEN EL OP_CODE, EL INT DEL PID
 
 
