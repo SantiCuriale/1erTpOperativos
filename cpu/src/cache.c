@@ -34,6 +34,7 @@ void* leer_de_cache(int pid, int pagina, bool* hit) {
     t_entrada_cache* entrada = buscar_entrada_cache(pid, pagina);
     if (entrada) {
         entrada->uso = true;
+        entrada->modificado = true;
         *hit = true;
         return entrada->contenido;
     }
@@ -41,7 +42,7 @@ void* leer_de_cache(int pid, int pagina, bool* hit) {
     return NULL;
 }
 
-void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger) {
+void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger, int socket_memoria) {
     t_entrada_cache* entrada = buscar_entrada_cache(pid, pagina);
     if (entrada) {
         memcpy(entrada->contenido, datos, TAM_PAGINA);
@@ -64,8 +65,7 @@ void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger) {
         t_entrada_cache* a_reemplazar = list_get(cache, victima);
 
         if (a_reemplazar->modificado) {
-           /int direccion_fisica = traducir_direccion_logica(a_reemplazar->pid, a_reemplazar->pagina);//FALTA ESTO LRPM
-           /enviar_escritura_a_memoria(direccion_fisica, a_reemplazar->contenido);//FALTA ESTO LRPM
+            escribir_en_memoria_fisica(a_reemplazar->pid, a_reemplazar->pagina * TAM_PAGINA, a_reemplazar->contenido, socket_memoria, logger);
         }
 
         free(a_reemplazar->contenido);
@@ -111,13 +111,12 @@ int seleccionar_victima() {
     return puntero_clock;
 }
 
-void limpiar_cache_de_proceso(int pid, t_log* logger) {
+void limpiar_cache_de_proceso(int pid, t_log* logger, int socket_memoria){
     int size = list_size(cache);
     for (int i = 0; i < size; i++) {
         t_entrada_cache* e = list_get(cache, i);
         if (e->pid == pid && e->modificado) {
-            int dir_fisica = traducir_direccion_logica(e->pid, e->pagina); //FALTA ESTO LRPM
-            enviar_escritura_a_memoria(dir_fisica, e->contenido); //FALTA ESTO LRPM
+            escribir_en_memoria_fisica(e->pid, e->pagina*TAM_PAGINA, e->contenido, socket_memoria, logger);
         }
     }
 
