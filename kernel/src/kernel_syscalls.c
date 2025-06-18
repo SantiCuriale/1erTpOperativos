@@ -17,13 +17,13 @@ static int next_pid = 1000;
 void syscall_init_proc(const char* path, int tamanio) {
     int pid = next_pid++;
     log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", pid);
-    int pid = next_pid++;
+    
         crear_proceso(pid, tamanio);
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
     log_info(logger, "[SYSCALL INIT_PROC] Proceso creado: PID=%d, Tamaño=%d, Script=%s", pid, tamanio, path);
 }
 
-void syscall_exit(t_pcb* pcb) {
+void syscall_exit(t_pcb* pcb,int socket_memoria) {
     pcb->estado = ESTADO_EXIT;
         log_info(logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
     log_info(logger, "## (%d) Pasa del estado EXEC al estado EXIT", pcb->pid);
@@ -46,7 +46,7 @@ void syscall_exit(t_pcb* pcb) {
     eliminar_paquete(paquete);
 }
 
-void syscall_dump_memory(t_pcb* pcb) {
+void syscall_dump_memory(t_pcb* pcb,int socket_memoria) {
     pcb->estado = ESTADO_BLOCKED;
         log_info(logger, "## (%d) - Solicitó syscall: DUMP_MEMORY", pcb->pid);
     log_info(logger, "## (%d) Pasa del estado EXEC al estado BLOCKED", pcb->pid);
