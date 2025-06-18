@@ -81,41 +81,50 @@ void* thread_dispatch_handler(void* args){
     while (1){
         int cod_op = recibir_operacion(cliente, data->logger);
 
-        if (cod_op == DEVOLVER_CONTEXTO){
-            t_pcb* pcb = recibir_pcb(cliente, data->logger);
+        switch (cod_op){
+            case DEVOLVER_CONTEXTO:{
+                t_pcb* pcb = recibir_pcb(cliente, data->logger);
 
-            log_info(data->logger, "## (%d) - Devuelto por CPU - Estado: %d", pcb->pid, pcb->estado);
+                log_info(data->logger, "## (%d) - Devuelto por CPU - Estado: %d", pcb->pid, pcb->estado);
 
-            switch (pcb->estado){
-                case ESTADO_BLOCKED: {
-                    log_info(data->logger, "## (%d) - Pasa a BLOCKED", pcb->pid);
-                    //codigo
-                    break;
-                }
+                switch (pcb->estado){
+                    case ESTADO_BLOCKED: {
+                        log_info(data->logger, "## (%d) - Pasa a BLOCKED", pcb->pid);
+                        //codigo
+                        break;
+                    }
                 
 
-                case ESTADO_EXIT: {
-                    log_info(data->logger, "## (%d) - Finaliza el proceso", pcb->pid);
-                    syscall_exit();
-                    break;
-                }
+                    case ESTADO_EXIT: {
+                        log_info(data->logger, "## (%d) - Finaliza el proceso", pcb->pid);
+                        syscall_exit();
+                        break;
+                    }
                 
-                case ESTADO_READY: {
-                    //codigo
-                }
+                    case ESTADO_READY: {
+                        //codigo
+                    }
 
-                default:
-                    break;
+                    default:
+                        break;
+                }
             }
-        } else if (cod_op == -1) {
-            log_error(data->logger, "error, conexion cpu distpach cerrada");
-            break;
-        } 
-        
+            case DUMP_MEMORY:{
+                //codigo
+                syscall_dump_memory();
+                break;
+            }
+            case IO:{
+                //codigo
+                manejar_syscall_io();
+                break;
+            }
+            case -1 {
+                log_error(data->logger, "error, conexion cpu distpach cerrada");
+                break;
+            } 
+        }
     }
-    
-
-
 }
 
 void* thread_escucha_io(void* args) {

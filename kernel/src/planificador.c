@@ -133,7 +133,16 @@ void* planificador_corto_plazo(void* args) {
         sem_wait(&sem_procesos_ready);
 
         pthread_mutex_lock(&mutex_ready);
-        t_pcb* pcb = list_remove(lista_ready, 0);
+
+        // Elegir algoritmo de planificación
+        if (strcmp(kernel_config.algoritmo_planificacion, "SJF") == 0) {
+            list_sort(lista_ready, comparar_estimaciones);
+            log_debug(logger, "READY ordenado por estimación (SJF)");
+        } else {
+            log_debug(logger, "READY sin ordenar (FIFO)");
+        }
+
+        t_pcb* pcb = list_remove(lista_ready, 0); // siempre sacamos el primero
         pthread_mutex_unlock(&mutex_ready);
 
         pcb->estado = ESTADO_EXEC;
