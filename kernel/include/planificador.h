@@ -3,7 +3,8 @@
 
 #include <commons/collections/queue.h>
 #include <commons/log.h>
-#include <semaphore.h>
+#include <stdint.h>
+#include <stdbool.h>
 
 // Estados posibles del proceso
 typedef enum {
@@ -24,17 +25,16 @@ typedef struct {
     estado_proceso_t estado;
     int cantidad_veces_en_estado[7];
     int tiempo_en_milisegundos[7];
+    double estimacion_rafaga;
+    int tiempo_inicio_exec;
 } t_pcb;
 
 // Funciones públicas
 t_pcb deserializar_pcb(void* buffer);
 void* serializar_pcb(t_pcb* pcb, int* size);
-
 void crear_proceso(int pid, int tamanio);
 void crear_proceso_con_pseudocodigo(char* path, int tamanio);
-
 void iniciar_planificadores();
-
 void enviar_pcb(t_pcb* pcb, int socket, t_log* logger);
 t_pcb* recibir_pcb(int socket, t_log* logger);
 

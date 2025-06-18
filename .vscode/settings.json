@@ -6,6 +6,7 @@
         "protocolo.h": "c",
         "op_code.h": "c",
         "thread_io.h": "c",
-        "threads_kernel.h": "c"
+        "threads_kernel.h": "c",
+        "kernel_syscalls.h": "c"
     }
 }

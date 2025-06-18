@@ -27,6 +27,14 @@ typedef struct {
     t_log* logger;
 } t_args_escucha;
 
+typedef struct {
+    int estimacion_inicial;
+    char* alfa;
+    char* algoritmo_planificacion;
+} t_kernel_config;
+
+extern t_kernel_config kernel_config;
+
 void* thread_escucha_io(void* args);
 void* thread_escucha_modulo(void* args);
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt);

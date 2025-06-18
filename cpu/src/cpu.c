@@ -346,7 +346,7 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
         bool hit_cache = false;
         void* contenido = leer_de_cache(pcb->pid, nro_pagina, &hit_cache);
 
-        if (hit) {
+        if (hit_cache) {
             memcpy((char*)contenido + desplazamiento, datos, strlen(datos) + 1);
             log_info(logger, "PID: %d - WRITE en caché - Página: %d - Offset: %d - Dato: %s",
                      pcb->pid, nro_pagina, desplazamiento, datos);
