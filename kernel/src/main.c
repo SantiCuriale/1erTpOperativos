@@ -56,11 +56,14 @@ int main(int argc, char* argv[]) {
     int puerto_dispatch = config_get_int_value(config, "PUERTO_ESCUCHA_DISPATCH");
     int puerto_interrupt = config_get_int_value(config, "PUERTO_ESCUCHA_INTERRUPT");
     int puerto_io = config_get_int_value(config, "PUERTO_ESCUCHA_IO");
-    char* planificacion = config_get_string_value(config, "ALGORITMO_PLANIFICACION");
+    kernel_config.algoritmo_planificacion = strdup(config_get_string_value(config, "ALGORITMO_PLANIFICACION"));
     char* ingreso_ready = config_get_string_value(config, "ALGORITMO_INGRESO_A_READY");
     char* alfa = config_get_string_value(config, "ALFA");
     int estimacion_inicial = config_get_int_value(config, "ESTIMACION_INICIAL");
     tiempo_suspension = config_get_int_value(config, "TIEMPO_SUSPENSION");
+
+    
+
 
     // Conectarse con Memoria
     int conexion = crear_conexion(ip_memoria, puerto_memoria);

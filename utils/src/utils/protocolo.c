@@ -144,7 +144,6 @@ void enviar_peticion_IO(t_peticion_io *peticion, int socket_IO)
 	send(socket_IO, paquete_serializado, size_total, 0);
 
 	free(paquete_serializado);
-	free(peticion_serializada);
 	eliminar_paquete(paquete);
 }
 
