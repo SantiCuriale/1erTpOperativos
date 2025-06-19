@@ -391,3 +391,63 @@ t_entrada_paginacion recibir_entrada_paginacion(int socket) {
     free(buffer);
     return entrada;
 }
+
+void* serializar_proceso(t_proceso* proceso, int* bytes_totales){
+    int longitud_arch = strlen(proceso->arch) + 1;
+    *bytes_totales = sizeof(int) * 2 + sizeof(int) + longitud_arch;
+
+    void* buffer = malloc(*bytes_totales);
+    int offset = 0;
+
+    memcpy(buffer + offset, &(proceso->pid), sizeof(int));
+    offset += sizeof(int);
+
+    memcpy(buffer + offset, &(proceso->tamanio), sizeof(int));
+    offset += sizeof(int);
+
+    memcpy(buffer + offset, &longitud_arch, sizeof(int));
+    offset += sizeof(int);
+
+    memcpy(buffer + offset, proceso->arch, longitud_arch);
+
+    return buffer;
+}
+
+void enviar_proceso(t_proceso* proceso, int socket, op_code codigo_op){
+    int size;
+    void* serializado = serializar_proceso(proceso, &size);
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = codigo_op;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = size;
+    paquete->buffer->stream = serializado;
+
+    int total_size = size + sizeof(int) * 2;
+    void* a_enviar = serializar_paquete(paquete, total_size);
+
+    send(socket, a_enviar, total_size, 0);
+
+    free(a_enviar);
+    eliminar_paquete(paquete);
+}
+
+t_proceso recibir_proceso(int socket){
+    int size;
+    void* buffer = recibir_buffer(&size, socket);
+
+    t_proceso proceso;
+    int offset = 0;
+    memcpy(&(proceso.pid), buffer + offset, sizeof(int));
+    offset += sizeof(int);
+    memcpy(&(proceso.tamanio), buffer + offset, sizeof(int));
+    offset += sizeof(int);
+    int longitud_arch;
+    memcpy(&longitud_arch, buffer + offset, sizeof(int));
+    offset += sizeof(int);
+    proceso.arch = malloc(longitud_arch);
+    memcpy(proceso.arch, buffer + offset, longitud_arch);
+
+    free(buffer);
+    return proceso;
+}
