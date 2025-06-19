@@ -37,6 +37,7 @@ typedef enum {
     PAQUETE,
     HANDSHAKE,
     CONSULTAR_ESPACIO_LIBRE,
+    CONFIRMACION,
 } op_code;
 
 typedef struct {

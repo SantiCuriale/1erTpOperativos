@@ -43,11 +43,121 @@ sem_t sem_procesos_susp_ready;
 
 
 
+void finalizar_proceso(t_pcb* pcb, int socket_memoria) {
+    log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
+
+    log_info(logger, "## (%d) - Métricas de estado: NEW (%d)(%dms), READY (%d)(%dms), EXEC (%d)(%dms), BLOCKED (%d)(%dms), SUSP_BLOCKED (%d)(%dms), SUSP_READY (%d)(%dms), EXIT (%d)(%dms)",
+             pcb->pid,
+             pcb->cantidad_veces_en_estado[ESTADO_NEW], pcb->tiempo_en_milisegundos[ESTADO_NEW],
+             pcb->cantidad_veces_en_estado[ESTADO_READY], pcb->tiempo_en_milisegundos[ESTADO_READY],
+             pcb->cantidad_veces_en_estado[ESTADO_EXEC], pcb->tiempo_en_milisegundos[ESTADO_EXEC],
+             pcb->cantidad_veces_en_estado[ESTADO_BLOCKED], pcb->tiempo_en_milisegundos[ESTADO_BLOCKED],
+             pcb->cantidad_veces_en_estado[ESTADO_SUSP_BLOCKED], pcb->tiempo_en_milisegundos[ESTADO_SUSP_BLOCKED],
+             pcb->cantidad_veces_en_estado[ESTADO_SUSP_READY], pcb->tiempo_en_milisegundos[ESTADO_SUSP_READY],
+             pcb->cantidad_veces_en_estado[ESTADO_EXIT], pcb->tiempo_en_milisegundos[ESTADO_EXIT]);
+
+    // Enviar FINALIZAR_PROCESO a Memoria y esperar confirmación (bloqueante por simplicidad)
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = FINALIZAR_PROCESO;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = sizeof(int);
+    paquete->buffer->stream = malloc(sizeof(int));
+    memcpy(paquete->buffer->stream, &pcb->pid, sizeof(int));
+
+    void* stream = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
+    send(socket_memoria, stream, paquete->buffer->size + 2 * sizeof(int), 0);
+    log_info(logger, "[KERNEL → MEMORIA] FINALIZAR_PROCESO PID=%d", pcb->pid);
+
+    // Esperar confirmación de Memoria (bloqueante)
+    int cod_op = recibir_operacion(socket_memoria, logger);
+    if (cod_op != CONFIRMACION) {
+        log_error(logger, "[KERNEL] Error: Memoria no confirmó la finalización del proceso PID=%d", pcb->pid);
+    } else {
+        log_info(logger, "[KERNEL ← MEMORIA] Confirmación de finalización PID=%d", pcb->pid);
+    }
+
+    free(stream);
+    eliminar_paquete(paquete);
+
+    log_info(logger, "[KERNEL] Proceso PID=%d eliminado del sistema", pcb->pid);
+    free(pcb);
+
+    // Intentar inicializar procesos pendientes (SUSP_READY tiene prioridad)
+    t_pcb* siguiente = NULL;
+
+    pthread_mutex_lock(&mutex_susp_ready);
+    if (!queue_is_empty(cola_susp_ready)) {
+        siguiente = queue_pop(cola_susp_ready);
+        pthread_mutex_unlock(&mutex_susp_ready);
+
+        siguiente->estado = ESTADO_READY;
+        pthread_mutex_lock(&mutex_ready);
+        list_add(lista_ready, siguiente);
+        pthread_mutex_unlock(&mutex_ready);
+
+        log_info(logger, "## (%d) Pasa de SUSP_READY a READY", siguiente->pid);
+        sem_post(&sem_procesos_ready);
+        return;
+    }
+    pthread_mutex_unlock(&mutex_susp_ready);
+
+    pthread_mutex_lock(&mutex_new);
+    if (!queue_is_empty(cola_new)) {
+        siguiente = queue_pop(cola_new);
+        pthread_mutex_unlock(&mutex_new);
+
+        siguiente->estado = ESTADO_READY;
+        pthread_mutex_lock(&mutex_ready);
+        list_add(lista_ready, siguiente);
+        pthread_mutex_unlock(&mutex_ready);
+
+        log_info(logger, "## (%d) Pasa de NEW a READY", siguiente->pid);
+        sem_post(&sem_procesos_ready);
+        return;
+    }
+    pthread_mutex_unlock(&mutex_new);
+}
+
+void manejar_fin_io(int pid_finalizado) {
+    pthread_mutex_lock(&mutex_susp_blocked);
+    t_queue* temporal = queue_create();
+    t_pcb* pcb_encontrado = NULL;
+
+    while (!queue_is_empty(cola_susp_blocked)) {
+        t_pcb* pcb = queue_pop(cola_susp_blocked);
+        if (pcb->pid == pid_finalizado && !pcb_encontrado) {
+            pcb_encontrado = pcb;
+        } else {
+            queue_push(temporal, pcb);
+        }
+    }
+    while (!queue_is_empty(temporal)) {
+        queue_push(cola_susp_blocked, queue_pop(temporal));
+    }
+    queue_destroy(temporal);
+    pthread_mutex_unlock(&mutex_susp_blocked);
+
+    if (pcb_encontrado) {
+        pcb_encontrado->estado = ESTADO_SUSP_READY;
+        pthread_mutex_lock(&mutex_susp_ready);
+        queue_push(cola_susp_ready, pcb_encontrado);
+        pthread_mutex_unlock(&mutex_susp_ready);
+
+        log_info(logger, "## (%d) finalizó IO y pasa a SUSP_READY", pcb_encontrado->pid);
+    } else {
+        log_error(logger, "[KERNEL] No se encontró el proceso PID=%d en SUSP_BLOCKED", pid_finalizado);
+    }
+}
+
+
+
+
 int timestamp_milisegundos() {
     struct timeval tv;
     gettimeofday(&tv, NULL);
     return (uint64_t)(tv.tv_sec * 1000 + tv.tv_usec / 1000);
 }
+
 
 void* serializar_pcb(t_pcb* pcb, int* size) {
     int tam = sizeof(int) * 3 + sizeof(estado_proceso_t);
