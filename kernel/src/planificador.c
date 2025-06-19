@@ -334,8 +334,8 @@ void crear_proceso_con_pseudocodigo(char* path, int tamanio, int socket_memoria)
 
     enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
 
-    //int cod_op = recibir_operacion();
-    int cod_op;
+    int cod_op = recibir_operacion(socket_memoria, logger);
+    
     if(cod_op == RESPUESTA_OK){
         crear_proceso(pid, tamanio);
     }

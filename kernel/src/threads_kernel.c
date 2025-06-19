@@ -105,13 +105,27 @@ void* thread_escucha_modulo(void* args){
                 break;
             }
             case INIT_PROC: {
-                log_info(data->logger, "## (<PID>) - Solicitó syscall: <NOMBRE_SYSCALL>");
-                //syscall_init_proc();
+                char* path;
+                int tamanio;
+
+                // recibir parámetros desde CPU (ej: recibir cadena y entero)
+                path = recibir_string(cliente);
+                recv(cliente, &tamanio, sizeof(int), MSG_WAITALL);
+
+                syscall_init_proc(path, tamanio);
+                free(path);
                 break;
             }
+
             case IO:{
-                log_info(data->logger, "## (<PID>) - Solicitó syscall: <NOMBRE_SYSCALL>");
-               // manejar_syscall_io();
+                int pid, tiempo_io;
+                recv(cliente, &pid, sizeof(int), MSG_WAITALL);
+                recv(cliente, &tiempo_io, sizeof(int), MSG_WAITALL);
+                // Buscar PCB en EXEC (falta función buscar_pcb(pid))
+                syscall_io(pcb, tiempo_io);
+                break;
+            }
+
                 break;
             }
             case PAQUETE:{

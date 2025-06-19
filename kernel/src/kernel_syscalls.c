@@ -14,14 +14,29 @@ extern int socket_memoria;
 
 static int next_pid = 1000;
 
-void syscall_init_proc(const char* path, int tamanio) {
-    int pid = next_pid++;
+void syscall_init_proc(char* path, int tamanio) {
     log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", pid);
-    
+    int pid = next_pid++;
+
+    t_proceso_arch* proceso;
+
+    proceso->pid = pid;
+    proceso->tamanio = tamanio;
+    proceso->arch = strdup(path);
+
+    enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
+    int cod_op = recibir_operacion(socket_memoria, logger);
+
+    if(cod_op == RESPUESTA_OK){
+
         crear_proceso(pid, tamanio);
-    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
-    log_info(logger, "[SYSCALL INIT_PROC] Proceso creado: PID=%d, Tamaño=%d, Script=%s", pid, tamanio, path);
+        log_info(logger, "[SYSCALL INIT_PROC] Proceso creado: PID=%d, Tamaño=%d, Script=%s", pid, tamanio, path);
+    } else {
+        log_warning(logger, "Memoria rechazó INIT_PROC (PID=%d): no hay espacio. Queda en NEW en espera.", next_pid);
+    }
+
 }
+
 
 void syscall_exit(t_pcb* pcb,int socket_memoria) {
     pcb->estado = ESTADO_EXIT;

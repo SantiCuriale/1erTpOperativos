@@ -29,4 +29,17 @@ void manejar_syscall_io(int socket_cpu, int socket_io, t_log* logger) {
     log_info(logger, "KERNEL: Petición IO enviada a módulo IO");
 }
 
+void syscall_io(t_pcb* pcb, int tiempo_io, t_log* logger) {
+    pcb->estado = ESTADO_BLOCKED;
+    log_info(logger, "## (%d) - Solicitó syscall: IO(%d)", pcb->pid, tiempo_io);
+
+    // Enviar a IO
+    enviar_a_io(pcb->pid, tiempo_io);
+
+    // Iniciar hilo para suspender si es necesario
+    pthread_t hilo_susp;
+    pthread_create(&hilo_susp, NULL, temporizador_suspension, (void*) pcb);
+    pthread_detach(hilo_susp);
+}
+
 // ESO ES PARA MANEJAR LA SYSCALL DE IO QUE TE LLEGA DE CPU, KERNEL SOLO JECUTA IO CUANDO LE LLEGA UNA SYSCALL.
