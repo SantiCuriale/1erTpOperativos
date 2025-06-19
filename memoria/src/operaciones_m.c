@@ -15,6 +15,7 @@ extern void* memoria_usuario;
 extern bool* bitmap_marcos;
 extern int cantidad_marcos;
 extern t_list* lista_procesos;
+//t_list* lista_entradas_swap;
 
 //logica de operacion que maneja Memoria
 t_list* crear_mock_instrucciones() {
@@ -49,18 +50,14 @@ t_proceso* buscar_proceso(int pid) {
 }
 
 void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
-    int pid;
-    int tamanio;
+    t_proceso_arch proceso_archivo;
 
-    if (recv(socket_cliente, &pid, sizeof(int), 0) <= 0) {
-        log_error(logger, "Fallo al recibir PID");
-        return;
-    }
+    proceso_archivo = recibir_proceso(socket_cliente);
 
-    if (recv(socket_cliente, &tamanio, sizeof(int), 0) <= 0) {
-        log_error(logger, "Fallo al recibir tamaño del proceso");
-        return;
-    }
+    int pid = proceso_archivo.pid;
+    int tamanio = proceso_archivo.tamanio;
+    char* archivo = strdup(proceso_archivo.arch);
+
 
     log_info(logger, "## PID: %d - Proceso Creado - Tamaño: %d", pid, tamanio);
 
@@ -112,7 +109,6 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     send(socket_cliente, mensaje_ok, strlen(mensaje_ok) + 1, 0);
 }
 
-
 void leer_memoria(int pid, int direccion_logica, void* destino, int tamanio, t_log* logger) {
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
@@ -137,6 +133,7 @@ void leer_memoria(int pid, int direccion_logica, void* destino, int tamanio, t_l
 
     log_info(logger, "## PID: %d - Lectura - Dir. Fisica: %d", pid, direccion_fisica);
 }
+
 
 
 void escribir_memoria(int pid, int direccion_logica, void* origen, int tamanio, t_log* logger) {
@@ -254,7 +251,7 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 }
 
 
-void dump_memoria(uint32_t pid) {
+void dump_memoria(uint32_t pid, t_log* logger) {
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
         log_error(logger, "PID %d no encontrado para dump", pid);
@@ -283,7 +280,7 @@ void dump_memoria(uint32_t pid) {
     log_info(logger, "## PID: %d - Memory Dump generado en: %s", pid, nombre_archivo);
 }
 
-void finalizar_proceso(uint32_t pid) {
+void finalizar_proceso(uint32_t pid, t_log* logger) {
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
         log_error(logger, "PID %d no encontrado en finalizar_proceso", pid);
@@ -316,7 +313,7 @@ void finalizar_proceso(uint32_t pid) {
     log_info(logger, "## PID: %d - Proceso destruido - Páginas liberadas: %d", pid, paginas_liberadas);
 }
 
-void desuspender_proceso(uint32_t pid) {
+void desuspender_proceso(uint32_t pid, t_log* logger) {
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
         log_error(logger, "PID %d no encontrado en desuspender_proceso", pid);

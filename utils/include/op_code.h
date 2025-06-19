@@ -38,6 +38,8 @@ typedef enum {
     HANDSHAKE,
     CONSULTAR_ESPACIO_LIBRE,
     CONFIRMACION,
+    
+    RESPUESTA_OK,
 } op_code;
 
 typedef struct {
@@ -73,6 +75,6 @@ typedef struct {
     int pid;
     int tamanio;
     char* arch;
-} t_proceso;
+} t_proceso_arch;
 
 #endif

@@ -322,9 +322,24 @@ void crear_proceso(int pid, int tamanio) {
     log_info(logger, "Nuevo proceso creado: PID=%d TAM=%d", pid, tamanio);
 }
 
-void crear_proceso_con_pseudocodigo(char* path, int tamanio) {
+void crear_proceso_con_pseudocodigo(char* path, int tamanio, int socket_memoria) {
     static int next_pid = 0;
-    crear_proceso(next_pid++, tamanio);
+    int pid = next_pid++;
+
+    t_proceso_arch* proceso;
+
+    proceso->pid = pid;
+    proceso->tamanio = tamanio;
+    proceso->arch = strdup(path);
+
+    enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
+
+    //int cod_op = recibir_operacion();
+    int cod_op;
+    if(cod_op == RESPUESTA_OK){
+        crear_proceso(pid, tamanio);
+    }
+
     log_info(logger, "Proceso inicial creado desde pseudocódigo: %s", path);
 }
 

@@ -35,8 +35,6 @@ typedef struct {
 
 extern t_kernel_config kernel_config;
 
-void* thread_escucha_io(void* args);
-void* thread_dispatch_handler(void* args);
 void* thread_escucha_modulo(void* args);
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt);
 #endif

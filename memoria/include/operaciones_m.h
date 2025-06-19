@@ -29,7 +29,7 @@ typedef struct {
     long offset;  // offset en bytes dentro del archivo swapfile.bin
 } t_entrada_swap;
 
-t_list* lista_entradas_swap;
+
 
 
 void manejar_iniciar_proceso(int socket_cliente, t_log* logger);
@@ -40,8 +40,8 @@ void leer_memoria(int pid, int direccion_logica, void* destino, int tamanio, t_l
 void escribir_memoria(int pid, int direccion_logica, void* origen, int tamanio, t_log* logger);
 void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int entradas_por_tabla, int cant_niveles);
 
-void dump_memoria(uint32_t pid);
-void finalizar_proceso(uint32_t pid);
-void desuspender_proceso(uint32_t pid);
+void dump_memoria(uint32_t pid, t_log* logger);
+void finalizar_proceso(uint32_t pid, t_log* logger);
+void desuspender_proceso(uint32_t pid, t_log* logger);
 
 #endif

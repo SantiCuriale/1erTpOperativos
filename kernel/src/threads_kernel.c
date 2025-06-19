@@ -1,7 +1,10 @@
 #include "threads_kernel.h"
 #include <socket_utils.h>
 #include <stdlib.h>
+#include <protocolo.h>
+#include <kernel_syscalls.h>
 #include <string.h>
+#include <planificador.h>
 #include <kernel_io.h>
 
 t_contexto_kernel kernel_ctx = {
@@ -16,22 +19,6 @@ t_contexto_kernel kernel_ctx = {
 // variable global 
 
 
-void* thread_escucha_modulo(void* args){
-    t_args_escucha* data = (t_args_escucha*) args;
-
-    log_info(data->logger,"[%s] Escuchando en el puerto %d",data->nombre,data->puerto);
-    int servidor = iniciar_servidor(data->puerto,data->logger);
-    int cliente = esperar_cliente(servidor,data->logger);
-    log_info(data->logger, "[%s] Cliente conectado en socket %d", data->nombre, cliente);
-
-    pthread_mutex_lock(data->lock);
-    *(data->socket_destino) = cliente; // para asegurarse de que no se sobreescriba el socket
-    pthread_mutex_unlock(data->lock);
-
-    free(data);
-    return NULL;
-}
-
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt){
     pthread_t hilo_io, hilo_dispatch, hilo_interrupt;
 
@@ -42,7 +29,7 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
     args_io->socket_destino = &kernel_ctx.socket_io;
     args_io->lock = &kernel_ctx.lock_io;
     args_io->logger = kernel_ctx.logger;
-    pthread_create(&hilo_io, NULL, thread_escucha_io, (void*) args_io);
+    pthread_create(&hilo_io, NULL, thread_escucha_modulo, (void*) args_io);
 
     // DISPATCH
     t_args_escucha* args_dispatch = malloc(sizeof(t_args_escucha));
@@ -51,7 +38,7 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
     args_dispatch->socket_destino = &kernel_ctx.socket_dispatch;
     args_dispatch->lock = &kernel_ctx.lock_dispatch;
     args_dispatch->logger = kernel_ctx.logger;
-    pthread_create(&hilo_dispatch, NULL, thread_dispatch_handler, (void*) args_dispatch);
+    pthread_create(&hilo_dispatch, NULL, thread_escucha_modulo, (void*) args_dispatch);
 
     // INTERRUPT
     t_args_escucha* args_interrupt = malloc(sizeof(t_args_escucha));
@@ -64,14 +51,12 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
 
 }
 
-void* thread_dispatch_handler(void* args){
+void* thread_escucha_modulo(void* args){
     t_args_escucha* data = (t_args_escucha*) args;
 
-    log_info(data->logger,"[%s] Escuchando en el puerto %d",data->nombre, data->puerto);
-
+    log_info(data->logger,"[%s] Escuchando en el puerto %d",data->nombre,data->puerto);
     int servidor = iniciar_servidor(data->puerto,data->logger);
     int cliente = esperar_cliente(servidor,data->logger);
-
     log_info(data->logger, "[%s] Cliente conectado en socket %d", data->nombre, cliente);
 
     pthread_mutex_lock(data->lock);
@@ -79,7 +64,12 @@ void* thread_dispatch_handler(void* args){
     pthread_mutex_unlock(data->lock);
 
     while (1){
-        int cod_op = recibir_operacion(cliente, data->logger);
+       int cod_op = recibir_operacion(cliente, data->logger);
+
+        if(cod_op == -1){
+            log_error(data->logger, "[%s] Se cerró la conexión con IO", data->nombre);
+            break;
+        }
 
         switch (cod_op){
             case DEVOLVER_CONTEXTO:{
@@ -97,7 +87,7 @@ void* thread_dispatch_handler(void* args){
 
                     case ESTADO_EXIT: {
                         log_info(data->logger, "## (%d) - Finaliza el proceso", pcb->pid);
-                        syscall_exit();
+                        //syscall_exit();
                         break;
                     }
                 
@@ -110,66 +100,39 @@ void* thread_dispatch_handler(void* args){
                 }
             }
             case DUMP_MEMORY:{
-                //codigo
-                syscall_dump_memory();
+                log_info(data->logger, "## (<PID>) - Solicitó syscall: <NOMBRE_SYSCALL>");
+                //syscall_dump_memory();
+                break;
+            }
+            case INIT_PROC: {
+                log_info(data->logger, "## (<PID>) - Solicitó syscall: <NOMBRE_SYSCALL>");
+                //syscall_init_proc();
                 break;
             }
             case IO:{
-                //codigo
-                manejar_syscall_io();
+                log_info(data->logger, "## (<PID>) - Solicitó syscall: <NOMBRE_SYSCALL>");
+               // manejar_syscall_io();
                 break;
             }
-            case -1 {
+            case PAQUETE:{
                 log_error(data->logger, "error, conexion cpu distpach cerrada");
                 break;
             } 
-        }
-    }
-}
-
-void* thread_escucha_io(void* args) {
-    t_args_escucha* data = (t_args_escucha*) args;
-
-    log_info(data->logger, "[%s] Escuchando en el puerto %d", data->nombre, data->puerto);
-
-    // 1. Iniciar servidor y esperar conexión
-    int servidor = iniciar_servidor(data->puerto, data->logger);
-    int cliente = esperar_cliente(servidor, data->logger);
-
-    log_info(data->logger, "[%s] Cliente conectado en socket %d", data->nombre, cliente);
-
-    // 2. Guardar socket en kernel_ctx
-    pthread_mutex_lock(data->lock);
-    *(data->socket_destino) = cliente;
-    pthread_mutex_unlock(data->lock);
-
-    //codigo faltante:
-
-
-    // 3. Escuchar mensajes de IO
-    while (1) {
-        int cod_op = recibir_operacion(cliente, data->logger);
-
-        if (cod_op != NULL){
-            enviar_a_io(5, 10);
-        }
-
-        if (cod_op == FIN_IO) {
-            int pid;
-            recv(cliente, &pid, sizeof(int), MSG_WAITALL);
-            log_info(data->logger, "[%s] Proceso PID=%d finalizó IO, pasarlo a READY", data->nombre, pid);
+            case RESPUESTA_OK:{
+                enviar_a_io(5, 10);
+            }
+            case FIN_IO: {
+                int pid;
+                recv(cliente, &pid, sizeof(int), MSG_WAITALL);
+                log_info(data->logger, "[%s] Proceso PID=%d finalizó IO, pasarlo a READY", data->nombre, pid);
 
             // FUTURO: buscar PCB, cambiar estado y mover a READY
-        }
-        else if (cod_op == -1) {
-            log_error(data->logger, "[%s] Se cerró la conexión con IO", data->nombre);
-            break;
-        }
-        else {
-            log_warning(data->logger, "[%s] Código de operación desconocido: %d", data->nombre, cod_op);
+            }
         }
     }
+    
 
     free(data);
     return NULL;
 }
+

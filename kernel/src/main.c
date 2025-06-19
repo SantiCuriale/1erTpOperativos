@@ -62,17 +62,17 @@ int main(int argc, char* argv[]) {
     int estimacion_inicial = config_get_int_value(config, "ESTIMACION_INICIAL");
     tiempo_suspension = config_get_int_value(config, "TIEMPO_SUSPENSION");
 
-    
+
 
 
     // Conectarse con Memoria
-    int conexion = crear_conexion(ip_memoria, puerto_memoria);
-    if (conexion == -1) {
+    int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
+    if (socket_memoria == -1) {
         log_error(logger, "Error al conectar con la memoria.");
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Conectado con MEMORIA (socket %d)", conexion);
+    log_info(logger, "Conectado con MEMORIA (socket %d)", socket_memoria);
     
     // Iniciar hilos para escuchar CPU e IO
     iniciar_hilos_escucha(puerto_io, puerto_dispatch, puerto_interrupt);
@@ -91,7 +91,7 @@ int main(int argc, char* argv[]) {
     iniciar_planificadores();
 
     // Crear proceso inicial desde pseudocódigo
-    crear_proceso_con_pseudocodigo(archivo_pseudocodigo, tamanio_proceso);
+    crear_proceso_con_pseudocodigo(archivo_pseudocodigo, tamanio_proceso, socket_memoria);
 
     // Recibir PCBs (simulación)
     recibir_pcb(kernel_ctx.socket_dispatch, logger);
@@ -102,7 +102,7 @@ int main(int argc, char* argv[]) {
     // Cleanup
     config_destroy(config);
     log_destroy(logger);
-    liberar_conexion(conexion);
+    liberar_conexion(socket_memoria);
 
     return EXIT_SUCCESS;
 }
