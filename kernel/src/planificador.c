@@ -185,6 +185,13 @@ t_pcb deserializar_pcb(void* buffer) {
     return pcb;
 }
 
+bool comparar_por_tamanio(void* a, void* b) {
+    t_pcb* pcb_a = (t_pcb*)a;
+    t_pcb* pcb_b = (t_pcb*)b;
+    return pcb_a->tamanio < pcb_b->tamanio;
+}
+
+
 bool comparar_estimaciones(void* a, void* b) {
     t_pcb* pcb_a = (t_pcb*)a;
     t_pcb* pcb_b = (t_pcb*)b;
@@ -248,7 +255,11 @@ void* planificador_corto_plazo(void* args) {
         if (strcmp(kernel_config.algoritmo_planificacion, "SJF") == 0) {
             list_sort(lista_ready, comparar_estimaciones);
             log_debug(logger, "READY ordenado por estimación (SJF)");
-        } else {
+        } if (strcmp(kernel_config.algoritmo_planificacion, "SRT") == 0) {
+            if (pcb_nuevo->estimacion_rafaga < pcb_en_ejecucion->estimacion_rafaga_restante) {
+                enviar_interrupcion_a_cpu();  // por socket de interrupt
+            }
+        }if (strcmp(kernel_config.algoritmo_planificacion, "FIFO") == 0){
             log_debug(logger, "READY sin ordenar (FIFO)");
         }
 
@@ -335,7 +346,7 @@ void crear_proceso_con_pseudocodigo(char* path, int tamanio, int socket_memoria)
     enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
 
     int cod_op = recibir_operacion(socket_memoria, logger);
-    
+
     if(cod_op == RESPUESTA_OK){
         crear_proceso(pid, tamanio);
     }
