@@ -172,21 +172,27 @@ void manejar_espacio_libre(int socket_cliente, t_log* logger){
 
 
 void manejar_fetch(int socket_cliente, t_log* logger) {
+    int pid;
     int pc;
     int size;
 
-    // Recibir PC
+    // Recibir PID y PC en un mismo buffer
     void* buffer = recibir_buffer(&size, socket_cliente);
-    memcpy(&pc, buffer, sizeof(int));
+    int desplazamiento = 0;
+
+    memcpy(&pid, buffer + desplazamiento, sizeof(int));
+    desplazamiento += sizeof(int);
+    memcpy(&pc, buffer + desplazamiento, sizeof(int));
     free(buffer);
 
-    log_info(logger, "Memoria: Recibí FETCH con PC = %d", pc);
+    log_info(logger, "Memoria: Recibí FETCH con PID = %d y PC = %d", pid, pc);
 
-    // Obtener instrucción correspondiente
-    t_list* instrucciones = crear_mock_instrucciones();  // Simula tener el código cargado
+    // Obtener lista de instrucciones mock (en una versión real buscarías por PID)
+    t_list* instrucciones = crear_mock_instrucciones(); // !cambiar por las reales asociadas al PID! IMPORTANTRE
+
     if (pc >= list_size(instrucciones)) {
         log_warning(logger, "PC fuera de rango");
-        list_destroy_and_destroy_elements(instrucciones, free); // O usar una func más segura
+        list_destroy_and_destroy_elements(instrucciones, free);
         return;
     }
 
@@ -212,16 +218,35 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
             break;
 
         case WRITE: {
-            char* datos = ((t_instruc_write*)inst->instruccion)->datos;
-            buffer_size = sizeof(int) + strlen(datos) + 1;
-            buffer_serializado = serializar_instruct_write((t_instruc_write*)inst->instruccion);
+            t_instruc_write* w = (t_instruc_write*)inst->instruccion;
+            buffer_size = sizeof(int) + strlen(w->datos) + 1;
+            buffer_serializado = serializar_instruct_write(w);
             break;
         }
 
+        case IO: {
+            buffer_serializado = serializar_peticion_IO((t_peticion_io*)inst->instruccion);
+            buffer_size = sizeof(int) * 2;
+            break;
+        }
+
+        case INIT_PROC: {
+            t_instruc_init_proc* init = (t_instruc_init_proc*)inst->instruccion;
+            buffer_serializado = serializar_instruc_init_proc(init, &buffer_size);
+            break;
+        }
+
+        case EXIT:
+        case DUMP_MEMORY:
+            buffer_size = 0;
+            buffer_serializado = NULL;
+            break;
+
         default:
-            log_error(logger, "Operación no soportada");
+            log_error(logger, "Operación no soportada en FETCH");
+            list_destroy_and_destroy_elements(instrucciones, free);
             return;
-    }
+    } // dependiendo del cod_op elige como serializar y desp metemos en el buffer
 
     paquete->buffer->size = buffer_size;
     paquete->buffer->stream = buffer_serializado;
@@ -230,7 +255,7 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     void* a_enviar = serializar_paquete(paquete, total_size);
     send(socket_cliente, a_enviar, total_size, 0);
 
-    log_info(logger, "Memoria: Envié instrucción tipo %d en respuesta al FETCH", inst->codigo);
+    log_info(logger, "Memoria: Envie instruccion tipo %d en respuesta al FETCH para PID %d", inst->codigo, pid);
 
     free(a_enviar);
     eliminar_paquete(paquete);
@@ -238,7 +263,7 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
 }
 
 void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int entradas_por_tabla, int cant_niveles) {
-	log_info(logger, "Recibí handshake desde CPU");
+	log_info(logger, "Recibi handshake desde CPU");
 
 	t_hand_inicial_cpu_mem datos;
 	datos.tamanio_pag = tam_pagina;
@@ -247,7 +272,7 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 
 	enviar_datos_iniciales_cpu(HANDSHAKE_RESPUESTA, datos, socket_cliente);
 
-	log_info(logger, "Memoria → CPU: Enviado tamaño de página = %d, entradas por tabla = %d, niveles = %d", datos.tamanio_pag, datos.entradas_por_tabla, datos.cant_niveles);
+	log_info(logger, "Memoria → CPU: Enviado tamaño de pagina = %d, entradas por tabla = %d, niveles = %d", datos.tamanio_pag, datos.entradas_por_tabla, datos.cant_niveles);
 }
 
 

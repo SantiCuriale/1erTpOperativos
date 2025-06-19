@@ -57,6 +57,10 @@ typedef struct {
     int tamanio;
 } t_instruc_read;
 typedef struct {
+    char* archivo_pseudo;
+    int tamanio;
+} t_instruc_init_proc;
+typedef struct {
     op_code codigo;
     void* instruccion;
 } t_instruccion;  // Wrapper para que puedas meter todo en una sola lista

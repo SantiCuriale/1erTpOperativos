@@ -432,22 +432,84 @@ void enviar_proceso(t_proceso_arch* proceso, int socket, op_code codigo_op){
     eliminar_paquete(paquete);
 }
 
-t_proceso_arch recibir_proceso(int socket){
+t_proceso_arch recibir_proceso(int socket) {
     int size;
     void* buffer = recibir_buffer(&size, socket);
 
-    t_proceso_arch* proceso;
+    t_proceso_arch proceso;
     int offset = 0;
-    memcpy(&(proceso->pid), buffer + offset, sizeof(int));
+
+    memcpy(&(proceso.pid), buffer + offset, sizeof(int));
     offset += sizeof(int);
-    memcpy(&(proceso->tamanio), buffer + offset, sizeof(int));
+
+    memcpy(&(proceso.tamanio), buffer + offset, sizeof(int));
     offset += sizeof(int);
+
     int longitud_arch;
     memcpy(&longitud_arch, buffer + offset, sizeof(int));
     offset += sizeof(int);
-    proceso->arch = malloc(longitud_arch);
-    memcpy(proceso->arch, buffer + offset, longitud_arch);
+
+    proceso.arch = malloc(longitud_arch);
+    memcpy(proceso.arch, buffer + offset, longitud_arch);
 
     free(buffer);
     return proceso;
 }
+
+void* serializar_instruc_init_proc(t_instruc_init_proc* instruccion, int* size){
+    int longitud_archivo = strlen(instruccion->archivo_pseudo) + 1;
+    *size = sizeof(int) + longitud_archivo + sizeof(int);
+
+    void* buffer = malloc(*size);
+    int offset = 0;
+
+    memcpy(buffer + offset, &longitud_archivo, sizeof(int));
+    offset += sizeof(int);
+
+    memcpy(buffer + offset, instruccion->archivo_pseudo, longitud_archivo);
+    offset += longitud_archivo;
+
+    memcpy(buffer + offset, &(instruccion->tamanio), sizeof(int));
+
+    return buffer;
+}
+
+void enviar_instruc_init_proc(t_instruc_init_proc* instruccion, int socket_destino){
+    int size;
+    void* stream = serializar_instruc_init_proc(instruccion, &size);
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = INIT_PROC;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = size;
+    paquete->buffer->stream = stream;
+
+    int total_bytes = size + sizeof(int) * 2;
+    void* a_enviar = serializar_paquete(paquete, total_bytes);
+    send(socket_destino, a_enviar, total_bytes, 0);
+
+    free(a_enviar);
+    eliminar_paquete(paquete);
+}
+
+t_instruc_init_proc recibir_instruc_init_proc(int socket_origen){
+    int size;
+    void* buffer = recibir_buffer(&size, socket_origen);
+
+    t_instruc_init_proc instruccion;
+    int offset = 0;
+
+    int longitud_archivo;
+    memcpy(&longitud_archivo, buffer + offset, sizeof(int));
+    offset += sizeof(int);
+
+    instruccion.archivo_pseudo = malloc(longitud_archivo);
+    memcpy(instruccion.archivo_pseudo, buffer + offset, longitud_archivo);
+    offset += longitud_archivo;
+
+    memcpy(&(instruccion.tamanio), buffer + offset, sizeof(int));
+
+    free(buffer);
+    return instruccion;
+}
+

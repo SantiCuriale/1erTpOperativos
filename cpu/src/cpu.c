@@ -105,30 +105,39 @@ void enviar_pcb(t_pcb* pcb, int socket_dispatch, t_log* logger) {
 int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb) {
     log_info(logger, "## PID: %d - FETCH - Program Counter: %d", pcb->pid, program_counter);
 
-    // Armar el paquete
+    // Armar el paquete con PID y PC
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = FETCH;
     paquete->buffer = malloc(sizeof(t_buffer));
-    paquete->buffer->size = sizeof(int);
-    paquete->buffer->stream = malloc(sizeof(int));
-    memcpy(paquete->buffer->stream, &program_counter, sizeof(int));
+    paquete->buffer->size = sizeof(int) * 2;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+
+    int offset = 0;
+    memcpy(paquete->buffer->stream + offset, &(pcb->pid), sizeof(int));
+    offset += sizeof(int);
+    memcpy(paquete->buffer->stream + offset, &program_counter, sizeof(int));
 
     // Serializar y enviar
-    int bytes = sizeof(int) * 2 + sizeof(int); // header + buffer size + data
-    void* a_enviar = serializar_paquete(paquete, bytes);
-    send(socket_memoria, a_enviar, bytes, 0);
+    int total_bytes = sizeof(int) * 2 + paquete->buffer->size; // op_code + size + data
+    void* a_enviar = serializar_paquete(paquete, total_bytes);
+    send(socket_memoria, a_enviar, total_bytes, 0);
 
-    log_info(logger, "Pedido instrucción para PC=%d", program_counter);
+    log_info(logger, "CPU → Memoria: FETCH enviado para PID=%d, PC=%d", pcb->pid, program_counter);
 
     free(a_enviar);
     eliminar_paquete(paquete);
 
-    // Ahora esperar la instrucción
+    // Esperar el código de operación de la instrucción que responde Memoria
     int cod_op = recibir_operacion(socket_memoria, logger);
-
-    return cod_op; // decode_and_execute lo interpretará
+    return cod_op;
 }
 
+//  int pid, pc;
+//  void* buffer = recibir_buffer(&size, socket_cpu);
+//  memcpy(&pid, buffer, sizeof(int));
+//  memcpy(&pc, buffer + sizeof(int), sizeof(int));
+
+// esto es para recibirlo desde memoria
 
 void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* logger, t_pcb* pcb) {
     switch (cod_op) {
@@ -172,7 +181,8 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             break;
         }
         case INIT_PROC:{
-            //nosotros aca recibiriamos 2 parametros, el aRcHivO de pSeUdOcOdIgO y el tamaño del proceso en memoria y lse lo mandamos devuelta a kernel al toque
+            t_instruc_init_proc proc = recibir_instruc_init_proc(socket_mem);
+            // ejecutar_init_proc
             break;
         }
         case DUMP_MEMORY:{
@@ -190,6 +200,8 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
 
 
 }
+
+// ejecutar_init_proc
 
 void ejecutar_dump_memory(t_log* logger, t_pcb* pcb, int socket_memoria) {
     log_info(logger, "## PID: %d - Ejecutando: DUMP_MEMORY", pcb->pid);

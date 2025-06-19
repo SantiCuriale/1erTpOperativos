@@ -88,4 +88,10 @@ void enviar_proceso(t_proceso_arch* proceso, int socket, op_code codigo_op);
 
 t_proceso_arch recibir_proceso(int socket);
 
+void* serializar_instruc_init_proc(t_instruc_init_proc* instruccion, int* size);
+
+void enviar_instruc_init_proc(t_instruc_init_proc* instruccion, int socket_destino);
+
+t_instruc_init_proc recibir_instruc_init_proc(int socket_origen);
+
 #endif
