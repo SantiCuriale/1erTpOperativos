@@ -69,5 +69,10 @@ typedef struct {
     int entrada;
     int entrada_actual;
 } t_entrada_paginacion;
+typedef struct {
+    int pid;
+    int tamanio;
+    char* arch;
+} t_proceso;
 
 #endif

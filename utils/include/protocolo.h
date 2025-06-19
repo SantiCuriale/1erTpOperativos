@@ -82,4 +82,10 @@ void enviar_entrada_paginacion(t_entrada_paginacion* entrada, int socket, op_cod
 
 t_entrada_paginacion recibir_entrada_paginacion(int socket);
 
+void* serializar_proceso(t_proceso* proceso, int* bytes_totales);
+
+void enviar_proceso(t_proceso* proceso, int socket, op_code codigo_op);
+
+t_proceso recibir_proceso(int socket);
+
 #endif
