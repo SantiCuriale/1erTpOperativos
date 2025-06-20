@@ -203,6 +203,28 @@ void* temporizador_suspension(void* arg) {
     return NULL;
 }
 
+
+void iniciar_planificadores() {
+    cola_new = queue_create();
+    lista_ready = list_create();
+    cola_exit = queue_create();
+    cola_susp_ready = queue_create();
+    cola_susp_blocked = queue_create();
+
+    sem_init(&sem_procesos_new, 0, 0);
+    sem_init(&sem_procesos_ready, 0, 0);
+    sem_init(&sem_procesos_susp_ready, 0, 0);
+
+    log_info(logger, "voy a iniciar los planificadores");
+
+    pthread_t hilo_plp, hilo_pcp;
+    pthread_create(&hilo_plp, NULL, planificador_largo_plazo, NULL);
+    pthread_detach(hilo_plp);
+
+    pthread_create(&hilo_pcp, NULL, planificador_corto_plazo, NULL);
+    pthread_detach(hilo_pcp);
+}
+
 void* planificador_largo_plazo(void* args) {
     log_info(logger, "buenas soy el planificador a largo plazo");
     while (1) {
@@ -325,7 +347,7 @@ void crear_proceso(int pid, int tamanio) {
 }
 
 void crear_proceso_con_pseudocodigo(char* path, int tamanio, int socket_memoria) {
-    log_info(logger, "Creanding proceso con pseudocodigo papaaa");
+    
     static int next_pid = 0;
     int pid = next_pid++;
 
@@ -334,39 +356,21 @@ void crear_proceso_con_pseudocodigo(char* path, int tamanio, int socket_memoria)
     proceso->pid = pid;
     proceso->tamanio = tamanio;
     proceso->arch = strdup(path);
-    log_info(logger, "wacho cree el proceso ahora voy a mandarlo");
+    
     enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
-    log_info(logger, "lo mandeee");
+    
     int cod_op = recibir_operacion(socket_memoria, logger);
 
     if (cod_op == RESPUESTA_OK) {
-        crear_proceso(pid, tamanio);
         log_info(logger, "[SYSCALL INIT_PROC] Proceso creado: PID=%d, Tamaño=%d", pid, tamanio);
+        crear_proceso(pid, tamanio);
+        
     } else {
         log_warning(logger, "Memoria rechazó INIT_PROC (PID=%d): no hay espacio. Queda en NEW en espera.", pid);
     }
 }
 
-void iniciar_planificadores() {
-    cola_new = queue_create();
-    lista_ready = list_create();
-    cola_exit = queue_create();
-    cola_susp_ready = queue_create();
-    cola_susp_blocked = queue_create();
 
-    sem_init(&sem_procesos_new, 0, 0);
-    sem_init(&sem_procesos_ready, 0, 0);
-    sem_init(&sem_procesos_susp_ready, 0, 0);
-
-    log_info(logger, "voy a iniciar los planificadores");
-
-    pthread_t hilo_plp, hilo_pcp;
-    pthread_create(&hilo_plp, NULL, planificador_largo_plazo, NULL);
-    pthread_detach(hilo_plp);
-
-    pthread_create(&hilo_pcp, NULL, planificador_corto_plazo, NULL);
-    pthread_detach(hilo_pcp);
-}
 
 t_pcb* recibir_pcb(int socket_cpu, t_log* logger) {
     int size_buffer;
