@@ -204,6 +204,7 @@ void* temporizador_suspension(void* arg) {
 }
 
 void* planificador_largo_plazo(void* args) {
+    log_info(logger, "buenas soy el planificador a largo plazo");
     while (1) {
         if (!queue_is_empty(cola_susp_ready)) {
             pthread_mutex_lock(&mutex_susp_ready);
@@ -237,6 +238,7 @@ void* planificador_largo_plazo(void* args) {
 }
 
 void* planificador_corto_plazo(void* args) {
+    log_info(logger, "buenas soy el planificador a corto plazo");
     while (1) {
         sem_wait(&sem_procesos_ready);
 
@@ -323,17 +325,18 @@ void crear_proceso(int pid, int tamanio) {
 }
 
 void crear_proceso_con_pseudocodigo(char* path, int tamanio, int socket_memoria) {
+    log_info(logger, "Creanding proceso con pseudocodigo papaaa");
     static int next_pid = 0;
     int pid = next_pid++;
 
-    t_proceso_arch* proceso;
+    t_proceso_arch* proceso = malloc(sizeof(t_proceso_arch));
 
     proceso->pid = pid;
     proceso->tamanio = tamanio;
     proceso->arch = strdup(path);
-
+    log_info(logger, "wacho cree el proceso ahora voy a mandarlo");
     enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
-
+    log_info(logger, "lo mandeee");
     int cod_op = recibir_operacion(socket_memoria, logger);
 
     if (cod_op == RESPUESTA_OK) {
@@ -354,6 +357,8 @@ void iniciar_planificadores() {
     sem_init(&sem_procesos_new, 0, 0);
     sem_init(&sem_procesos_ready, 0, 0);
     sem_init(&sem_procesos_susp_ready, 0, 0);
+
+    log_info(logger, "voy a iniciar los planificadores");
 
     pthread_t hilo_plp, hilo_pcp;
     pthread_create(&hilo_plp, NULL, planificador_largo_plazo, NULL);

@@ -11,7 +11,6 @@
 #include <protocolo.h>
 #include <pthread.h>
 
-
 bool cache_activada = false;
 bool tlb_activada = false;
 
@@ -27,6 +26,8 @@ int socket_interrupt;
 t_log* logger;
 
 int main(int argc, char* argv[]) {
+
+    
     if (argc < 2) {
         printf("Falta argumento: ./bin/cpu [identificador]\n");
         return EXIT_FAILURE;

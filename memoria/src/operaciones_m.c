@@ -5,6 +5,7 @@
 #include <commons/log.h>
 #include <string.h>
 #include <math.h>
+#include <commons/string.h>
 #include <commons/collections/list.h>
 #include <socket_utils.h>
 
@@ -94,13 +95,14 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
 
     list_add(lista_procesos, proceso);
 
-    char ruta_completa[256];
-    snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", ruta_base_scripts, archivo);
+    //a ver q onda esto
+    //char ruta_completa[256];
+    //snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", ruta_base_scripts, archivo);
 
     // Leer el archivo de pseudocódigo
-    FILE* archivo_pseudo = fopen(ruta_completa, "r");
+    FILE* archivo_pseudo = fopen(archivo, "r");
     if (!archivo_pseudo) {      
-        log_error(logger, "No se pudo abrir el archivo de pseudocódigo %s", ruta_completa);
+        log_error(logger, "No se pudo abrir el archivo de pseudocódigo %s", archivo);
 
         t_paquete* paquete_fail = malloc(sizeof(t_paquete));
         paquete_fail->codigo_operacion = RESPUESTA_ERROR;   
@@ -116,7 +118,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         return;
 
     }
-
+    
     t_script* script = malloc(sizeof(t_script));
     script->pid = pid;
     script->instrucciones = list_create();
@@ -124,12 +126,20 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     char* linea = NULL;
     size_t len = 0;
     ssize_t read;
+    log_info(logger, "hice la lista de archivos");
 
     while ((read = getline(&linea, &len, archivo_pseudo)) != -1) {
+        
         // Eliminar el \n final si hay
         string_trim_right(&linea);
+        log_info(logger, "sy yo??");
         t_instruccion* instruccion = parsear_linea(linea);  // NUEVO
-        list_add(script->instrucciones, instruccion);       // BIEN, es t_instruccion*
+        if (instruccion != NULL) {
+            list_add(script->instrucciones, instruccion);
+        } else {
+            log_warning(logger, "Instrucción inválida o línea vacía: '%s'", linea);
+        }       
+        //list_add(script->instrucciones, instruccion);       // BIEN, es t_instruccion*
 
     }
 
@@ -137,6 +147,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     free(linea);
     free(archivo);
 
+    log_info(logger, "cerre el archivo omg");
     if (!lista_scripts){
         lista_scripts = list_create();
     }
@@ -326,70 +337,63 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 }
 
 t_instruccion* parsear_linea(char* linea) {
-    t_instruccion* instruccion = malloc(sizeof(t_instruccion));
+    
+    t_instruccion* instruccio = malloc(sizeof(t_instruccion));
 
     char* codigo_str = strtok(linea, " \n");
     
-    if (!codigo_str) return NULL;
-
     if (strcmp(codigo_str, "NOOP") == 0) {
-        instruccion->codigo = NOOP;
+        instruccio->codigo = NOOP;
         char* cant_str = strtok(NULL, " \n");
         int* cant = malloc(sizeof(int));
         *cant = atoi(cant_str);
-        instruccion->instruccion = cant;
+        instruccio->instruccion = cant;
     }
     else if (strcmp(codigo_str, "IO") == 0) {
-        instruccion->codigo = IO;
+        instruccio->codigo = IO;
         t_peticion_io* io = malloc(sizeof(t_peticion_io));
         char* tiempo = strtok(NULL, " \n");
         io->tiempo_io = atoi(tiempo);
         io->pid = -1;  // lo seteás más adelante si hace falta
-        instruccion->instruccion = io;
+        instruccio->instruccion = io;
     }
     else if (strcmp(codigo_str, "READ") == 0) {
-        instruccion->codigo = READ;
+        instruccio->codigo = READ;
         t_instruc_read* r = malloc(sizeof(t_instruc_read));
         r->direccion = atoi(strtok(NULL, " \n"));
         r->tamanio = atoi(strtok(NULL, " \n"));
-        instruccion->instruccion = r;
+        instruccio->instruccion = r;
     }
     else if (strcmp(codigo_str, "WRITE") == 0) {
-        instruccion->codigo = WRITE;
+        instruccio->codigo = WRITE;
         t_instruc_write* w = malloc(sizeof(t_instruc_write));
         w->direccion = atoi(strtok(NULL, " \n"));
         char* texto = strtok(NULL, "\n");  // todo el resto es el string
         w->datos = strdup(texto);
-        instruccion->instruccion = w;
+        instruccio->instruccion = w;
     }
     else if (strcmp(codigo_str, "GOTO") == 0) {
-        instruccion->codigo = GOTO;
+        instruccio->codigo = GOTO;
         int* pc = malloc(sizeof(int));
         *pc = atoi(strtok(NULL, " \n"));
-        instruccion->instruccion = pc;
+        instruccio->instruccion = pc;
     }
     else if (strcmp(codigo_str, "INIT_PROC") == 0) {
-        instruccion->codigo = INIT_PROC;
+        instruccio->codigo = INIT_PROC;
         t_instruc_init_proc* init = malloc(sizeof(t_instruc_init_proc));
         init->archivo_pseudo = strdup(strtok(NULL, " \n"));
         init->tamanio = atoi(strtok(NULL, " \n"));
-        instruccion->instruccion = init;
+        instruccio->instruccion = init;
     }
     else if (strcmp(codigo_str, "EXIT") == 0) {
-        instruccion->codigo = EXIT;
-        instruccion->instruccion = NULL;
+        instruccio->codigo = EXIT;
+        instruccio->instruccion = NULL;
     }
     else if (strcmp(codigo_str, "DUMP_MEMORY") == 0) {
-        instruccion->codigo = DUMP_MEMORY;
-        instruccion->instruccion = NULL;
+        instruccio->codigo = DUMP_MEMORY;
+        instruccio->instruccion = NULL;
     }
-    else {
-        printf("Instrucción no reconocida: %s\n", codigo_str);
-        free(instruccion);
-        return NULL;
-    }
-
-    return instruccion;
+    return instruccio;
 }
 
 

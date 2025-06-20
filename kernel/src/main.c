@@ -89,7 +89,7 @@ int main(int argc, char* argv[]){
     // Iniciar planificadores (Largo/Mediano/Corto Plazo)
     iniciar_planificadores();
 
-    log_info(logger, "Planificadores iniciados")
+    log_info(logger, "Planificadores iniciados");
     crear_proceso_con_pseudocodigo(archivo_pseudocodigo, tamanio_proceso, socket_memoria);
 
     config_destroy(config);
