@@ -2,6 +2,8 @@
 #define OPERACIONES_M_H
 
 #include <pthread.h>
+#include <protocolo.h>
+#include <op_code.h>
 #include <commons/log.h>
 #include <commons/config.h>
 #include <socket_utils.h>
@@ -29,6 +31,10 @@ typedef struct {
     long offset;  // offset en bytes dentro del archivo swapfile.bin
 } t_entrada_swap;
 
+typedef struct {
+    int pid;
+    t_list* instrucciones; // lista de char*
+} t_script;
 
 
 
@@ -43,5 +49,7 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 void dump_memoria(uint32_t pid, t_log* logger);
 void finalizar_proceso(uint32_t pid, t_log* logger);
 void desuspender_proceso(uint32_t pid, t_log* logger);
+
+t_instruccion* parsear_linea(char* linea);
 
 #endif

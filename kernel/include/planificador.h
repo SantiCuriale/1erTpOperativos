@@ -39,6 +39,6 @@ void enviar_pcb(t_pcb* pcb, int socket, t_log* logger);
 t_pcb* recibir_pcb(int socket, t_log* logger);
 void finalizar_proceso(t_pcb* pcb, int socket_memoria);
 void manejar_fin_io(int pid_finalizado);
-int timestamp_milisegundos()
+int timestamp_milisegundos();
 
 #endif // PLANIFICADOR_H

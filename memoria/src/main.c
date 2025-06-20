@@ -18,11 +18,14 @@ t_config* config;
 int tam_pagina;
 int entradas_por_tabla;
 int cantidad_niveles;
-
-void* memoria_usuario;
-bool* bitmap_marcos;
 int cantidad_marcos = 0;
+bool* bitmap_marcos;
+void* memoria_usuario;
 t_list* lista_procesos = NULL; // lista de t_proceso*
+t_list* lista_scripts;
+t_list* lista_entradas_swap;
+char* ruta_base_scripts;
+int retardo_memoria;
 
 int main(int argc, char* argv[]){
 	
@@ -35,6 +38,9 @@ int main(int argc, char* argv[]){
 	tam_pagina = config_get_int_value(config, "TAM_PAGINA");
 	entradas_por_tabla = config_get_int_value(config, "ENTRADAS_POR_TABLA");
 	cantidad_niveles = config_get_int_value(config, "CANTIDAD_NIVELES");
+	ruta_base_scripts = config_get_string_value(config, "PATH_INSTRUCCIONES");
+	retardo_memoria = config_get_int_value(config, "RETARDO_MEMORIA");
+
 
 	cantidad_marcos = tam_memoria / tam_pagina;
 	memoria_usuario = malloc(tam_memoria);

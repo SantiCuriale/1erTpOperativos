@@ -15,8 +15,9 @@ extern int socket_memoria;
 static int next_pid = 1000;
 
 void syscall_init_proc(char* path, int tamanio) {
-    log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", pid);
     int pid = next_pid++;
+    log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", pid);
+    
 
     t_proceso_arch* proceso;
 
@@ -28,7 +29,6 @@ void syscall_init_proc(char* path, int tamanio) {
     int cod_op = recibir_operacion(socket_memoria, logger);
 
     if(cod_op == RESPUESTA_OK){
-
         crear_proceso(pid, tamanio);
         log_info(logger, "[SYSCALL INIT_PROC] Proceso creado: PID=%d, Tamaño=%d, Script=%s", pid, tamanio, path);
     } else {
@@ -40,7 +40,7 @@ void syscall_init_proc(char* path, int tamanio) {
 
 void syscall_exit(t_pcb* pcb,int socket_memoria) {
     pcb->estado = ESTADO_EXIT;
-        log_info(logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
+    log_info(logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
     log_info(logger, "## (%d) Pasa del estado EXEC al estado EXIT", pcb->pid);
     log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
 

@@ -432,23 +432,19 @@ void enviar_proceso(t_proceso_arch* proceso, int socket, op_code codigo_op){
     eliminar_paquete(paquete);
 }
 
-t_proceso_arch recibir_proceso(int socket) {
+t_proceso_arch recibir_proceso(int socket){
     int size;
     void* buffer = recibir_buffer(&size, socket);
 
     t_proceso_arch proceso;
     int offset = 0;
-
     memcpy(&(proceso.pid), buffer + offset, sizeof(int));
     offset += sizeof(int);
-
     memcpy(&(proceso.tamanio), buffer + offset, sizeof(int));
     offset += sizeof(int);
-
     int longitud_arch;
     memcpy(&longitud_arch, buffer + offset, sizeof(int));
     offset += sizeof(int);
-
     proceso.arch = malloc(longitud_arch);
     memcpy(proceso.arch, buffer + offset, longitud_arch);
 
@@ -513,7 +509,7 @@ t_instruc_init_proc recibir_instruc_init_proc(int socket_origen){
     return instruccion;
 }
 
-void* serializar_instruc_io(t_instruc_io* instr) {
+void* serializar_instruct_io(t_instruc_io* instr) {
     int longitud_dispositivo = strlen(instr->dispositivo) + 1;
     int size_total = sizeof(int) + longitud_dispositivo;
 
@@ -563,6 +559,3 @@ t_instruc_io recibir_instruct_io(int socket_cliente) {
     free(buffer);
     return instruccion;
 }
-
-
-

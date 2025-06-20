@@ -40,6 +40,7 @@ typedef enum {
     CONFIRMACION,
     
     RESPUESTA_OK,
+    RESPUESTA_ERROR,
 } op_code;
 
 typedef struct {

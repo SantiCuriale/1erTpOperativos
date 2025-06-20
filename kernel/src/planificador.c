@@ -20,7 +20,8 @@ extern int tiempo_suspension;
 
 // Estructura global para configuración del Kernel
 
-t_kernel_config kernel_config;
+extern t_kernel_config kernel_config;
+extern t_contexto_kernel kernel_ctx;
 
 // Colas
 t_queue* cola_new;
@@ -149,16 +150,6 @@ void manejar_fin_io(int pid_finalizado) {
     }
 }
 
-
-
-
-int timestamp_milisegundos() {
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    return (uint64_t)(tv.tv_sec * 1000 + tv.tv_usec / 1000);
-}
-
-
 void* serializar_pcb(t_pcb* pcb, int* size) {
     int tam = sizeof(int) * 3 + sizeof(estado_proceso_t);
     void* buffer = malloc(tam);
@@ -256,10 +247,9 @@ void* planificador_corto_plazo(void* args) {
             list_sort(lista_ready, comparar_estimaciones);
             log_debug(logger, "READY ordenado por estimación (SJF)");
         } if (strcmp(kernel_config.algoritmo_planificacion, "SRT") == 0) {
-            if (pcb_nuevo->estimacion_rafaga < pcb_en_ejecucion->estimacion_rafaga_restante) {
-                enviar_interrupcion_a_cpu();  // por socket de interrupt
-            }
-        }if (strcmp(kernel_config.algoritmo_planificacion, "FIFO") == 0){
+            //if (pcb_nuevo->estimacion_rafaga < pcb_en_ejecucion->estimacion_rafaga_restante) {
+                //enviar_interrupcion_a_cpu();  // por socket de interrupt
+        } if (strcmp(kernel_config.algoritmo_planificacion, "FIFO") == 0){
             log_debug(logger, "READY sin ordenar (FIFO)");
         }
 
@@ -290,7 +280,6 @@ void* planificador_corto_plazo(void* args) {
         if (cod_op == DEVOLVER_CONTEXTO) {
             int tamanio;
             void* buffer_recibido = recibir_buffer(&tamanio, kernel_ctx.socket_dispatch);
-            if (!buffer_recibido) continue;
 
             t_pcb* pcb_devuelto = malloc(sizeof(t_pcb));
             *pcb_devuelto = deserializar_pcb(buffer_recibido);
@@ -347,11 +336,12 @@ void crear_proceso_con_pseudocodigo(char* path, int tamanio, int socket_memoria)
 
     int cod_op = recibir_operacion(socket_memoria, logger);
 
-    if(cod_op == RESPUESTA_OK){
+    if (cod_op == RESPUESTA_OK) {
         crear_proceso(pid, tamanio);
+        log_info(logger, "[SYSCALL INIT_PROC] Proceso creado: PID=%d, Tamaño=%d", pid, tamanio);
+    } else {
+        log_warning(logger, "Memoria rechazó INIT_PROC (PID=%d): no hay espacio. Queda en NEW en espera.", pid);
     }
-
-    log_info(logger, "Proceso inicial creado desde pseudocódigo: %s", path);
 }
 
 void iniciar_planificadores() {
@@ -409,4 +399,10 @@ void enviar_pcb(t_pcb* pcb, int socket, t_log* logger) {
 
     free(a_enviar);
     eliminar_paquete(paquete);
+}
+
+int timestamp_milisegundos(){
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return (uint64_t)(tv.tv_sec * 1000 + tv.tv_usec / 1000);
 }

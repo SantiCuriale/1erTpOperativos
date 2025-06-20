@@ -4,8 +4,7 @@
 #include <pthread.h>
 #include <commons/log.h>
 
-typedef struct
-{
+typedef struct{
     int socket_io;
     int socket_dispatch;
     int socket_interrupt;
@@ -16,8 +15,6 @@ typedef struct
     pthread_mutex_t lock_dispatch;
     pthread_mutex_t lock_interrupt;
 } t_contexto_kernel;
-
-extern t_contexto_kernel kernel_ctx;
 
 typedef struct {
     int puerto;
@@ -33,8 +30,7 @@ typedef struct {
     char* algoritmo_planificacion;
 } t_kernel_config;
 
-extern t_kernel_config kernel_config;
-
 void* thread_escucha_modulo(void* args);
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt);
+
 #endif

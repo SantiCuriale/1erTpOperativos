@@ -5,16 +5,21 @@
 #include <commons/log.h>
 #include <socket_utils.h>
 #include <protocolo.h>
+#include <kernel_io.h>
+#include <kernel_syscalls.h>
 #include <threads_kernel.h>
 #include <planificador.h>
 #include <stdlib.h>
 
 // Declaración global de logger
+int socket_memoria;
 t_log* logger;
-int tiempo_suspension; // lo usás en otros módulos
+int tiempo_suspension;
+t_kernel_config kernel_config;
+extern t_contexto_kernel kernel_ctx;
 
-int main(int argc, char* argv[]) {
-    // Validación de argumentos
+int main(int argc, char* argv[]){
+
     if (argc < 3) {
         printf("Uso: ./bin/kernel <archivo_pseudocodigo> <tamanio_proceso>\n");
         return EXIT_FAILURE;
@@ -23,11 +28,10 @@ int main(int argc, char* argv[]) {
     char* archivo_pseudocodigo = argv[1];
     int tamanio_proceso = atoi(argv[2]);
 
-    // Inicialización del logger
     t_log_level nivel_log = LOG_LEVEL_INFO;
-    logger = iniciar_logger("kernel.log", "KERNEL", nivel_log); // Inicialización provisional
+    logger = iniciar_logger("kernel.log", "KERNEL", nivel_log);
 
-    // Leer archivo de configuración
+
     t_config* config = leer_config("configK.cfg", logger);
     if (config == NULL) {
         log_error(logger, "Error al leer el archivo de configuración.");
@@ -56,28 +60,23 @@ int main(int argc, char* argv[]) {
     int puerto_dispatch = config_get_int_value(config, "PUERTO_ESCUCHA_DISPATCH");
     int puerto_interrupt = config_get_int_value(config, "PUERTO_ESCUCHA_INTERRUPT");
     int puerto_io = config_get_int_value(config, "PUERTO_ESCUCHA_IO");
-    kernel_config.algoritmo_planificacion = strdup(config_get_string_value(config, "ALGORITMO_PLANIFICACION"));
+    kernel_config.algoritmo_planificacion = config_get_string_value(config, "ALGORITMO_PLANIFICACION");
     char* ingreso_ready = config_get_string_value(config, "ALGORITMO_INGRESO_A_READY");
     char* alfa = config_get_string_value(config, "ALFA");
     int estimacion_inicial = config_get_int_value(config, "ESTIMACION_INICIAL");
     tiempo_suspension = config_get_int_value(config, "TIEMPO_SUSPENSION");
 
-
-
-
     // Conectarse con Memoria
-    int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
+    socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
     if (socket_memoria == -1) {
         log_error(logger, "Error al conectar con la memoria.");
         return EXIT_FAILURE;
     }
-
-    log_info(logger, "Conectado con MEMORIA (socket %d)", socket_memoria);
     
-    // Iniciar hilos para escuchar CPU e IO
+    log_info(logger, "Conectado con MEMORIA (socket %d)", socket_memoria);
+
     iniciar_hilos_escucha(puerto_io, puerto_dispatch, puerto_interrupt);
 
-    // Esperar hasta tener conexión de dispatch
     while (kernel_ctx.socket_dispatch == -1) {
         usleep(100);
     }
@@ -90,16 +89,9 @@ int main(int argc, char* argv[]) {
     // Iniciar planificadores (Largo/Mediano/Corto Plazo)
     iniciar_planificadores();
 
-    // Crear proceso inicial desde pseudocódigo
+    log_info(logger, "Planificadores iniciados")
     crear_proceso_con_pseudocodigo(archivo_pseudocodigo, tamanio_proceso, socket_memoria);
 
-    // Recibir PCBs (simulación)
-    recibir_pcb(kernel_ctx.socket_dispatch, logger);
-
-    // Quedarse vivo
-    pause();
-
-    // Cleanup
     config_destroy(config);
     log_destroy(logger);
     liberar_conexion(socket_memoria);

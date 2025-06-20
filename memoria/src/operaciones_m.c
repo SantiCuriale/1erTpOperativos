@@ -1,12 +1,12 @@
 #include "operaciones_m.h"
 #include <stdlib.h>
 #include <protocolo.h>
+#include <op_code.h>
 #include <commons/log.h>
 #include <string.h>
 #include <math.h>
 #include <commons/collections/list.h>
 #include <socket_utils.h>
-
 
 extern int tam_pagina;
 extern int entradas_por_tabla;
@@ -15,30 +15,10 @@ extern void* memoria_usuario;
 extern bool* bitmap_marcos;
 extern int cantidad_marcos;
 extern t_list* lista_procesos;
-//t_list* lista_entradas_swap;
-
-//logica de operacion que maneja Memoria
-t_list* crear_mock_instrucciones() {
-    t_list* lista = list_create();
-
-    // NOOP
-    int* cantidad = malloc(sizeof(int));
-    *cantidad = 3;
-    t_instruccion* noop = malloc(sizeof(t_instruccion));
-    noop->codigo = NOOP;
-    noop->instruccion = cantidad;
-    list_add(lista, noop);
-
-    // GOTO
-    int* nuevo_pc = malloc(sizeof(int));
-    *nuevo_pc = 12;
-    t_instruccion* salto = malloc(sizeof(t_instruccion));
-    salto->codigo = GOTO;
-    salto->instruccion = nuevo_pc;
-    list_add(lista, salto);
-
-    return lista;
-}
+extern t_list* lista_entradas_swap;
+extern t_list* lista_scripts; // lista de t_script*
+extern char* ruta_base_scripts;
+extern int retardo_memoria;
 
 t_proceso* buscar_proceso(int pid) {
     for (int i = 0; i < list_size(lista_procesos); i++) {
@@ -58,8 +38,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     int tamanio = proceso_archivo.tamanio;
     char* archivo = strdup(proceso_archivo.arch);
 
-
-    log_info(logger, "## PID: %d - Proceso Creado - Tamaño: %d", pid, tamanio);
+    usleep(retardo_memoria * 1000); // Retardo simulado
 
     int paginas_necesarias = ceil((double)tamanio / tam_pagina);
 
@@ -71,8 +50,18 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
 
     if (libres < paginas_necesarias) {
         log_warning(logger, "No hay marcos suficientes para PID %d", pid);
-        char* msg = "FAIL";
-        send(socket_cliente, msg, strlen(msg) + 1, 0);
+
+        t_paquete* paquete = malloc(sizeof(t_paquete));
+        paquete->codigo_operacion = RESPUESTA_ERROR;
+        paquete->buffer = malloc(sizeof(t_buffer));
+        paquete->buffer->size = 0; // No hay payload
+        paquete->buffer->stream = NULL;
+
+        void* a_enviar = serializar_paquete(paquete, sizeof(int) * 2);
+        send(socket_cliente, a_enviar, sizeof(int) * 2, 0);
+
+        free(a_enviar);
+        eliminar_paquete(paquete);
         return;
     }
 
@@ -105,8 +94,68 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
 
     list_add(lista_procesos, proceso);
 
-    char* mensaje_ok = "OK";
-    send(socket_cliente, mensaje_ok, strlen(mensaje_ok) + 1, 0);
+    char ruta_completa[256];
+    snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", ruta_base_scripts, archivo);
+
+    // Leer el archivo de pseudocódigo
+    FILE* archivo_pseudo = fopen(ruta_completa, "r");
+    if (!archivo_pseudo) {      
+        log_error(logger, "No se pudo abrir el archivo de pseudocódigo %s", ruta_completa);
+
+        t_paquete* paquete_fail = malloc(sizeof(t_paquete));
+        paquete_fail->codigo_operacion = RESPUESTA_ERROR;   
+        paquete_fail->buffer = malloc(sizeof(t_buffer));
+        paquete_fail->buffer->size = 0;
+        paquete_fail->buffer->stream = NULL;
+
+        void* fail_serializado = serializar_paquete(paquete_fail, sizeof(int) * 2);
+        send(socket_cliente, fail_serializado, sizeof(int) * 2, 0);
+
+        free(fail_serializado);
+        eliminar_paquete(paquete_fail);
+        return;
+
+    }
+
+    t_script* script = malloc(sizeof(t_script));
+    script->pid = pid;
+    script->instrucciones = list_create();
+
+    char* linea = NULL;
+    size_t len = 0;
+    ssize_t read;
+
+    while ((read = getline(&linea, &len, archivo_pseudo)) != -1) {
+        // Eliminar el \n final si hay
+        string_trim_right(&linea);
+        t_instruccion* instruccion = parsear_linea(linea);  // NUEVO
+        list_add(script->instrucciones, instruccion);       // BIEN, es t_instruccion*
+
+    }
+
+    fclose(archivo_pseudo);
+    free(linea);
+    free(archivo);
+
+    if (!lista_scripts){
+        lista_scripts = list_create();
+    }
+        
+    list_add(lista_scripts, script);
+
+    log_info(logger, "## PID: %d - Proceso Creado - Tamaño: %d", pid, tamanio);
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = RESPUESTA_OK;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = 0; // No hay payload
+    paquete->buffer->stream = NULL;
+
+    void* a_enviar = serializar_paquete(paquete, sizeof(int) * 2);
+    send(socket_cliente, a_enviar, sizeof(int) * 2, 0);
+
+    free(a_enviar);
+    eliminar_paquete(paquete);
 }
 
 void leer_memoria(int pid, int direccion_logica, void* destino, int tamanio, t_log* logger) {
@@ -188,15 +237,16 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     log_info(logger, "Memoria: Recibí FETCH con PID = %d y PC = %d", pid, pc);
 
     // Obtener lista de instrucciones mock (en una versión real buscarías por PID)
-    t_list* instrucciones = crear_mock_instrucciones(); // !cambiar por las reales asociadas al PID! IMPORTANTRE
-
-    if (pc >= list_size(instrucciones)) {
-        log_warning(logger, "PC fuera de rango");
-        list_destroy_and_destroy_elements(instrucciones, free);
-        return;
+    t_script* script = NULL;
+    for (int i = 0; i < list_size(lista_scripts); i++) {
+        t_script* s = list_get(lista_scripts, i);
+        if (s->pid == pid) {
+            script = s;
+            break;
+        }
     }
 
-    t_instruccion* inst = list_get(instrucciones, pc);
+    t_instruccion* inst = list_get(script->instrucciones, pc);
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = inst->codigo;
     paquete->buffer = malloc(sizeof(t_buffer));
@@ -225,10 +275,10 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
         }
 
         case IO: {
-        t_instruc_io* io = (t_instruc_io*)inst->instruccion;
-        buffer_size = sizeof(int) + strlen(io->dispositivo) + 1;
-        buffer_serializado = serializar_instruct_io(io);
-        break;
+            t_instruc_io* io = (t_instruc_io*)inst->instruccion;
+            buffer_size = sizeof(int) + strlen(io->dispositivo) + 1;
+            buffer_serializado = serializar_instruct_io(io);
+            break;
         }
 
         case INIT_PROC: {
@@ -236,16 +286,15 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
             buffer_serializado = serializar_instruc_init_proc(init, &buffer_size);
             break;
         }
-
         case EXIT:
-        case DUMP_MEMORY:
+        case DUMP_MEMORY:{
             buffer_size = 0;
             buffer_serializado = NULL;
             break;
-
+        }
         default:
             log_error(logger, "Operación no soportada en FETCH");
-            list_destroy_and_destroy_elements(instrucciones, free);
+            list_destroy_and_destroy_elements(script->instrucciones, free);
             return;
     } // dependiendo del cod_op elige como serializar y desp metemos en el buffer
 
@@ -260,7 +309,7 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
 
     free(a_enviar);
     eliminar_paquete(paquete);
-    list_destroy_and_destroy_elements(instrucciones, free);
+    list_destroy_and_destroy_elements(script->instrucciones, free);
 }
 
 void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int entradas_por_tabla, int cant_niveles) {
@@ -275,6 +324,74 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 
 	log_info(logger, "Memoria → CPU: Enviado tamaño de pagina = %d, entradas por tabla = %d, niveles = %d", datos.tamanio_pag, datos.entradas_por_tabla, datos.cant_niveles);
 }
+
+t_instruccion* parsear_linea(char* linea) {
+    t_instruccion* instruccion = malloc(sizeof(t_instruccion));
+
+    char* codigo_str = strtok(linea, " \n");
+    
+    if (!codigo_str) return NULL;
+
+    if (strcmp(codigo_str, "NOOP") == 0) {
+        instruccion->codigo = NOOP;
+        char* cant_str = strtok(NULL, " \n");
+        int* cant = malloc(sizeof(int));
+        *cant = atoi(cant_str);
+        instruccion->instruccion = cant;
+    }
+    else if (strcmp(codigo_str, "IO") == 0) {
+        instruccion->codigo = IO;
+        t_peticion_io* io = malloc(sizeof(t_peticion_io));
+        char* tiempo = strtok(NULL, " \n");
+        io->tiempo_io = atoi(tiempo);
+        io->pid = -1;  // lo seteás más adelante si hace falta
+        instruccion->instruccion = io;
+    }
+    else if (strcmp(codigo_str, "READ") == 0) {
+        instruccion->codigo = READ;
+        t_instruc_read* r = malloc(sizeof(t_instruc_read));
+        r->direccion = atoi(strtok(NULL, " \n"));
+        r->tamanio = atoi(strtok(NULL, " \n"));
+        instruccion->instruccion = r;
+    }
+    else if (strcmp(codigo_str, "WRITE") == 0) {
+        instruccion->codigo = WRITE;
+        t_instruc_write* w = malloc(sizeof(t_instruc_write));
+        w->direccion = atoi(strtok(NULL, " \n"));
+        char* texto = strtok(NULL, "\n");  // todo el resto es el string
+        w->datos = strdup(texto);
+        instruccion->instruccion = w;
+    }
+    else if (strcmp(codigo_str, "GOTO") == 0) {
+        instruccion->codigo = GOTO;
+        int* pc = malloc(sizeof(int));
+        *pc = atoi(strtok(NULL, " \n"));
+        instruccion->instruccion = pc;
+    }
+    else if (strcmp(codigo_str, "INIT_PROC") == 0) {
+        instruccion->codigo = INIT_PROC;
+        t_instruc_init_proc* init = malloc(sizeof(t_instruc_init_proc));
+        init->archivo_pseudo = strdup(strtok(NULL, " \n"));
+        init->tamanio = atoi(strtok(NULL, " \n"));
+        instruccion->instruccion = init;
+    }
+    else if (strcmp(codigo_str, "EXIT") == 0) {
+        instruccion->codigo = EXIT;
+        instruccion->instruccion = NULL;
+    }
+    else if (strcmp(codigo_str, "DUMP_MEMORY") == 0) {
+        instruccion->codigo = DUMP_MEMORY;
+        instruccion->instruccion = NULL;
+    }
+    else {
+        printf("Instrucción no reconocida: %s\n", codigo_str);
+        free(instruccion);
+        return NULL;
+    }
+
+    return instruccion;
+}
+
 
 
 void dump_memoria(uint32_t pid, t_log* logger) {

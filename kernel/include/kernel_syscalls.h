@@ -6,7 +6,7 @@
 // Prototipos de funciones para las syscalls de procesos
 
 // Crea un nuevo proceso y lo encola en NEW (no bloquea el proceso llamador)
-void syscall_init_proc(const char* path, int tamanio);
+void syscall_init_proc(char* path, int tamanio);
 
 // Finaliza el proceso llamador, lo pasa a EXIT y avisa a Memoria
 void syscall_exit(t_pcb* pcb,int socket_memoria);

@@ -168,7 +168,7 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
         case IO: {
             log_info(logger, "5 entre a IO");
 
-            t_instruc_io instruccion = recibir_instruc_io(socket_mem);
+            t_instruc_io instruccion = recibir_instruct_io(socket_mem);
 
             pcb->estado = ESTADO_BLOCKED;
 

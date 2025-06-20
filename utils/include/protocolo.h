@@ -94,10 +94,10 @@ void enviar_instruc_init_proc(t_instruc_init_proc* instruccion, int socket_desti
 
 t_instruc_init_proc recibir_instruc_init_proc(int socket_origen);
 
-void* serializar_instruc_io(t_instruc_io* instr);
+void* serializar_instruct_io(t_instruc_io* instr);
 
-void enviar_instruc_io(t_instruc_io* instr, int socket);
+void enviar_instruct_io(t_instruc_io* instr, int socket);
 
-t_instruc_io recibir_instruc_io(int socket);
+t_instruc_io recibir_instruct_io(int socket);
 
 #endif
