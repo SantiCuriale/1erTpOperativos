@@ -168,16 +168,21 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
         case IO: {
             log_info(logger, "5 entre a IO");
 
-            t_peticion_io peticion = recibir_peticion_IO(socket_mem);
+            t_instruc_io instruccion = recibir_instruc_io(socket_mem);
 
-            // actualizo el estado del PCB a bloqueado
             pcb->estado = ESTADO_BLOCKED;
 
-            // envio el PCB y la soli de IO al Kernel
+            // Enviar PCB a Kernel
             enviar_pcb(pcb, socket_kernel, logger);
-            enviar_peticion_IO(&peticion, socket_kernel);
 
-            log_info(logger, "## PID: %d - Ejecutando: IO - %d",pcb->pid,peticion.tiempo_io);
+            // Enviar la instruccion IO tal cual
+            enviar_instruct_io(&instruccion, socket_kernel);
+
+            log_info(logger, "## PID: %d - Ejecutando: IO - Dispositivo: %s - Tiempo: %d",
+                    pcb->pid, instruccion.dispositivo, instruccion.tiempo);
+
+            free(instruccion.dispositivo);  // liberar memoria duplicada
+
             break;
         }
         case INIT_PROC:{

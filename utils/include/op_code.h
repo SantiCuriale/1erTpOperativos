@@ -81,4 +81,9 @@ typedef struct {
     char* arch;
 } t_proceso_arch;
 
+typedef struct {
+    char* dispositivo;
+    int tiempo;
+} t_instruc_io;
+
 #endif

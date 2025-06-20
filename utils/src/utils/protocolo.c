@@ -513,3 +513,56 @@ t_instruc_init_proc recibir_instruc_init_proc(int socket_origen){
     return instruccion;
 }
 
+void* serializar_instruc_io(t_instruc_io* instr) {
+    int longitud_dispositivo = strlen(instr->dispositivo) + 1;
+    int size_total = sizeof(int) + longitud_dispositivo;
+
+    void* buffer = malloc(size_total + sizeof(int));  // + sizeof(int) para el tiempo
+    int offset = 0;
+
+    memcpy(buffer + offset, &longitud_dispositivo, sizeof(int));
+    offset += sizeof(int);
+
+    memcpy(buffer + offset, instr->dispositivo, longitud_dispositivo);
+    offset += longitud_dispositivo;
+
+    memcpy(buffer + offset, &(instr->tiempo), sizeof(int));
+
+    return buffer;
+}
+
+void enviar_instruct_io(t_instruc_io* instruccion, int socket_destino) {
+    void* buffer_serializado = serializar_instruct_io(instruccion);
+    int size_total = sizeof(int) + strlen(instruccion->dispositivo) + 1;
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = IO;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = size_total;
+    paquete->buffer->stream = buffer_serializado;
+
+    void* a_enviar = serializar_paquete(paquete, size_total + sizeof(int) * 2);
+    send(socket_destino, a_enviar, size_total + sizeof(int) * 2, 0);
+
+    free(a_enviar);
+    eliminar_paquete(paquete);
+}
+
+t_instruc_io recibir_instruct_io(int socket_cliente) {
+    int size;
+    void* buffer = recibir_buffer(&size, socket_cliente);
+
+    t_instruc_io instruccion;
+    int offset = 0;
+
+    memcpy(&(instruccion.tiempo), buffer + offset, sizeof(int));
+    offset += sizeof(int);
+
+    instruccion.dispositivo = strdup(buffer + offset); 
+
+    free(buffer);
+    return instruccion;
+}
+
+
+

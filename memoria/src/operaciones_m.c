@@ -225,9 +225,10 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
         }
 
         case IO: {
-            buffer_serializado = serializar_peticion_IO((t_peticion_io*)inst->instruccion);
-            buffer_size = sizeof(int) * 2;
-            break;
+        t_instruc_io* io = (t_instruc_io*)inst->instruccion;
+        buffer_size = sizeof(int) + strlen(io->dispositivo) + 1;
+        buffer_serializado = serializar_instruct_io(io);
+        break;
         }
 
         case INIT_PROC: {
