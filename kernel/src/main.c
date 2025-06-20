@@ -92,11 +92,13 @@ int main(int argc, char* argv[]){
     log_info(logger, "creando proceso");
     crear_proceso_con_pseudocodigo(archivo_pseudocodigo, tamanio_proceso);
 
-    
+    while (1) {
+    sleep(1); // o usleep(100000);
+    }
 
-    config_destroy(config);
-    log_destroy(logger);
-    liberar_conexion(socket_memoria);
+    // config_destroy(config);
+    // log_destroy(logger);
+    // liberar_conexion(socket_memoria);
 
     return EXIT_SUCCESS;
 }
