@@ -81,6 +81,7 @@ int main(int argc, char* argv[]){
         usleep(100);
     }
 
+    crear_proceso_con_pseudocodigo(archivo_pseudocodigo, tamanio_proceso, socket_memoria);
 
     // Esperar ENTER para arrancar planificación
     log_info(logger, "Presione ENTER para iniciar planificación...");
@@ -88,9 +89,9 @@ int main(int argc, char* argv[]){
 
     // Iniciar planificadores (Largo/Mediano/Corto Plazo)
     iniciar_planificadores();
-
     log_info(logger, "Planificadores iniciados");
-    crear_proceso_con_pseudocodigo(archivo_pseudocodigo, tamanio_proceso, socket_memoria);
+
+    
 
     config_destroy(config);
     log_destroy(logger);

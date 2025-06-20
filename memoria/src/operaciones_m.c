@@ -133,7 +133,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         // Eliminar el \n final si hay
         string_trim_right(&linea);
         log_info(logger, "sy yo??");
-        t_instruccion* instruccion = parsear_linea(linea);  // NUEVO
+        t_instruccion* instruccion = parsear_linea(linea, logger);  // NUEVO
         if (instruccion != NULL) {
             list_add(script->instrucciones, instruccion);
         } else {
@@ -336,28 +336,31 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 	log_info(logger, "Memoria → CPU: Enviado tamaño de pagina = %d, entradas por tabla = %d, niveles = %d", datos.tamanio_pag, datos.entradas_por_tabla, datos.cant_niveles);
 }
 
-t_instruccion* parsear_linea(char* linea) {
+t_instruccion* parsear_linea(char* linea, t_log* logger) {
     
     t_instruccion* instruccio = malloc(sizeof(t_instruccion));
-
+    
     char* codigo_str = strtok(linea, " \n");
     
     if (strcmp(codigo_str, "NOOP") == 0) {
+        log_info(logger, "INSTRUCCION NOOP");
         instruccio->codigo = NOOP;
-        char* cant_str = strtok(NULL, " \n");
-        int* cant = malloc(sizeof(int));
-        *cant = atoi(cant_str);
-        instruccio->instruccion = cant;
+        instruccio->instruccion = NULL;
     }
+
     else if (strcmp(codigo_str, "IO") == 0) {
+        log_info(logger, "INSTRUCCION IO");
         instruccio->codigo = IO;
-        t_peticion_io* io = malloc(sizeof(t_peticion_io));
-        char* tiempo = strtok(NULL, " \n");
-        io->tiempo_io = atoi(tiempo);
-        io->pid = -1;  // lo seteás más adelante si hace falta
+        t_instruc_io* io = malloc(sizeof(t_instruc_io));
+        char* dispositivo = strtok(NULL, " \n");
+        char* tiempo_str = strtok(NULL, " \n");
+        io->dispositivo = strdup(dispositivo);
+        io->tiempo = atoi(tiempo_str);
         instruccio->instruccion = io;
     }
+
     else if (strcmp(codigo_str, "READ") == 0) {
+        log_info(logger, "INSTRUCCION READ");
         instruccio->codigo = READ;
         t_instruc_read* r = malloc(sizeof(t_instruc_read));
         r->direccion = atoi(strtok(NULL, " \n"));
@@ -365,6 +368,7 @@ t_instruccion* parsear_linea(char* linea) {
         instruccio->instruccion = r;
     }
     else if (strcmp(codigo_str, "WRITE") == 0) {
+        log_info(logger, "INSTRUCCION WRITE");
         instruccio->codigo = WRITE;
         t_instruc_write* w = malloc(sizeof(t_instruc_write));
         w->direccion = atoi(strtok(NULL, " \n"));
@@ -373,12 +377,14 @@ t_instruccion* parsear_linea(char* linea) {
         instruccio->instruccion = w;
     }
     else if (strcmp(codigo_str, "GOTO") == 0) {
+        log_info(logger, "INSTRUCCION GOTO");
         instruccio->codigo = GOTO;
         int* pc = malloc(sizeof(int));
         *pc = atoi(strtok(NULL, " \n"));
         instruccio->instruccion = pc;
     }
     else if (strcmp(codigo_str, "INIT_PROC") == 0) {
+        log_info(logger, "INSTRUCCION INIT_PROC");
         instruccio->codigo = INIT_PROC;
         t_instruc_init_proc* init = malloc(sizeof(t_instruc_init_proc));
         init->archivo_pseudo = strdup(strtok(NULL, " \n"));
@@ -386,10 +392,12 @@ t_instruccion* parsear_linea(char* linea) {
         instruccio->instruccion = init;
     }
     else if (strcmp(codigo_str, "EXIT") == 0) {
+        log_info(logger, "INSTRUCCION EXIT");
         instruccio->codigo = EXIT;
         instruccio->instruccion = NULL;
     }
     else if (strcmp(codigo_str, "DUMP_MEMORY") == 0) {
+        log_info(logger, "INSTRUCCION DUMP MEMORY");
         instruccio->codigo = DUMP_MEMORY;
         instruccio->instruccion = NULL;
     }
