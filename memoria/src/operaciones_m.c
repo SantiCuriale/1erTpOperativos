@@ -222,24 +222,25 @@ void escribir_memoria(int pid, int direccion_logica, void* origen, int tamanio, 
     log_info(logger, "## PID: %d - Escritura - Dir. Fisica: %d", pid, direccion_fisica);
 } // FALTA QUE DEVUELVA UN MENSAJE DE "OK" PRA CONFIRMAR ESCRITURA, (A CPU)
 
-void suspender_proceso(uint16_t pid, t_log*) {
-    t_proceso* t_proceso = buscar_proceso(pid);
+void suspender_proceso(uint16_t pid, t_log* logger) {
+
+    t_proceso* proceso = buscar_proceso(pid);
     if(!proceso) {
         log_error(logger, "PID %d no encontrado en suspender_proceso", pid);
         return;
-    }}
+    }
 
     FILE* swap = fopen("swapfile.bin", "ab+");
-        if(!swap){
-            log_error(logger, "No se puede abrir swapfile.bin");
-            return;
-        }
+    if(!swap){
+        log_error(logger, "No se puede abrir swapfile.bin");
+        return;
+    }
         int paginas_guardadas = 0;
 
         for(int i = 0; i < list_size(proceso->paginas); i++){
-            t_pagina* = list_get(proceso->paginas, i);
+            t_pagina* pagina = list_get(proceso->paginas, i);
     
-             if(pagina->presente){
+            if(pagina->presente){
             uint32_t marco = pagina-> marco;
             uint32_t dir_fisica = marco * tam_pagina;
 
@@ -248,7 +249,7 @@ void suspender_proceso(uint16_t pid, t_log*) {
 
             //Escribimos: primero PID, luego num de pagina, luego contenido
             fwrite(&pid, sizeof(uint32_t), 1, swap);
-            fwrite(&i, size_of(uint32_t), 1, swap);
+            fwrite(&i, sizeof(uint32_t), 1, swap);
             fwrite(contenido, tam_pagina, 1, swap);
 
             free(contenido);
@@ -256,7 +257,7 @@ void suspender_proceso(uint16_t pid, t_log*) {
             //Liberar marco
             bitmap_marcos[marco] = false;
             pagina->presente = false;
-            pagina->marco =-1
+            pagina->marco =-1;
 
             paginas_guardadas++;
         }
@@ -264,6 +265,7 @@ void suspender_proceso(uint16_t pid, t_log*) {
     fclose(swap);
     log_info(logger, "## PID: %d - Proceso suspendido - Páginas guardadas: %d", pid, paginas_guardadas);
 }
+
 
 
 

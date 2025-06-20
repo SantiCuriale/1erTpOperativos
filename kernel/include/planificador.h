@@ -36,11 +36,12 @@ void* serializar_pcb(t_pcb* pcb, int* size);
 void enviar_pcb(t_pcb* pcb, int socket, t_log* logger);
 t_pcb* recibir_pcb(int socket, t_log* logger);
 
+void iniciar_planificadores();
 
 void* planificador_corto_plazo(void* args);
 void* planificador_largo_plazo(void* args);
 
-void iniciar_planificadores();
+
 
 void finalizar_proceso(t_pcb* pcb, int socket_memoria);
 

@@ -42,7 +42,7 @@ sem_t sem_procesos_new;
 sem_t sem_procesos_ready;
 sem_t sem_procesos_susp_ready;
 
-static int next_pid = -1;
+static int next_pid = 0;
 
 
 void finalizar_proceso(t_pcb* pcb, int socket_memoria) {
@@ -221,7 +221,7 @@ void iniciar_planificadores() {
     pthread_t hilo_plp, hilo_pcp;
     pthread_create(&hilo_plp, NULL, planificador_largo_plazo, NULL);
     pthread_detach(hilo_plp);
-
+    
     pthread_create(&hilo_pcp, NULL, planificador_corto_plazo, NULL);
     pthread_detach(hilo_pcp);
 }
@@ -249,6 +249,7 @@ void* planificador_largo_plazo(void* args) {
         t_pcb* pcb = queue_pop(cola_new);
         pthread_mutex_unlock(&mutex_new);
 
+        log_info(logger, "wacho vamos a mandar el primer proceso al virgen de memoria");
         t_proceso_arch* proceso = malloc(sizeof(t_proceso_arch));
         proceso->pid = pcb->pid;
         proceso->tamanio = pcb->tamanio;
@@ -338,7 +339,7 @@ void* planificador_corto_plazo(void* args) {
 }
 
 void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
-    log_info(logger, "creando porceso brother");
+
     t_pcb* pcb = malloc(sizeof(t_pcb));
     pcb->pid = pid;
     pcb->tamanio = tamanio;
