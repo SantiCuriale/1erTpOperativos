@@ -29,7 +29,7 @@ void syscall_init_proc(char* path, int tamanio) {
     int cod_op = recibir_operacion(socket_memoria, logger);
 
     if(cod_op == RESPUESTA_OK){
-        crear_proceso(pid, tamanio);
+        crear_proceso(pid, tamanio, path);
         log_info(logger, "[SYSCALL INIT_PROC] Proceso creado: PID=%d, Tamaño=%d, Script=%s", pid, tamanio, path);
     } else {
         log_warning(logger, "Memoria rechazó INIT_PROC (PID=%d): no hay espacio. Queda en NEW en espera.", next_pid);

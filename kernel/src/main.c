@@ -81,7 +81,9 @@ int main(int argc, char* argv[]){
         usleep(100);
     }
 
-    crear_proceso_con_pseudocodigo(archivo_pseudocodigo, tamanio_proceso, socket_memoria);
+    
+    log_info(logger, "creando proceso");
+    crear_proceso_con_pseudocodigo(archivo_pseudocodigo, tamanio_proceso);
 
     // Esperar ENTER para arrancar planificación
     log_info(logger, "Presione ENTER para iniciar planificación...");

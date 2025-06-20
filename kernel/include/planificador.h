@@ -23,6 +23,7 @@ typedef struct {
     int tamanio;
     int program_counter;
     estado_proceso_t estado;
+    char* path;
     int cantidad_veces_en_estado[7];
     int tiempo_en_milisegundos[7];
     double estimacion_rafaga;
@@ -32,13 +33,21 @@ typedef struct {
 // Funciones públicas
 t_pcb deserializar_pcb(void* buffer);
 void* serializar_pcb(t_pcb* pcb, int* size);
-void crear_proceso(int pid, int tamanio);
-void crear_proceso_con_pseudocodigo(char* path, int tamanio, int socket_memoria);
-void iniciar_planificadores();
 void enviar_pcb(t_pcb* pcb, int socket, t_log* logger);
 t_pcb* recibir_pcb(int socket, t_log* logger);
+
+
+void* planificador_corto_plazo(void* args);
+void* planificador_largo_plazo(void* args);
+
+void iniciar_planificadores();
+
 void finalizar_proceso(t_pcb* pcb, int socket_memoria);
+
 void manejar_fin_io(int pid_finalizado);
 int timestamp_milisegundos();
+
+void crear_proceso(int pid, int tamanio, char* ruta_archivo);
+void crear_proceso_con_pseudocodigo(char* path, int tamanio);
 
 #endif // PLANIFICADOR_H

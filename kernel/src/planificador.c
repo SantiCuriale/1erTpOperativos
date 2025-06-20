@@ -17,9 +17,9 @@
 
 extern t_log* logger;
 extern int tiempo_suspension;
+extern int socket_memoria;
 
 // Estructura global para configuración del Kernel
-
 extern t_kernel_config kernel_config;
 extern t_contexto_kernel kernel_ctx;
 
@@ -42,6 +42,7 @@ sem_t sem_procesos_new;
 sem_t sem_procesos_ready;
 sem_t sem_procesos_susp_ready;
 
+static int next_pid = -1;
 
 
 void finalizar_proceso(t_pcb* pcb, int socket_memoria) {
@@ -248,13 +249,37 @@ void* planificador_largo_plazo(void* args) {
         t_pcb* pcb = queue_pop(cola_new);
         pthread_mutex_unlock(&mutex_new);
 
-        pcb->estado = ESTADO_READY;
-        pthread_mutex_lock(&mutex_ready);
-        list_add(lista_ready, pcb);
-        list_sort(lista_ready, comparar_estimaciones);
-        pthread_mutex_unlock(&mutex_ready);
+        t_proceso_arch* proceso = malloc(sizeof(t_proceso_arch));
+        proceso->pid = pcb->pid;
+        proceso->tamanio = pcb->tamanio;
+        proceso->arch = strdup(pcb->path);
 
-        sem_post(&sem_procesos_ready);
+        enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
+        int cod_op = recibir_operacion(socket_memoria, logger);
+        
+        if (cod_op == RESPUESTA_OK){
+            pcb->estado = ESTADO_READY;
+
+            pthread_mutex_lock(&mutex_ready);
+            list_add(lista_ready, pcb);
+
+            list_sort(lista_ready, comparar_estimaciones);
+            
+            pthread_mutex_unlock(&mutex_ready);
+
+            sem_post(&sem_procesos_ready);
+
+        } else {
+            // Falló en memoria, lo volvemos a new
+            pthread_mutex_lock(&mutex_new);
+            queue_push(cola_new, pcb);
+            pthread_mutex_unlock(&mutex_new);
+
+            log_warning(logger, "## (%d) Memoria rechazó INIT_PROC. Se mantiene en NEW", pcb->pid);
+            sleep(1); // Para no saturar CPU
+        }    
+        free(proceso->arch);
+        free(proceso);        
     }
     return NULL;
 }
@@ -284,21 +309,7 @@ void* planificador_corto_plazo(void* args) {
         pcb->tiempo_inicio_exec = timestamp_milisegundos();
         log_info(logger, "[PCP] Ejecutando proceso PID=%d", pcb->pid);
 
-        int size;
-        void* buffer = serializar_pcb(pcb, &size);
-
-        t_paquete* paquete = malloc(sizeof(t_paquete));
-        paquete->codigo_operacion = EJECUTAR_CONTEXTO;
-        paquete->buffer = malloc(sizeof(t_buffer));
-        paquete->buffer->size = size;
-        paquete->buffer->stream = buffer;
-
-        void* a_enviar = serializar_paquete(paquete, size + 2 * sizeof(int));
-        send(kernel_ctx.socket_dispatch, a_enviar, size + 2 * sizeof(int), 0);
-        log_info(logger, "[PCP] PCB enviado a CPU por DISPATCH");
-
-        free(a_enviar);
-        eliminar_paquete(paquete);
+        enviar_pcb(&pcb, kernel_ctx.socket_dispatch, logger);
 
         int cod_op = recibir_operacion(kernel_ctx.socket_dispatch, logger);
         if (cod_op == DEVOLVER_CONTEXTO) {
@@ -326,7 +337,8 @@ void* planificador_corto_plazo(void* args) {
     return NULL;
 }
 
-void crear_proceso(int pid, int tamanio) {
+void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
+    log_info(logger, "creando porceso brother");
     t_pcb* pcb = malloc(sizeof(t_pcb));
     pcb->pid = pid;
     pcb->tamanio = tamanio;
@@ -334,10 +346,12 @@ void crear_proceso(int pid, int tamanio) {
     pcb->estado = ESTADO_NEW;
     pcb->estimacion_rafaga = (double)kernel_config.estimacion_inicial;
     pcb->tiempo_inicio_exec = 0;
+    pcb->path = strdup(ruta_archivo); 
+
 
     memset(pcb->cantidad_veces_en_estado, 0, sizeof(pcb->cantidad_veces_en_estado));
     memset(pcb->tiempo_en_milisegundos, 0, sizeof(pcb->tiempo_en_milisegundos));
-
+    
     pthread_mutex_lock(&mutex_new);
     queue_push(cola_new, pcb);
     pthread_mutex_unlock(&mutex_new);
@@ -346,28 +360,10 @@ void crear_proceso(int pid, int tamanio) {
     log_info(logger, "Nuevo proceso creado: PID=%d TAM=%d", pid, tamanio);
 }
 
-void crear_proceso_con_pseudocodigo(char* path, int tamanio, int socket_memoria) {
-    
-    static int next_pid = 0;
+void crear_proceso_con_pseudocodigo(char* path, int tamanio) {
+    log_info(logger, "el error esta antes del pid??");
     int pid = next_pid++;
-
-    t_proceso_arch* proceso = malloc(sizeof(t_proceso_arch));
-
-    proceso->pid = pid;
-    proceso->tamanio = tamanio;
-    proceso->arch = strdup(path);
-    
-    enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
-    
-    int cod_op = recibir_operacion(socket_memoria, logger);
-
-    if (cod_op == RESPUESTA_OK) {
-        log_info(logger, "[SYSCALL INIT_PROC] Proceso creado: PID=%d, Tamaño=%d", pid, tamanio);
-        crear_proceso(pid, tamanio);
-        
-    } else {
-        log_warning(logger, "Memoria rechazó INIT_PROC (PID=%d): no hay espacio. Queda en NEW en espera.", pid);
-    }
+    crear_proceso(pid, tamanio, path);
 }
 
 
