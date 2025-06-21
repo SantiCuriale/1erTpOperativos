@@ -16,14 +16,13 @@ void* thread_dispatch(void* args){
 
     log_info(logger, "Dispatch: Hilo Iniciado");
 
-    while (1){ //este while(1) tomenlo con pinzas q capaz se borra xq lo puse para probar
+    //este while(1) tomenlo con pinzas q capaz se borra xq lo puse para probar
         log_info(logger, "Dispatch: esperando PCB...");
 
         t_pcb pcb = recibir_pcb(socket_dispatch, logger);
 
         if (pcb.pid == -1) {
             log_warning(logger, "PCB inválido recibido, cerrando hilo dispatch");
-            break;
         }
 
         log_info(logger, "Dispatch: inicio ciclo instrucciones, interrupcion = %d", interrupcion);
@@ -37,15 +36,11 @@ void* thread_dispatch(void* args){
                 break;
             }
 
-            log_info(logger, "dale que estamos");
             decode_and_execute(cod_op, socket_memoria, socket_dispatch, logger, &pcb);
 
             if (cod_op != GOTO){
                 pcb.program_counter++;
-            }       
-
-            log_info(logger, "Cerro el Hilo Dispatch");
-        
+            }               
         }
 
         log_info(logger, "Dispatch: se terminó el ciclo por interrupción");
@@ -56,12 +51,13 @@ void* thread_dispatch(void* args){
         
         limpiar_tlb_de_proceso(pcb.pid, logger);
         limpiar_cache_de_proceso(pcb.pid, logger);
+
         log_info(logger, "Devolviendo PCB a Kernel...");
         enviar_pcb(&pcb, socket_dispatch, logger);
 
         interrupcion = false;
 
-    }
     
+        log_info(logger, "Cerro el Hilo Dispatch");   
     return NULL;
 }

@@ -22,7 +22,7 @@ int cantidad_marcos = 0;
 bool* bitmap_marcos;
 void* memoria_usuario;
 t_list* lista_procesos = NULL; // lista de t_proceso*
-t_list* lista_scripts;
+t_list* lista_scripts = NULL;
 t_list* lista_entradas_swap;
 char* ruta_base_scripts;
 int retardo_memoria;

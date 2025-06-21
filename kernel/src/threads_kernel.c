@@ -72,33 +72,6 @@ void* thread_escucha_modulo(void* args){
         }
 
         switch (cod_op){
-            case DEVOLVER_CONTEXTO:{
-                t_pcb* pcb = recibir_pcb(cliente, data->logger);
-
-                log_info(data->logger, "## (%d) - Devuelto por CPU - Estado: %d", pcb->pid, pcb->estado);
-
-                switch (pcb->estado){
-                    case ESTADO_BLOCKED: {
-                        log_info(data->logger, "## (%d) - Pasa a BLOCKED", pcb->pid);
-                        //codigo
-                        break;
-                    }
-                
-
-                    case ESTADO_EXIT: {
-                        log_info(data->logger, "## (%d) - Finaliza el proceso", pcb->pid);
-                        //syscall_exit();
-                        break;
-                    }
-                
-                    case ESTADO_READY: {
-                        //codigo
-                    }
-
-                    default:
-                        break;
-                }
-            }
             case DUMP_MEMORY:{
                 log_info(data->logger, "## (<PID>) - Solicitó syscall: <NOMBRE_SYSCALL>");
                 //syscall_dump_memory();

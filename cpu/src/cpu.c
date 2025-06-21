@@ -143,9 +143,9 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
     switch (cod_op) {
         case NOOP: {
             log_info(logger,"1 entre a noop");
-            int cantidad = recibir_instruccion_con_int(socket_mem);
-            ejecutar_noop(cantidad,cod_op,logger,pcb);
-            break;
+            //int cantidad = recibir_instruccion_con_int(socket_mem);
+            ejecutar_noop(1,cod_op,logger,pcb);
+            return;
         }        
         case GOTO: {
             log_info(logger,"2 entre a goto");
@@ -157,13 +157,13 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             log_info(logger,"3 entre a read");
             t_instruc_read readin = recibir_instruc_read(socket_mem);
             ejecutar_read(&readin, logger, pcb, socket_mem);
-            break; 
+            return; 
         }
         case WRITE: {
             log_info(logger,"4 entre a write");
             t_instruc_write writin = recibir_instruc_write(socket_mem);
             ejecutar_write(&writin, logger, pcb, socket_mem);
-            break;
+            return;
         }
         case IO: {
             log_info(logger, "5 entre a IO");
@@ -202,8 +202,6 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             log_warning(logger, "Instruccion desconocida!!!!!!!!!!!!!!!!!!!!!");
             break;
     }
-
-
 }
 
 // ejecutar_init_proc

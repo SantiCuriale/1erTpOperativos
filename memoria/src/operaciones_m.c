@@ -17,7 +17,7 @@ extern bool* bitmap_marcos;
 extern int cantidad_marcos;
 extern t_list* lista_procesos;
 extern t_list* lista_entradas_swap;
-extern t_list* lista_scripts; // lista de t_script*
+extern t_list* lista_scripts; // lista de t_script*c
 extern char* ruta_base_scripts;
 extern int retardo_memoria;
 
@@ -441,7 +441,29 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
         }
     }
 
+    log_info(logger, "no se si encontre la posta");
+    
+    // Chequeo 1: existe el script?
+    if (!script) {
+        log_error(logger, "No se encontró script para PID %d", pid);
+        return;
+    }
+
+    // Chequeo 2: pc válido?
+    if (pc < 0 || pc >= list_size(script->instrucciones)) {
+        log_error(logger, "PC fuera de rango para PID %d. PC=%d, instrucciones=%d", pid, pc, list_size(script->instrucciones));
+        return;
+    }
+
+
     t_instruccion* inst = list_get(script->instrucciones, pc);
+
+    if (!inst) {
+        log_error(logger, "Instrucción nula en PC=%d", pc);
+        return;
+    }
+
+
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = inst->codigo;
     paquete->buffer = malloc(sizeof(t_buffer));
@@ -450,26 +472,34 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     int buffer_size = 0;
 
     switch (inst->codigo) {
-        case NOOP:
-        case GOTO:
+        case NOOP:{
+            log_info(logger, "NOOP");
+            buffer_size = 0;
+            buffer_serializado = NULL;
+            break;
+        }
+        case GOTO:{
+            log_info(logger, "GOTO");
             buffer_size = sizeof(int);
             buffer_serializado = malloc(buffer_size);
             memcpy(buffer_serializado, inst->instruccion, buffer_size);
             break;
-
-        case READ:
+        }
+        case READ: {
+            log_info(logger, "READ");
             buffer_serializado = serializar_instruct_read((t_instruc_read*)inst->instruccion);
             buffer_size = sizeof(int) * 2;
             break;
-
+        }            
         case WRITE: {
+            log_info(logger, "WRITE");
             t_instruc_write* w = (t_instruc_write*)inst->instruccion;
             buffer_size = sizeof(int) + strlen(w->datos) + 1;
             buffer_serializado = serializar_instruct_write(w);
             break;
         }
-
         case IO: {
+            log_info(logger, "IO");
             t_instruc_io* io = (t_instruc_io*)inst->instruccion;
             buffer_size = sizeof(int) + strlen(io->dispositivo) + 1;
             buffer_serializado = serializar_instruct_io(io);
@@ -477,12 +507,14 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
         }
 
         case INIT_PROC: {
+            log_info(logger, "INIT_PROC");
             t_instruc_init_proc* init = (t_instruc_init_proc*)inst->instruccion;
             buffer_serializado = serializar_instruc_init_proc(init, &buffer_size);
             break;
         }
         case EXIT:
         case DUMP_MEMORY:{
+            log_info(logger, "DUMP_MEMORY");
             buffer_size = 0;
             buffer_serializado = NULL;
             break;
@@ -504,7 +536,6 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
 
     free(a_enviar);
     eliminar_paquete(paquete);
-    list_destroy_and_destroy_elements(script->instrucciones, free);
 }
 
 void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int entradas_por_tabla, int cant_niveles) {

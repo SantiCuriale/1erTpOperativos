@@ -151,32 +151,6 @@ void manejar_fin_io(int pid_finalizado) {
     }
 }
 
-void* serializar_pcb(t_pcb* pcb, int* size) {
-    int tam = sizeof(int) * 3 + sizeof(estado_proceso_t);
-    void* buffer = malloc(tam);
-    int offset = 0;
-
-    memcpy(buffer + offset, &(pcb->pid), sizeof(int)); offset += sizeof(int);
-    memcpy(buffer + offset, &(pcb->tamanio), sizeof(int)); offset += sizeof(int);
-    memcpy(buffer + offset, &(pcb->program_counter), sizeof(int)); offset += sizeof(int);
-    memcpy(buffer + offset, &(pcb->estado), sizeof(estado_proceso_t));
-
-    *size = tam;
-    return buffer;
-}
-
-t_pcb deserializar_pcb(void* buffer) {
-    t_pcb pcb;
-    int offset = 0;
-
-    memcpy(&(pcb.pid), buffer + offset, sizeof(int)); offset += sizeof(int);
-    memcpy(&(pcb.tamanio), buffer + offset, sizeof(int)); offset += sizeof(int);
-    memcpy(&(pcb.program_counter), buffer + offset, sizeof(int)); offset += sizeof(int);
-    memcpy(&(pcb.estado), buffer + offset, sizeof(estado_proceso_t));
-
-    return pcb;
-}
-
 bool comparar_por_tamanio(void* a, void* b) {
     t_pcb* pcb_a = (t_pcb*)a;
     t_pcb* pcb_b = (t_pcb*)b;
@@ -310,10 +284,11 @@ void* planificador_corto_plazo(void* args) {
         pcb->tiempo_inicio_exec = timestamp_milisegundos();
         log_info(logger, "[PCP] Ejecutando proceso PID=%d", pcb->pid);
 
-        enviar_pcb(&pcb, kernel_ctx.socket_dispatch, logger);
+        enviar_pcb(pcb, kernel_ctx.socket_dispatch, logger);
 
         int cod_op = recibir_operacion(kernel_ctx.socket_dispatch, logger);
         if (cod_op == DEVOLVER_CONTEXTO) {
+            log_info(logger, "recibi el DEVOLVER_CONTEXTO PAPUYUU");
             int tamanio;
             void* buffer_recibido = recibir_buffer(&tamanio, kernel_ctx.socket_dispatch);
 
@@ -367,7 +342,34 @@ void crear_proceso_con_pseudocodigo(char* path, int tamanio) {
     crear_proceso(pid, tamanio, path);
 }
 
+void* serializar_pcb(t_pcb* pcb, int* size) {
+    int tam = sizeof(int) * 3 + sizeof(estado_proceso_t);
+    void* buffer = malloc(tam);
+    int offset = 0;
 
+    memcpy(buffer + offset, &(pcb->pid), sizeof(int)); 
+    offset += sizeof(int);
+    memcpy(buffer + offset, &(pcb->tamanio), sizeof(int)); 
+    offset += sizeof(int);
+    memcpy(buffer + offset, &(pcb->program_counter), sizeof(int)); 
+    offset += sizeof(int);
+    memcpy(buffer + offset, &(pcb->estado), sizeof(estado_proceso_t));
+
+    *size = tam;
+    return buffer;
+}
+
+t_pcb deserializar_pcb(void* buffer) {
+    t_pcb pcb;
+    int offset = 0;
+
+    memcpy(&(pcb.pid), buffer + offset, sizeof(int)); offset += sizeof(int);
+    memcpy(&(pcb.tamanio), buffer + offset, sizeof(int)); offset += sizeof(int);
+    memcpy(&(pcb.program_counter), buffer + offset, sizeof(int)); offset += sizeof(int);
+    memcpy(&(pcb.estado), buffer + offset, sizeof(estado_proceso_t));
+
+    return pcb;
+}
 
 t_pcb* recibir_pcb(int socket_cpu, t_log* logger) {
     int size_buffer;
