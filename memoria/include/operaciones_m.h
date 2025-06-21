@@ -49,7 +49,11 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 void dump_memoria(uint32_t pid, t_log* logger);
 void finalizar_proceso(uint32_t pid, t_log* logger);
 void desuspender_proceso(uint32_t pid, t_log* logger);
+<<<<<<< Updated upstream
 void suspender_proceso(uint16_t pid, t_log* logger);
+=======
+void suspender_proceso(uint32_t pid, t_log* logger);
+>>>>>>> Stashed changes
 
 t_instruccion* parsear_linea(char* linea, t_log* logger);
 

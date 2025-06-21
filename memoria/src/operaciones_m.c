@@ -1,4 +1,5 @@
 #include "operaciones_m.h"
+#include "main.c"
 #include <stdlib.h>
 #include <protocolo.h>
 #include <op_code.h>
@@ -17,9 +18,15 @@ extern bool* bitmap_marcos;
 extern int cantidad_marcos;
 extern t_list* lista_procesos;
 extern t_list* lista_entradas_swap;
+<<<<<<< Updated upstream
 extern t_list* lista_scripts; // lista de t_script*c
+=======
+extern t_list* lista_scripts; // lista de t_script*
+extern t_log* logger;
+>>>>>>> Stashed changes
 extern char* ruta_base_scripts;
 extern int retardo_memoria;
+
 
 t_proceso* buscar_proceso(int pid) {
     for (int i = 0; i < list_size(lista_procesos); i++) {
@@ -66,6 +73,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         return;
     }
 
+    
     // Crear proceso
     t_proceso* proceso = malloc(sizeof(t_proceso));
     proceso->pid = pid;

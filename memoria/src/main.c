@@ -28,7 +28,7 @@ char* ruta_base_scripts;
 int retardo_memoria;
 
 int main(int argc, char* argv[]){
-	
+	logger = log_create("memoria.log", "MEMORIA", true , LOG_LEVEL_INFO);
 	logger = iniciar_logger("memoria.log", "MEMORIA", LOG_LEVEL_INFO);
 	config = leer_config("configM.cfg", logger);
 
@@ -59,39 +59,3 @@ int main(int argc, char* argv[]){
 
 	return EXIT_SUCCESS;
 }
-
-
-//  void iterator(void* value) {
-//  	log_info(logger,"%s", (char*) value);
-//  }
-
-//  int main(int argc, char* argv[]) {
-//      logger = iniciar_logger("memoria.log","MEMORIA",LOG_LEVEL_INFO);
-//      t_config* config = leer_config("configM.cfg",logger);
-
-//      int puerto_memoria = config_get_int_value(config,"PUERTO_MEMORIA");
-//      log_info(logger,"Escuchando en el puerto %d...",puerto_memoria);
-
-//  	int socket_memoria = iniciar_servidor(puerto_memoria, logger);
-
-//  	//conexion con kernel
-//  	int cliente_kernel = esperar_cliente(socket_memoria, logger);	
-//  	log_info(logger, "Se conectó el KERNEL (socket %d)", cliente_kernel);
-//  	int cod_op_kernel = recibir_operacion(cliente_kernel, logger);
-//  	if (cod_op_kernel == MENSAJE)
-//      	recibir_mensaje(cliente_kernel, logger);
-
-//  	//conexion con cpu	
-//  	int cliente_cpu = esperar_cliente(socket_memoria, logger);
-//  	log_info(logger, "Se conectó la CPU (socket %d)", cliente_cpu);
-//  	int cod_op_cpu = recibir_operacion(cliente_cpu, logger);
-//  	if (cod_op_cpu == MENSAJE)
-//      	recibir_mensaje(cliente_cpu, logger);
-
-	
-	// por ahora solo escucha un cliente a la vez, lo proximo seria implementar hilos para q escuche a varios
-
-    /*t_list* lista;
-	}*/
-//  	return EXIT_SUCCESS;
-//  }

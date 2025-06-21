@@ -8,5 +8,6 @@
         "thread_io.h": "c",
         "threads_kernel.h": "c",
         "kernel_syscalls.h": "c"
-    }
+    },
+    "C_Cpp.errorSquiggles": "disabled"
 }

@@ -7,6 +7,8 @@
 #include <protocolo.h>
 
 //acepta conexiones, inicia un hilo por cliente
+extern t_logger* logger;
+extern t_config* config;
 extern int tam_pagina;
 extern int entradas_por_tabla;
 extern int cantidad_niveles;
@@ -42,6 +44,7 @@ void* atender_cliente(void* args) {
     while (1) {
         
         int cod_op = recibir_operacion(socket_cliente, logger);
+        log_info(logger, "Recibido código de operación: %d", cod_op);
         
         switch (cod_op) {
             case HANDSHAKE_CPU: {
