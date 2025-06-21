@@ -81,10 +81,6 @@ int main(int argc, char* argv[]){
         usleep(100);
     }
 
-    // Esperar ENTER para arrancar planificación
-    log_info(logger, "Presione ENTER para iniciar planificación...");
-    getchar();
-
     // Iniciar planificadores (Largo/Mediano/Corto Plazo)
     iniciar_planificadores();
     log_info(logger, "Planificadores iniciados");

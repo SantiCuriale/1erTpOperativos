@@ -51,4 +51,7 @@ int timestamp_milisegundos();
 void crear_proceso(int pid, int tamanio, char* ruta_archivo);
 void crear_proceso_con_pseudocodigo(char* path, int tamanio);
 
+void enviar_interrupcion_cpu();
+
+
 #endif // PLANIFICADOR_H

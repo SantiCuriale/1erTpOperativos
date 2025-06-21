@@ -44,6 +44,9 @@ sem_t sem_procesos_susp_ready;
 
 static int next_pid = 0;
 
+// Proceso actualmente en ejecución
+static t_pcb* pcb_en_ejecucion = NULL;
+
 
 void finalizar_proceso(t_pcb* pcb, int socket_memoria) {
     log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
@@ -202,7 +205,13 @@ void iniciar_planificadores() {
 
 void* planificador_largo_plazo(void* args) {
     log_info(logger, "buenas soy el planificador a largo plazo");
+
+    // 1. Inicio bloqueado hasta que el usuario presione ENTER
+    log_info(logger, "Presione ENTER para iniciar planificación...");
+    getchar();
+
     while (1) {
+        // 2. Prioridad a procesos en cola SUSP_READY antes que NEW
         if (!queue_is_empty(cola_susp_ready)) {
             pthread_mutex_lock(&mutex_susp_ready);
             t_pcb* pcb = queue_pop(cola_susp_ready);
@@ -211,19 +220,21 @@ void* planificador_largo_plazo(void* args) {
             pcb->estado = ESTADO_READY;
             pthread_mutex_lock(&mutex_ready);
             list_add(lista_ready, pcb);
-            list_sort(lista_ready, comparar_estimaciones);
+            list_sort(lista_ready, comparar_estimaciones); // Ordena si algoritmo lo requiere
             pthread_mutex_unlock(&mutex_ready);
 
             sem_post(&sem_procesos_ready);
             continue;
         }
 
+        // 3. Esperar un proceso nuevo en la cola NEW
         sem_wait(&sem_procesos_new);
         pthread_mutex_lock(&mutex_new);
         t_pcb* pcb = queue_pop(cola_new);
         pthread_mutex_unlock(&mutex_new);
 
-        log_info(logger, "wacho vamos a mandar el primer proceso al virgen de memoria");
+        // 4. Intentar iniciar el proceso en Memoria
+        log_info(logger, "[PLP] Intentando inicializar proceso PID=%d en Memoria", pcb->pid);
         t_proceso_arch* proceso = malloc(sizeof(t_proceso_arch));
         proceso->pid = pcb->pid;
         proceso->tamanio = pcb->tamanio;
@@ -231,33 +242,32 @@ void* planificador_largo_plazo(void* args) {
 
         enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
         int cod_op = recibir_operacion(socket_memoria, logger);
-        
-        if (cod_op == RESPUESTA_OK){
-            pcb->estado = ESTADO_READY;
 
+        if (cod_op == RESPUESTA_OK) {
+            // 5. Memoria aceptó: pasa a READY
+            pcb->estado = ESTADO_READY;
             pthread_mutex_lock(&mutex_ready);
             list_add(lista_ready, pcb);
-
-            list_sort(lista_ready, comparar_estimaciones);
-            
+            list_sort(lista_ready, comparar_estimaciones); // Ordena si corresponde
             pthread_mutex_unlock(&mutex_ready);
 
             sem_post(&sem_procesos_ready);
-
         } else {
-            // Falló en memoria, lo volvemos a new
+            // 6. Memoria rechazó: vuelve a NEW y se intentará luego
             pthread_mutex_lock(&mutex_new);
             queue_push(cola_new, pcb);
             pthread_mutex_unlock(&mutex_new);
 
             log_warning(logger, "## (%d) Memoria rechazó INIT_PROC. Se mantiene en NEW", pcb->pid);
-            sleep(1); // Para no saturar CPU
-        }    
+            sleep(1); // Para evitar bucles de CPU alta
+        }
+
         free(proceso->arch);
-        free(proceso);        
+        free(proceso);
     }
     return NULL;
 }
+
 
 void* planificador_corto_plazo(void* args) {
     log_info(logger, "buenas soy el planificador a corto plazo");
@@ -266,25 +276,46 @@ void* planificador_corto_plazo(void* args) {
 
         pthread_mutex_lock(&mutex_ready);
 
-        // Elegir algoritmo de planificación
         if (strcmp(kernel_config.algoritmo_planificacion, "SJF") == 0) {
             list_sort(lista_ready, comparar_estimaciones);
             log_debug(logger, "READY ordenado por estimación (SJF)");
-        } if (strcmp(kernel_config.algoritmo_planificacion, "SRT") == 0) {
-            //if (pcb_nuevo->estimacion_rafaga < pcb_en_ejecucion->estimacion_rafaga_restante) {
-                //enviar_interrupcion_a_cpu();  // por socket de interrupt
-        } if (strcmp(kernel_config.algoritmo_planificacion, "FIFO") == 0){
+        } else if (strcmp(kernel_config.algoritmo_planificacion, "SRT") == 0) {
+            list_sort(lista_ready, comparar_estimaciones);
+            log_debug(logger, "READY ordenado por estimación (SRT)");
+        } else if (strcmp(kernel_config.algoritmo_planificacion, "FIFO") == 0) {
             log_debug(logger, "READY sin ordenar (FIFO)");
+            // No se ordena la lista
         }
 
-        t_pcb* pcb = list_remove(lista_ready, 0); // siempre sacamos el primero
+        t_pcb* pcb = list_remove(lista_ready, 0);
         pthread_mutex_unlock(&mutex_ready);
 
-        pcb->estado = ESTADO_EXEC;
-        pcb->tiempo_inicio_exec = timestamp_milisegundos();
-        log_info(logger, "[PCP] Ejecutando proceso PID=%d", pcb->pid);
+        // Si hay otro proceso en ejecución y usamos SRT, evaluamos si hay desalojo
+        if (strcmp(kernel_config.algoritmo_planificacion, "SRT") == 0 && pcb_en_ejecucion != NULL) {
+            if (pcb->estimacion_rafaga < pcb_en_ejecucion->estimacion_rafaga) {
+                log_info(logger, "## (%d) - Desalojado por algoritmo SJF/SRT", pcb_en_ejecucion->pid);
+                enviar_interrupcion_cpu();
+                pthread_mutex_lock(&mutex_ready);
+                list_add(lista_ready, pcb_en_ejecucion);
+                list_sort(lista_ready, comparar_estimaciones);
+                pthread_mutex_unlock(&mutex_ready);
+                pcb_en_ejecucion = pcb;
+            } else {
+                pthread_mutex_lock(&mutex_ready);
+                list_add(lista_ready, pcb);
+                pthread_mutex_unlock(&mutex_ready);
+                sem_post(&sem_procesos_ready);
+                continue;
+            }
+        } else {
+            pcb_en_ejecucion = pcb;
+        }
 
-        enviar_pcb(pcb, kernel_ctx.socket_dispatch, logger);
+        pcb_en_ejecucion->estado = ESTADO_EXEC;
+        pcb_en_ejecucion->tiempo_inicio_exec = timestamp_milisegundos();
+        log_info(logger, "[PCP] Ejecutando proceso PID=%d", pcb_en_ejecucion->pid);
+
+        enviar_pcb(pcb_en_ejecucion, kernel_ctx.socket_dispatch, logger);
 
         int cod_op = recibir_operacion(kernel_ctx.socket_dispatch, logger);
         if (cod_op == DEVOLVER_CONTEXTO) {
@@ -308,10 +339,13 @@ void* planificador_corto_plazo(void* args) {
             pthread_mutex_lock(&mutex_exit);
             queue_push(cola_exit, pcb_devuelto);
             pthread_mutex_unlock(&mutex_exit);
+
+            pcb_en_ejecucion = NULL;
         }
     }
     return NULL;
 }
+
 
 void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
 
@@ -408,6 +442,13 @@ void enviar_pcb(t_pcb* pcb, int socket, t_log* logger) {
     free(a_enviar);
     eliminar_paquete(paquete);
 }
+
+void enviar_interrupcion_cpu() {
+    int signal = 1;
+    send(kernel_ctx.socket_interrupt, &signal, sizeof(int), 0);
+    log_info(logger, "[KERNEL → CPU] Interrupción enviada por SRT");
+}
+
 
 int timestamp_milisegundos(){
     struct timeval tv;
