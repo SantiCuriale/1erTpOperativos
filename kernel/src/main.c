@@ -5,7 +5,8 @@
 #include <commons/log.h>
 #include <socket_utils.h>
 #include <protocolo.h>
-#include <kernel_io.h>
+#include <planificador_corto_plazo.h>
+#include <planificador_largo_plazo.h>
 #include <kernel_syscalls.h>
 #include <threads_kernel.h>
 #include <planificador.h>
@@ -89,7 +90,7 @@ int main(int argc, char* argv[]){
     crear_proceso_con_pseudocodigo(archivo_pseudocodigo, tamanio_proceso);
 
     while (1) {
-    sleep(1); // o usleep(100000);
+        sleep(1); // o usleep(100000);
     }
 
     // config_destroy(config);

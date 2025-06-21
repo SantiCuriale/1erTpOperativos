@@ -11,6 +11,14 @@
 t_list* crear_mock_list();
 
 typedef struct {
+    int acc_tp;
+    int inst_fetch;
+    int lecturas;
+    int escrituras;
+    int swap_in;
+    int swap_out;
+} t_metricas;
+typedef struct {
     int marco;         // número de marco (si está presente)
     bool presente;     // está en memoria o en swap
     bool modificada;   // fue escrita (para CLOCK-M)
@@ -29,7 +37,6 @@ typedef struct {
     t_metricas* metricas;
 } t_proceso;
 
-
 // Swap 
 
 typedef struct {
@@ -43,14 +50,7 @@ typedef struct {
     t_list* instrucciones; // lista de char*
 } t_script;
 
-typedef struct {
-    int acc_tp;
-    int inst_fetch;
-    int lecturas;
-    int escrituras;
-    int swap_in;
-    int swap_out;
-} t_metricas;
+
 
 
 void manejar_iniciar_proceso(int socket_cliente, t_log* logger);

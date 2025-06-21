@@ -1,5 +1,4 @@
 #include "operaciones_m.h"
-#include "main.c"
 #include <stdlib.h>
 #include <protocolo.h>
 #include <op_code.h>
@@ -156,7 +155,6 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         
         // Eliminar el \n final si hay
         string_trim_right(&linea);
-        log_info(logger, "sy yo??");
         t_instruccion* instruccion = parsear_linea(linea, logger);  // NUEVO
         if (instruccion != NULL) {
             list_add(script->instrucciones, instruccion);
@@ -259,7 +257,7 @@ void escribir_memoria(int pid, int direccion_logica, void* origen, int tamanio, 
     log_info(logger, "## PID: %d - Escritura - Dir. Fisica: %d", pid, direccion_fisica);
 } // FALTA QUE DEVUELVA UN MENSAJE DE "OK" PRA CONFIRMAR ESCRITURA, (A CPU)
 
-void suspender_proceso(uint16_t pid, t_log* logger) {
+void suspender_proceso(uint32_t pid, t_log* logger) {
 
     t_proceso* proceso = buscar_proceso(pid);
     if(!proceso) {

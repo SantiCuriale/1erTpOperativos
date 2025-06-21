@@ -38,6 +38,11 @@ void* thread_dispatch(void* args){
 
             decode_and_execute(cod_op, socket_memoria, socket_dispatch, logger, &pcb);
 
+            if (cod_op == EXIT || pcb.estado == ESTADO_EXIT) {
+                log_info(logger, "Se ejecutó EXIT. Finalizando ciclo de instrucciones para PID=%d", pcb.pid);
+                break;
+            }
+
             if (cod_op != GOTO){
                 pcb.program_counter++;
             }               

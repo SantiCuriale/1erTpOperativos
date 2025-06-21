@@ -1,0 +1,110 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <pthread.h>
+#include <semaphore.h>
+#include <commons/collections/queue.h>
+#include <commons/log.h>
+#include <commons/collections/list.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/time.h>
+#include <stdbool.h>
+#include <threads_kernel.h>
+#include <planificador.h>
+#include <protocolo.h>
+#include <socket_utils.h>
+#include <op_code.h>
+#include "planificador_largo_plazo.h"
+
+
+extern t_log* logger;
+extern int tiempo_suspension;
+extern int socket_memoria;
+
+// Estructura global para configuración del Kernel
+extern t_kernel_config kernel_config;
+extern t_contexto_kernel kernel_ctx;
+
+// Colas
+extern t_queue* cola_new;
+extern t_list* lista_ready;
+extern t_queue* cola_exit;
+extern t_queue* cola_susp_ready;
+extern t_queue* cola_susp_blocked;
+
+// Mutex
+extern pthread_mutex_t mutex_new;
+extern pthread_mutex_t mutex_ready;
+extern pthread_mutex_t mutex_exit;
+extern pthread_mutex_t mutex_susp_ready;
+extern pthread_mutex_t mutex_susp_blocked;
+
+// Semáforos
+extern sem_t sem_procesos_new;
+extern sem_t sem_procesos_ready;
+extern sem_t sem_procesos_susp_ready;
+
+void* planificador_largo_plazo(void* args) {
+    log_info(logger, "buenas soy el planificador a largo plazo");
+
+    // 1. Inicio bloqueado hasta que el usuario presione ENTER
+    log_info(logger, "Presione ENTER para iniciar planificación...");
+    getchar();
+
+    while (1) {
+        // 2. Prioridad a procesos en cola SUSP_READY antes que NEW
+        if (!queue_is_empty(cola_susp_ready)) {
+            pthread_mutex_lock(&mutex_susp_ready);
+            t_pcb* pcb = queue_pop(cola_susp_ready);
+            pthread_mutex_unlock(&mutex_susp_ready);
+
+            pcb->estado = ESTADO_READY;
+            pthread_mutex_lock(&mutex_ready);
+            list_add(lista_ready, pcb);
+            list_sort(lista_ready, comparar_estimaciones); // Ordena si algoritmo lo requiere
+            pthread_mutex_unlock(&mutex_ready);
+
+            sem_post(&sem_procesos_ready);
+            continue;
+        }
+
+        // 3. Esperar un proceso nuevo en la cola NEW
+        sem_wait(&sem_procesos_new);
+        pthread_mutex_lock(&mutex_new);
+        t_pcb* pcb = queue_pop(cola_new);
+        pthread_mutex_unlock(&mutex_new);
+
+        // 4. Intentar iniciar el proceso en Memoria
+        log_info(logger, "[PLP] Intentando inicializar proceso PID=%d en Memoria", pcb->pid);
+        t_proceso_arch* proceso = malloc(sizeof(t_proceso_arch));
+        proceso->pid = pcb->pid;
+        proceso->tamanio = pcb->tamanio;
+        proceso->arch = strdup(pcb->path);
+
+        enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
+        int cod_op = recibir_operacion(socket_memoria, logger);
+
+        if (cod_op == RESPUESTA_OK) {
+            // 5. Memoria aceptó: pasa a READY
+            pcb->estado = ESTADO_READY;
+            pthread_mutex_lock(&mutex_ready);
+            list_add(lista_ready, pcb);
+            list_sort(lista_ready, comparar_estimaciones); // Ordena si corresponde
+            pthread_mutex_unlock(&mutex_ready);
+
+            sem_post(&sem_procesos_ready);
+        } else {
+            // 6. Memoria rechazó: vuelve a NEW y se intentará luego
+            pthread_mutex_lock(&mutex_new);
+            queue_push(cola_new, pcb);
+            pthread_mutex_unlock(&mutex_new);
+
+            log_warning(logger, "## (%d) Memoria rechazó INIT_PROC. Se mantiene en NEW", pcb->pid);
+            sleep(1); // Para evitar bucles de CPU alta
+        }
+
+        free(proceso->arch);
+        free(proceso);
+    }
+    return NULL;
+}

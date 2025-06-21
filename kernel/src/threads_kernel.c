@@ -5,7 +5,6 @@
 #include <kernel_syscalls.h>
 #include <string.h>
 #include <planificador.h>
-#include <kernel_io.h>
 
 t_contexto_kernel kernel_ctx = {
     .socket_io = -1,
@@ -82,7 +81,7 @@ void* thread_escucha_modulo(void* args){
                 int tamanio;
 
                 // recibir parámetros desde CPU (ej: recibir cadena y entero)
-                //path = recibir_string(cliente); CNO SE QUE ES ESTA FUNCION BLDO
+                //path = recibri_string(cliente); CNO SE QUE ES ESTA FUNCION BLDO
                 recv(cliente, &tamanio, sizeof(int), MSG_WAITALL);
 
                 syscall_init_proc(path, tamanio);
@@ -96,7 +95,7 @@ void* thread_escucha_modulo(void* args){
                 recv(cliente, &pid, sizeof(int), MSG_WAITALL);
                 recv(cliente, &tiempo_io, sizeof(int), MSG_WAITALL);
                 // Buscar PCB en EXEC (falta función buscar_pcb(pid))
-                syscall_io(pcb, tiempo_io, data->logger);
+                //syscall_io(pcb, tiempo_io, data->logger);
                 break;
             }
             case PAQUETE:{
@@ -104,7 +103,7 @@ void* thread_escucha_modulo(void* args){
                 break;
             } 
             case RESPUESTA_OK:{
-                enviar_a_io(5, 10);
+                //manejarIO(5, 10);
             }
             case FIN_IO: {
                 int pid;

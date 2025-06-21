@@ -1,7 +1,7 @@
 // kernel_syscalls.c
 #include "kernel_syscalls.h"
-#include "planificador.h"
-#include "threads_kernel.h"
+#include <planificador.h>
+#include <threads_kernel.h>
 #include <commons/log.h>
 #include <string.h>
 #include <stdlib.h>
@@ -11,6 +11,8 @@
 extern t_log* logger;
 extern t_kernel_config kernel_config;
 extern int socket_memoria;
+extern int tiempo_suspension;
+extern t_contexto_kernel kernel_ctx;
 
 static int next_pid = 1000;
 
@@ -83,3 +85,31 @@ void syscall_dump_memory(t_pcb* pcb,int socket_memoria) {
     // Acá debería haber lógica para esperar la respuesta y desbloquear o terminar el proceso
     // Esto dependerá de cómo está estructurada la recepción en el hilo de Memoria
 } 
+
+
+void manejarIO(int socket_cpu, int socket_io, t_log* logger, int pid_actual) {
+    // 1. recibir instruccion IO desde CPU
+    t_instruc_io instruccion = recibir_instruct_io(socket_cpu);
+    log_info(logger, "Kernel: Recibí syscall IO - Dispositivo: %s, Tiempo: %d", instruccion.dispositivo, instruccion.tiempo);
+
+    // 2. armar t_peticion_io con PID y tiempo
+    t_peticion_io peticion;
+    peticion.pid = pid_actual;
+    peticion.tiempo_io = instruccion.tiempo;
+
+    // 3. enviar petición al módulo IO
+    enviar_peticion_IO(&peticion, socket_io);
+    log_info(logger, "Kernel → IO: Enviada solicitud IO para PID %d - Tiempo: %d", 
+             peticion.pid, peticion.tiempo_io);
+
+    // 4. esperar confirmacion de fin
+    char* respuesta = recibir_mensaje2(socket_io, logger);
+    if (strcmp(respuesta, "FIN IO") == 0) {
+        log_info(logger, "Kernel: IO finalizada para PID %d", pid_actual);
+    } else {
+        log_warning(logger, "Kernel: Mensaje inesperado del módulo IO: %s", respuesta);
+    }
+
+    free(respuesta);
+    free(instruccion.dispositivo); 
+}

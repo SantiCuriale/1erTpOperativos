@@ -150,7 +150,7 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
         case GOTO: {
             log_info(logger,"2 entre a goto");
             int pc_nuevo = recibir_instruccion_con_int(socket_mem);
-            ejecutar_goto(pc_nuevo,cod_op,logger,pcb);
+            ejecutar_goto(pc_nuevo,cod_op,logger,&pcb);
             return;
         }
         case READ: {
@@ -187,7 +187,7 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
         }
         case INIT_PROC:{
             t_instruc_init_proc proc = recibir_instruc_init_proc(socket_mem);
-            // ejecutar_init_proc
+            ejecutar_init_proc(proc, socket_kernel, logger, pcb);
             break;
         }
         case DUMP_MEMORY:{
@@ -255,7 +255,10 @@ void ejecutar_goto(int pc_nuevo,int cod_op ,t_log* logger,t_pcb* pcb){
     return;
 }
 
-
+void ejecutar_init_proc(t_instruc_init_proc proc, int socket_kernel, t_log* logger, t_pcb* pcb){
+    log_info(logger, "## PID: %d - Ejecutando: INIT_PROC - %s - %d", pcb->pid, proc.archivo_pseudo, proc.tamanio);
+    enviar_instruc_init_proc(&proc, socket_kernel);
+}
 
 void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_memoria){
     
