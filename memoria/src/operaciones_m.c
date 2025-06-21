@@ -18,15 +18,23 @@ extern bool* bitmap_marcos;
 extern int cantidad_marcos;
 extern t_list* lista_procesos;
 extern t_list* lista_entradas_swap;
-<<<<<<< Updated upstream
-extern t_list* lista_scripts; // lista de t_script*c
-=======
 extern t_list* lista_scripts; // lista de t_script*
 extern t_log* logger;
->>>>>>> Stashed changes
 extern char* ruta_base_scripts;
 extern int retardo_memoria;
 
+
+t_tabla_nivel* crear_tabla(int nivel_actual, int nivel_final, int entradas_por_tabla) {
+    t_tabla_nivel* tabla = malloc(sizeof(t_tabla_nivel));
+    tabla->es_nivel_final = (nivel_actual == nivel_final);
+    tabla->entradas = malloc(sizeof(void*) * entradas_por_tabla);
+
+    for (int i = 0; i < entradas_por_tabla; i++) {
+        tabla->entradas[i] = tabla->es_nivel_final ? NULL : crear_tabla(nivel_actual + 1, nivel_final, entradas_por_tabla);
+    }
+
+    return tabla;
+}
 
 t_proceso* buscar_proceso(int pid) {
     for (int i = 0; i < list_size(lista_procesos); i++) {
@@ -78,27 +86,35 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     t_proceso* proceso = malloc(sizeof(t_proceso));
     proceso->pid = pid;
     proceso->tamanio = tamanio;
-    proceso->paginas = list_create();
+    proceso->tabla_1er_nivel = crear_tabla(1, cantidad_niveles, entradas_por_tabla);
+    proceso->metricas = calloc(1, sizeof(t_metricas));
 
-    for (int i = 0; i < paginas_necesarias; i++) {
-        t_pagina* pagina = malloc(sizeof(t_pagina));
 
-        // Buscar marco libre
-        int marco = -1;
-        for (int j = 0; j < cantidad_marcos; j++) {
-            if (!bitmap_marcos[j]) {
+    // Insertar cada t_pagina en su lugar jerárquico
+        for (int i = 0; i < paginas_necesarias; i++) {
+            t_pagina* pagina = malloc(sizeof(t_pagina));
+    
+            // Buscar marco libre
+            int marco = -1;
+            for (int j = 0; j < cantidad_marcos; j++) {
+                if (!bitmap_marcos[j]) {
                 marco = j;
                 bitmap_marcos[j] = true;
                 break;
-            }
+             }
         }
 
         pagina->marco = marco;
         pagina->presente = true;
-        pagina->modificada = false;
         pagina->uso = false;
+        pagina->modificada = false;
 
-        list_add(proceso->paginas, pagina);
+        // Insertar en tabla jerárquica
+        int nivel_1 = i / entradas_por_tabla;
+        int nivel_2 = i % entradas_por_tabla;
+
+        t_tabla_nivel* tabla_n2 = (t_tabla_nivel*) proceso->tabla_1er_nivel->entradas[nivel_1];
+        tabla_n2->entradas[nivel_2] = pagina;
     }
 
     list_add(lista_procesos, proceso);
@@ -177,6 +193,16 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     eliminar_paquete(paquete);
 }
 
+
+t_pagina* obtener_pagina(t_proceso* proceso, int nro_pagina) {
+    int nivel_1 = nro_pagina / entradas_por_tabla;
+    int nivel_2 = nro_pagina % entradas_por_tabla;
+
+    t_tabla_nivel* tabla_n2 = (t_tabla_nivel*) proceso->tabla_1er_nivel->entradas[nivel_1];
+    return (t_pagina*) tabla_n2->entradas[nivel_2];
+}
+
+
 void leer_memoria(int pid, int direccion_logica, void* destino, int tamanio, t_log* logger) {
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
@@ -187,8 +213,9 @@ void leer_memoria(int pid, int direccion_logica, void* destino, int tamanio, t_l
     int nro_pagina = direccion_logica / tam_pagina;
     int desplazamiento = direccion_logica % tam_pagina;
 
-    t_pagina* pagina = list_get(proceso->paginas, nro_pagina);
-
+    t_pagina* pagina = obtener_pagina(proceso, nro_pagina);
+    proceso->metricas->acc_tp++;
+    
     if (!pagina->presente) {
         log_warning(logger, "PID %d - Página %d no presente", pid, nro_pagina);
         return;
@@ -198,6 +225,7 @@ void leer_memoria(int pid, int direccion_logica, void* destino, int tamanio, t_l
     int direccion_fisica = marco * tam_pagina + desplazamiento;
 
     memcpy(destino, memoria_usuario + direccion_fisica, tamanio);
+    proceso->metricas->lecturas++;
 
     log_info(logger, "## PID: %d - Lectura - Dir. Fisica: %d", pid, direccion_fisica);
 }
@@ -214,7 +242,7 @@ void escribir_memoria(int pid, int direccion_logica, void* origen, int tamanio, 
     int nro_pagina = direccion_logica / tam_pagina;
     int desplazamiento = direccion_logica % tam_pagina;
 
-    t_pagina* pagina = list_get(proceso->paginas, nro_pagina);
+    t_pagina* pagina = obtener_pagina(proceso, nro_pagina);
 
     if (!pagina->presente) {
         log_warning(logger, "PID %d - Página %d no presente", pid, nro_pagina);
@@ -226,6 +254,7 @@ void escribir_memoria(int pid, int direccion_logica, void* origen, int tamanio, 
 
     memcpy(memoria_usuario + direccion_fisica, origen, tamanio);
     pagina->modificada = true;
+    proceso->metricas->escrituras++;
 
     log_info(logger, "## PID: %d - Escritura - Dir. Fisica: %d", pid, direccion_fisica);
 } // FALTA QUE DEVUELVA UN MENSAJE DE "OK" PRA CONFIRMAR ESCRITURA, (A CPU)
@@ -249,32 +278,30 @@ void suspender_proceso(uint16_t pid, t_log* logger) {
             t_pagina* pagina = list_get(proceso->paginas, i);
     
             if(pagina->presente){
-            uint32_t marco = pagina-> marco;
-            uint32_t dir_fisica = marco * tam_pagina;
+                uint32_t marco = pagina-> marco;
+                uint32_t dir_fisica = marco * tam_pagina;
 
-            void* contenido = malloc(tam_pagina);
-            memcpy(contenido, memoria_usuario + dir_fisica, tam_pagina);
+                void* contenido = malloc(tam_pagina);
+                memcpy(contenido, memoria_usuario + dir_fisica, tam_pagina);
 
-            //Escribimos: primero PID, luego num de pagina, luego contenido
-            fwrite(&pid, sizeof(uint32_t), 1, swap);
-            fwrite(&i, sizeof(uint32_t), 1, swap);
-            fwrite(contenido, tam_pagina, 1, swap);
+                //Escribimos: primero PID, luego num de pagina, luego contenido
+                fwrite(&pid, sizeof(uint32_t), 1, swap);
+                fwrite(&i, sizeof(uint32_t), 1, swap);
+                fwrite(contenido, tam_pagina, 1, swap);
 
-            free(contenido);
+                free(contenido);
 
-            //Liberar marco
-            bitmap_marcos[marco] = false;
-            pagina->presente = false;
-            pagina->marco =-1;
-
-            paginas_guardadas++;
+                //Liberar marco
+                bitmap_marcos[marco] = false;
+                pagina->presente = false;
+                pagina->marco =-1;
+                paginas_guardadas++;
+                proceso->metricas->swap_out++;
+            }
         }
-    }
     fclose(swap);
     log_info(logger, "## PID: %d - Proceso suspendido - Páginas guardadas: %d", pid, paginas_guardadas);
 }
-
-
 
 
 void desuspender_proceso(uint32_t pid, t_log* logger) {
@@ -341,7 +368,7 @@ void desuspender_proceso(uint32_t pid, t_log* logger) {
             pagina->presente = true;
             pagina->uso = false;
             pagina->modificada = false;
-
+            proceso->metricas->swap_in++;
             restauradas++;
         }
     }
@@ -381,6 +408,9 @@ void finalizar_proceso(uint32_t pid, t_log* logger) {
             break;
         }
     }
+    t_metricas* m = proceso->metricas;
+
+    log_info(logger, "## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP_IN: %d; SWAP_OUT: %d; Lec.Mem: %d; Esc.Mem: %d", pid, m->acc_tp, m->inst_fetch, m->swap_in, m->swap_out, m->lecturas, m->escrituras);
 
     log_info(logger, "## PID: %d - Proceso destruido - Páginas liberadas: %d", pid, paginas_liberadas);
 }
@@ -465,7 +495,8 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
 
 
     t_instruccion* inst = list_get(script->instrucciones, pc);
-
+    t_proceso* proceso = buscar_proceso(pid);
+    if (proceso) proceso->metricas->inst_fetch++;
     if (!inst) {
         log_error(logger, "Instrucción nula en PC=%d", pc);
         return;

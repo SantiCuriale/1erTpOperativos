@@ -53,6 +53,7 @@ void* atender_cliente(void* args) {
             } 
             case INICIAR_PROCESO:{
                 manejar_iniciar_proceso(socket_cliente, logger);
+                break;
             }
             case CONSULTAR_ESPACIO_LIBRE:
                 manejar_espacio_libre(socket_cliente, logger);

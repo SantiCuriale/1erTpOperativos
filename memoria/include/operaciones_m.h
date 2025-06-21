@@ -18,10 +18,17 @@ typedef struct {
 } t_pagina;
 
 typedef struct {
+    void** entradas;
+    bool es_nivel_final;
+} t_tabla_nivel;
+
+typedef struct {
     int pid;
     int tamanio;
-    t_list* paginas; // lista de t_pagina*
+    t_tabla_nivel* tabla_1er_nivel;
+    t_metricas* metricas;
 } t_proceso;
+
 
 // Swap 
 
@@ -36,6 +43,14 @@ typedef struct {
     t_list* instrucciones; // lista de char*
 } t_script;
 
+typedef struct {
+    int acc_tp;
+    int inst_fetch;
+    int lecturas;
+    int escrituras;
+    int swap_in;
+    int swap_out;
+} t_metricas;
 
 
 void manejar_iniciar_proceso(int socket_cliente, t_log* logger);
@@ -49,11 +64,7 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 void dump_memoria(uint32_t pid, t_log* logger);
 void finalizar_proceso(uint32_t pid, t_log* logger);
 void desuspender_proceso(uint32_t pid, t_log* logger);
-<<<<<<< Updated upstream
-void suspender_proceso(uint16_t pid, t_log* logger);
-=======
 void suspender_proceso(uint32_t pid, t_log* logger);
->>>>>>> Stashed changes
 
 t_instruccion* parsear_linea(char* linea, t_log* logger);
 
