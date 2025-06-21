@@ -181,7 +181,7 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             log_info(logger, "## PID: %d - Ejecutando: IO - Dispositivo: %s - Tiempo: %d",
                     pcb->pid, instruccion.dispositivo, instruccion.tiempo);
 
-            free(instruccion.dispositivo);  // liberar memoria duplicada
+            free(instruccion.dispositivo); 
 
             break;
         }

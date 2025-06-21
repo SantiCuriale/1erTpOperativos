@@ -9,39 +9,33 @@
 extern int tiempo_suspension;
 extern t_contexto_kernel kernel_ctx;
 
-void enviar_a_io(int pid, int tiempo_io) {
+void manejarIO(int socket_cpu, int socket_io, t_log* logger, int pid_actual) {
+    // 1. recibir instruccion IO desde CPU
+    t_instruc_io instruccion = recibir_instruct_io(socket_cpu);
+    log_info(logger, "Kernel: Recibí syscall IO - Dispositivo: %s, Tiempo: %d", 
+             instruccion.dispositivo, instruccion.tiempo);
+
+    // 2. armar t_peticion_io con PID y tiempo
     t_peticion_io peticion;
-    peticion.pid = pid;
-    peticion.tiempo_io = tiempo_io;
-    if (kernel_ctx.socket_io == -1) {
-        log_error(kernel_ctx.logger, "[IO] Socket no disponible para enviar petición");
-        return;
+    peticion.pid = pid_actual;
+    peticion.tiempo_io = instruccion.tiempo;
+
+    // 3. enviar petición al módulo IO
+    enviar_peticion_IO(&peticion, socket_io);
+    log_info(logger, "Kernel → IO: Enviada solicitud IO para PID %d - Tiempo: %d", 
+             peticion.pid, peticion.tiempo_io);
+
+    // 4. esperar confirmacion de fin
+    char* respuesta = recibir_mensaje2(socket_io, logger);
+    if (strcmp(respuesta, "FIN IO") == 0) {
+        log_info(logger, "Kernel: IO finalizada para PID %d", pid_actual);
+    } else {
+        log_warning(logger, "Kernel: Mensaje inesperado del módulo IO: %s", respuesta);
     }
 
-    log_info(kernel_ctx.logger, "[IO] Enviando petición IO: PID=%d Tiempo=%d ms", pid, tiempo_io);
-    enviar_peticion_IO(&peticion, kernel_ctx.socket_io);
+    free(respuesta);
+    free(instruccion.dispositivo); 
 }
 
-
-void manejar_syscall_io(int socket_cpu, int socket_io, t_log* logger) {
-    t_peticion_io peticion = recibir_peticion_IO(socket_cpu);
-    log_info(logger, "KERNEL: Recibí SYSCALL_IO → PID: %d, Tiempo: %d", peticion.pid, peticion.tiempo_io);
-
-    enviar_peticion_IO(&peticion, socket_io);
-    log_info(logger, "KERNEL: Petición IO enviada a módulo IO");
-}
-
-void syscall_io(t_pcb* pcb, int tiempo_io, t_log* logger) {
-    pcb->estado = ESTADO_BLOCKED;
-    log_info(logger, "## (%d) - Solicitó syscall: IO(%d)", pcb->pid, tiempo_io);
-
-    // Enviar a IO
-    enviar_a_io(pcb->pid, tiempo_io);
-
-    // Iniciar hilo para suspender si es necesario NO SE QUE CARAJO SEHACE ACA
-    //pthread_t hilo_susp;
-    //pthread_create(&hilo_susp, NULL, temporizador_suspension, (void*) pcb);
-    //pthread_detach(hilo_susp);
-}
 
 // ESO ES PARA MANEJAR LA SYSCALL DE IO QUE TE LLEGA DE CPU, KERNEL SOLO JECUTA IO CUANDO LE LLEGA UNA SYSCALL.
