@@ -377,7 +377,10 @@ void desuspender_proceso(uint32_t pid, t_log* logger) {
     log_info(logger, "## PID: %d - Proceso des-suspendido - Páginas restauradas: %d", pid, restauradas);
 }
 
-void finalizar_proceso(uint32_t pid, t_log* logger) {
+void finalizar_proceso(int socket_cliente, t_log* logger) {
+
+    //DESERIALIZAR EL PROCESO (SOLO RECIBE PID)
+
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
         log_error(logger, "PID %d no encontrado en finalizar_proceso", pid);

@@ -31,6 +31,8 @@ typedef struct {
     int tiempo_inicio_exec;
 } t_pcb;
 
+
+
 // Funciones públicas
 t_pcb deserializar_pcb(void* buffer);
 void* serializar_pcb(t_pcb* pcb, int* size);

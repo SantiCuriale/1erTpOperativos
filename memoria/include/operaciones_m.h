@@ -62,7 +62,7 @@ void escribir_memoria(int pid, int direccion_logica, void* origen, int tamanio, 
 void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int entradas_por_tabla, int cant_niveles);
 
 void dump_memoria(uint32_t pid, t_log* logger);
-void finalizar_proceso(uint32_t pid, t_log* logger);
+void finalizar_proceso(int socket_cliente, t_log* logger);
 void desuspender_proceso(uint32_t pid, t_log* logger);
 void suspender_proceso(uint32_t pid, t_log* logger);
 

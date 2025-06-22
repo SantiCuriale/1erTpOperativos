@@ -5,6 +5,8 @@
 #include <kernel_syscalls.h>
 #include <string.h>
 #include <planificador.h>
+#include <commons/collections/dictionary.h>
+#include <pthread.h>
 
 t_contexto_kernel kernel_ctx = {
     .socket_io = -1,
@@ -16,6 +18,8 @@ t_contexto_kernel kernel_ctx = {
 };
 
 // variable global 
+t_dictionary* dispositivos_io; // clave: nombre, valor: t_dispositivo_io*
+pthread_mutex_t mutex_io = PTHREAD_MUTEX_INITIALIZER;
 
 
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt){
@@ -88,29 +92,33 @@ void* thread_escucha_modulo(void* args){
                 free(path);
                 break;
             }
+            case NOMBRE_IO:{
+                char* nombre_io = recibir_mensaje(cliente, data->logger); // handshake: recibe nombre
 
-            case IO:{
-                t_pcb* pcb; //ESTO PARA QUE COMPILE LRPM
-                int pid, tiempo_io;
-                recv(cliente, &pid, sizeof(int), MSG_WAITALL);
-                recv(cliente, &tiempo_io, sizeof(int), MSG_WAITALL);
-                // Buscar PCB en EXEC (falta función buscar_pcb(pid))
-                //syscall_io(pcb, tiempo_io, data->logger);
+                t_dispositivo_io* nuevo_disp = malloc(sizeof(t_dispositivo_io));
+                nuevo_disp->socket = cliente;
+                nuevo_disp->cola_bloqueados = queue_create();
+                nuevo_disp->ocupado = false;
+
+                pthread_mutex_lock(&mutex_io);
+                dictionary_put(dispositivos_io, nombre_io, nuevo_disp);
+                pthread_mutex_unlock(&mutex_io);
+
+                log_info(data->logger, "Registrado dispositivo IO '%s' en socket %d", nombre_io, cliente);
+                free(nombre_io);
                 break;
+
             }
-            case PAQUETE:{
-                log_error(data->logger, "error, conexion cpu distpach cerrada");
+            case IO: {
+                t_pcb* pcb; // implementala si no la tenés
+                syscall_io(kernel_ctx.socket_dispatch, kernel_ctx.socket_io, data->logger, pcb);
                 break;
-            } 
-            case RESPUESTA_OK:{
-                //manejarIO(5, 10);
             }
             case FIN_IO: {
                 int pid;
                 recv(cliente, &pid, sizeof(int), MSG_WAITALL);
                 log_info(data->logger, "[%s] Proceso PID=%d finalizó IO, pasarlo a READY", data->nombre, pid);
-
-            // FUTURO: buscar PCB, cambiar estado y mover a READY
+                // FUTURO: buscar PCB, cambiar estado y mover a READY
             }
         }
     }

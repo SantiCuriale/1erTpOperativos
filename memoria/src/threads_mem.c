@@ -55,22 +55,22 @@ void* atender_cliente(void* args) {
                 manejar_iniciar_proceso(socket_cliente, logger);
                 break;
             }
-            case CONSULTAR_ESPACIO_LIBRE:
+            case CONSULTAR_ESPACIO_LIBRE:{
                 manejar_espacio_libre(socket_cliente, logger);
                 break;
-
-            case FETCH:
+            }
+            case FETCH:{
                 manejar_fetch(socket_cliente, logger);
                 break;
-
-            case -1:
+            }
+            case FINALIZAR_PROCESO:{
+                finalizar_proceso(socket_cliente, logger);
+            }
+            case -1:{
                 log_info(logger, "Cliente desconectado");
                 close(socket_cliente);
                 return NULL;
-
-            default:
-                log_warning(logger, "Operacion desconocida: %d", cod_op);
-                break;
+            }
         }
     }
     return NULL;

@@ -44,8 +44,8 @@ int main(int argc, char* argv[]) {
     log_info(logger, "IP KERNEL: %s", ip_kernel);
     log_info(logger, "PUERTO KERNEL: %d", puerto_kernel);
     
-
-    enviar_mensaje(nombre_dispositivo,conexion,logger); // handshake inicia, mando el nombre del dispositivo 
+    enviar_mensaje(nombre_dispositivo, conexion, logger); 
+   // CAMBIAR A ENVIAR_PAQUETE CON CODOP NOMBRE_IO CHAR* 
 
     while (1) {
     int cod_op = recibir_operacion(conexion, logger);

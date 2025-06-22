@@ -7,6 +7,7 @@ typedef enum {
     FINALIZAR_PROCESO,
     SUSPENDER_PROCESO,
     SOLICITUD_IO,
+    NOMBRE_IO,
     FIN_IO,
     NOOP,
     GOTO,
