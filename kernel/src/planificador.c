@@ -3,6 +3,7 @@
 #include <pthread.h>
 #include <semaphore.h>
 #include <commons/collections/queue.h>
+#include <commons/collections/dictionary.h>
 #include <commons/log.h>
 #include <commons/collections/list.h>
 #include <string.h>
@@ -20,6 +21,9 @@
 extern t_log* logger;
 extern int tiempo_suspension;
 extern int socket_memoria;
+extern t_list* lista_cpus;
+extern t_dictionary* dispositivos_io;
+
 
 // Estructura global para configuración del Kernel
 extern t_kernel_config kernel_config;
@@ -43,6 +47,8 @@ pthread_mutex_t mutex_susp_blocked = PTHREAD_MUTEX_INITIALIZER;
 sem_t sem_procesos_new;
 sem_t sem_procesos_ready;
 sem_t sem_procesos_susp_ready;
+
+extern pthread_mutex_t mutex_cpus;
 
 static int next_pid = 0;
 
@@ -311,4 +317,31 @@ int timestamp_milisegundos(){
     struct timeval tv;
     gettimeofday(&tv, NULL);
     return (uint64_t)(tv.tv_sec * 1000 + tv.tv_usec / 1000);
+}
+
+
+t_cpu_conectada* seleccionar_cpu_libre() {
+    pthread_mutex_lock(&mutex_cpus);
+    for (int i = 0; i < list_size(lista_cpus); i++) {
+        t_cpu_conectada* cpu = list_get(lista_cpus, i);
+        if (cpu->libre && cpu->socket_dispatch != -1 && cpu->socket_interrupt != -1) {
+            cpu->libre = false;
+            pthread_mutex_unlock(&mutex_cpus);
+            return cpu;
+        }
+    }
+    pthread_mutex_unlock(&mutex_cpus);
+    return NULL;
+}
+
+void marcar_cpu_libre(char* id_cpu) {
+    pthread_mutex_lock(&mutex_cpus);
+    for (int i = 0; i < list_size(lista_cpus); i++) {
+        t_cpu_conectada* cpu = list_get(lista_cpus, i);
+        if (strcmp(cpu->id_cpu, id_cpu) == 0) {
+            cpu->libre = true;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_cpus);
 }

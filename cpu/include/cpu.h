@@ -34,7 +34,8 @@ void decode_and_execute(int cod_op, int socket_memoria,int socket_kernel , t_log
 
 int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria);
 
-void handshake_de_cpu(int socket_memoria, t_log* logger, int* TAM_PAGINA); //wacho mi primera funcion sin chatgpt wtf jajaj
+void handshake_de_cpu_memoria(int socket_memoria, t_log* logger, int* TAM_PAGINA); //wacho mi primera funcion sin chatgpt wtf jajaj
+void handshake_de_cpu_kernel(int socket_cliente, t_log* logger, char* identificador);
 
 //TODAS LAS FUNCIONES DE MIERDA QUE NO DECLARARON LRPM
 
@@ -47,6 +48,7 @@ void ejecutar_dump_memory(t_log* logger, t_pcb* pcb, int socket_memoria);
 void ejecutar_init_proc(t_instruc_init_proc proc, int socket_kernel, t_log* logger, t_pcb* pcb);
 
 void escribir_en_memoria_fisica(int pid, int pagina, void* datos, int socket_memoria, t_log* logger);
+
 
 
 #endif

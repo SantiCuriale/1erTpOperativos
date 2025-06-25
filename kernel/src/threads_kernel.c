@@ -7,6 +7,7 @@
 #include <planificador.h>
 #include <commons/collections/dictionary.h>
 #include <pthread.h>
+#include <protocolo.h>
 
 t_contexto_kernel kernel_ctx = {
     .socket_io = -1,
@@ -18,8 +19,10 @@ t_contexto_kernel kernel_ctx = {
 };
 
 // variable global 
-t_dictionary* dispositivos_io; // clave: nombre, valor: t_dispositivo_io*
+t_list* lista_cpus = NULL;
+t_dictionary* dispositivos_io = NULL; // clave: nombre, valor: t_dispositivo_io*
 pthread_mutex_t mutex_io = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
 
 
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt){
@@ -32,7 +35,7 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
     args_io->socket_destino = &kernel_ctx.socket_io;
     args_io->lock = &kernel_ctx.lock_io;
     args_io->logger = kernel_ctx.logger;
-    pthread_create(&hilo_io, NULL, thread_escucha_modulo, (void*) args_io);
+    pthread_create(&hilo_io, NULL, thread_escucha_io, (void*) args_io);
 
     // DISPATCH
     t_args_escucha* args_dispatch = malloc(sizeof(t_args_escucha));
@@ -41,7 +44,7 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
     args_dispatch->socket_destino = &kernel_ctx.socket_dispatch;
     args_dispatch->lock = &kernel_ctx.lock_dispatch;
     args_dispatch->logger = kernel_ctx.logger;
-    pthread_create(&hilo_dispatch, NULL, thread_escucha_modulo, (void*) args_dispatch);
+    pthread_create(&hilo_dispatch, NULL, thread_escucha_dispatch, (void*) args_dispatch);
 
     // INTERRUPT
     t_args_escucha* args_interrupt = malloc(sizeof(t_args_escucha));
@@ -50,11 +53,92 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
     args_interrupt->socket_destino = &kernel_ctx.socket_interrupt;
     args_interrupt->lock = &kernel_ctx.lock_interrupt;
     args_interrupt->logger = kernel_ctx.logger;
-    pthread_create(&hilo_interrupt, NULL, thread_escucha_modulo, (void*) args_interrupt);
+    pthread_create(&hilo_interrupt, NULL, thread_escucha_interrupt, (void*) args_interrupt);
 
 }
 
-void* thread_escucha_modulo(void* args){
+void* thread_escucha_dispatch(void* args){
+    t_args_escucha* data = (t_args_escucha*) args;
+
+    log_info(data->logger,"[%s] Escuchando en el puerto %d",data->nombre,data->puerto);
+    int servidor = iniciar_servidor(data->puerto,data->logger);
+    int cliente = esperar_cliente(servidor,data->logger);
+    log_info(data->logger, "[%s] Cliente conectado en socket %d", data->nombre, cliente);
+
+    pthread_mutex_lock(data->lock);
+    *(data->socket_destino) = cliente; // para asegurarse de que no se sobreescriba el socket
+    pthread_mutex_unlock(data->lock);
+
+    while (1){
+        int cod_op = recibir_operacion(cliente, data->logger);
+
+        if(cod_op == -1){
+            log_error(data->logger, "[%s] Se cerró la conexión con IO", data->nombre);
+            break;
+        }
+
+        switch (cod_op){
+            //HANDSHAKE CON CPU DISPATCH
+            case HANDSHAKE_CPU:{
+                char* id_cpu = recibir_nombre(cliente, data->logger);
+                if (id_cpu == NULL) {
+                	log_error(data->logger, "El id recibido de CPU es NULL. Cerrando hilo.");
+	                pthread_exit(NULL); // o return;
+                }
+                
+                log_info(data->logger, "[%s] Recibí handshake de CPU: %s", data->nombre, id_cpu);
+
+                t_cpu_conectada* cpu = malloc(sizeof(t_cpu_conectada));
+                cpu->id_cpu = strdup(id_cpu);
+                cpu->socket_dispatch = cliente;
+                cpu->socket_interrupt = -1;
+                cpu->libre = true;
+
+
+                pthread_mutex_lock(&mutex_cpus);
+                list_add(lista_cpus, cpu);
+                pthread_mutex_unlock(&mutex_cpus);
+                
+                free(id_cpu);
+                break;
+            }
+            
+            //SYSCALLS
+            case DUMP_MEMORY:{
+                log_info(data->logger, "## (<PID>) - Solicitó syscall: <NOMBRE_SYSCALL>");
+                //syscall_dump_memory();
+                break;
+            }
+            case INIT_PROC: {
+                char* path;
+                int tamanio;
+
+                // recibir parámetros desde CPU (ej: recibir cadena y entero)
+                //path = recibri_string(cliente); CNO SE QUE ES ESTA FUNCION BLDO
+                recv(cliente, &tamanio, sizeof(int), MSG_WAITALL);
+
+                syscall_init_proc(path, tamanio);
+                free(path);
+                break;
+            }
+            case EXIT:{
+                //syscall_exit();
+                break;
+            }
+            case IO: {
+                t_pcb* pcb; // implementala si no la tenés
+                //syscall_io(kernel_ctx.socket_dispatch, kernel_ctx.socket_io, data->logger, pcb);
+                break;
+            }
+        }
+    }
+    
+
+    free(data);
+    return NULL;
+}
+
+void* thread_escucha_interrupt(void* args){
     t_args_escucha* data = (t_args_escucha*) args;
 
     log_info(data->logger,"[%s] Escuchando en el puerto %d",data->nombre,data->puerto);
@@ -75,44 +159,76 @@ void* thread_escucha_modulo(void* args){
         }
 
         switch (cod_op){
-            case DUMP_MEMORY:{
-                log_info(data->logger, "## (<PID>) - Solicitó syscall: <NOMBRE_SYSCALL>");
-                //syscall_dump_memory();
-                break;
+            //HADNSHAKE CPU INTERRUPT
+            case HANDSHAKE_CPU:{
+                char* id_cpu = recibir_nombre(cliente, data->logger);
+                log_info(data->logger, "[%s] Recibí handshake de CPU: %s", data->nombre, id_cpu);
+
+
+                pthread_mutex_lock(&mutex_cpus);
+                bool encontrado = false;
+                for (int i = 0; i < list_size(lista_cpus); i++)
+                {
+                    t_cpu_conectada* cpu = list_get(lista_cpus, i);
+                    if (strcmp(cpu->id_cpu, id_cpu) == 0)
+                    {
+                        cpu->socket_interrupt = cliente;
+                        encontrado = true;
+                        log_info(data->logger, "Handshake INTERRUPT CPU '%s' conectado en socket %d", id_cpu, cliente);
+                        break;
+                    }
+                    
+                }
+                pthread_mutex_unlock(&mutex_cpus);
+
+                free(id_cpu);
             }
-            case INIT_PROC: {
-                char* path;
-                int tamanio;
+        }
 
-                // recibir parámetros desde CPU (ej: recibir cadena y entero)
-                //path = recibri_string(cliente); CNO SE QUE ES ESTA FUNCION BLDO
-                recv(cliente, &tamanio, sizeof(int), MSG_WAITALL);
+    }
+    
 
-                syscall_init_proc(path, tamanio);
-                free(path);
-                break;
-            }
-            case NOMBRE_IO:{
-                char* nombre_io = recibir_mensaje(cliente, data->logger); // handshake: recibe nombre
+    free(data);
+    return NULL;
+}
 
-                t_dispositivo_io* nuevo_disp = malloc(sizeof(t_dispositivo_io));
-                nuevo_disp->socket = cliente;
-                nuevo_disp->cola_bloqueados = queue_create();
-                nuevo_disp->ocupado = false;
+void* thread_escucha_io(void* args){
+    t_args_escucha* data = (t_args_escucha*) args;
+
+    log_info(data->logger,"[%s] Escuchando en el puerto %d",data->nombre,data->puerto);
+    int servidor = iniciar_servidor(data->puerto,data->logger);
+    int cliente = esperar_cliente(servidor,data->logger);
+    log_info(data->logger, "[%s] Cliente conectado en socket %d", data->nombre, cliente);
+
+    pthread_mutex_lock(data->lock);
+    *(data->socket_destino) = cliente; // para asegurarse de que no se sobreescriba el socket
+    pthread_mutex_unlock(data->lock);
+
+    while (1){
+       int cod_op = recibir_operacion(cliente, data->logger);
+
+        if(cod_op == -1){
+            log_error(data->logger, "[%s] Se cerró la conexión con IO", data->nombre);
+            break;
+        }
+
+        switch (cod_op){
+            case HANDSHAKE_IO:{
+                char* nombre_io = recibir_nombre(cliente, data->logger); // handshake: recibe nombre
+
+                t_dispositivo_io* disp = malloc(sizeof(t_dispositivo_io));
+                disp->socket = cliente;
+                disp->cola_bloqueados = queue_create();
+                disp->ocupado = false;
 
                 pthread_mutex_lock(&mutex_io);
-                dictionary_put(dispositivos_io, nombre_io, nuevo_disp);
+                dictionary_put(dispositivos_io, nombre_io, disp);
                 pthread_mutex_unlock(&mutex_io);
 
                 log_info(data->logger, "Registrado dispositivo IO '%s' en socket %d", nombre_io, cliente);
                 free(nombre_io);
                 break;
 
-            }
-            case IO: {
-                t_pcb* pcb; // implementala si no la tenés
-                syscall_io(kernel_ctx.socket_dispatch, kernel_ctx.socket_io, data->logger, pcb);
-                break;
             }
             case FIN_IO: {
                 int pid;
@@ -127,4 +243,3 @@ void* thread_escucha_modulo(void* args){
     free(data);
     return NULL;
 }
-

@@ -32,6 +32,8 @@ void enviar_mensaje(char* mensaje, int socket_cliente,t_log* logger);
 
 void recibir_mensaje(int socket_cliente,t_log* logger);
 
+char* recibir_nombre(int socket_cliente,t_log* logger);
+
 void* recibir_buffer(int* size, int socket_cliente);
 
 void crear_buffer(t_paquete* paquete);

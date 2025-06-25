@@ -13,11 +13,14 @@
 #include <stdlib.h>
 
 // Declaración global de logger
-int socket_memoria;
 t_log* logger;
 int tiempo_suspension;
+int puerto_memoria;
+char* ip_memoria;
 t_kernel_config kernel_config;
 extern t_contexto_kernel kernel_ctx;
+extern t_list* lista_cpus;
+extern t_dictionary* dispositivos_io;
 
 int main(int argc, char* argv[]){
 
@@ -56,25 +59,19 @@ int main(int argc, char* argv[]){
     kernel_ctx.logger = logger;
 
     // Leer valores de configuración
-    char* ip_memoria = config_get_string_value(config, "IP_MEMORIA");
-    int puerto_memoria = config_get_int_value(config, "PUERTO_MEMORIA");
+    ip_memoria = config_get_string_value(config, "IP_MEMORIA");
+    puerto_memoria = config_get_int_value(config, "PUERTO_MEMORIA");
     int puerto_dispatch = config_get_int_value(config, "PUERTO_ESCUCHA_DISPATCH");
     int puerto_interrupt = config_get_int_value(config, "PUERTO_ESCUCHA_INTERRUPT");
     int puerto_io = config_get_int_value(config, "PUERTO_ESCUCHA_IO");
     kernel_config.algoritmo_planificacion = config_get_string_value(config, "ALGORITMO_PLANIFICACION");
     char* ingreso_ready = config_get_string_value(config, "ALGORITMO_INGRESO_A_READY");
-    char* alfa = config_get_string_value(config, "ALFA");
-    int estimacion_inicial = config_get_int_value(config, "ESTIMACION_INICIAL");
+    kernel_config.alfa = config_get_string_value(config, "ALFA");
+    kernel_config.estimacion_inicial = config_get_int_value(config, "ESTIMACION_INICIAL");
     tiempo_suspension = config_get_int_value(config, "TIEMPO_SUSPENSION");
 
-    // Conectarse con Memoria
-    socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
-    if (socket_memoria == -1) {
-        log_error(logger, "Error al conectar con la memoria.");
-        return EXIT_FAILURE;
-    }
-    
-    log_info(logger, "Conectado con MEMORIA (socket %d)", socket_memoria);
+    lista_cpus = list_create();
+    dispositivos_io = dictionary_create();
 
     iniciar_hilos_escucha(puerto_io, puerto_dispatch, puerto_interrupt);
 

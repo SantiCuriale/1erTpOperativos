@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <pthread.h>
 #include <stdbool.h>
+#include <threads_kernel.h>
 
 // Estados posibles del proceso
 typedef enum {
@@ -54,5 +55,7 @@ void crear_proceso_con_pseudocodigo(char* path, int tamanio);
 
 void enviar_interrupcion_cpu();
 
+void marcar_cpu_libre(char* id_cpu);
+t_cpu_conectada* seleccionar_cpu_libre();
 
 #endif // PLANIFICADOR_H

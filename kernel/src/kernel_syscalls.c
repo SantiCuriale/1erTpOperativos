@@ -14,7 +14,7 @@
 
 extern t_log* logger;
 extern t_kernel_config kernel_config;
-extern int socket_memoria;
+int socket_memoria;
 extern int tiempo_suspension;
 extern t_contexto_kernel kernel_ctx;
 
@@ -50,7 +50,7 @@ void syscall_init_proc(char* path, int tamanio) {
 }
 
 
-void syscall_exit(t_pcb* pcb,int socket_memoria) {
+void syscall_exit(t_pcb* pcb, int socket_memoria) {
     pcb->estado = ESTADO_EXIT;
     log_info(logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
     log_info(logger, "## (%d) Pasa del estado EXEC al estado EXIT", pcb->pid);

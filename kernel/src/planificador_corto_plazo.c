@@ -90,17 +90,32 @@ void* planificador_corto_plazo(void* args) {
             pcb_en_ejecucion = pcb;
         }
 
+        t_cpu_conectada* cpu_destino = seleccionar_cpu_libre();
+        if (cpu_destino == NULL) {
+            log_warning(logger, "[PCP] No hay CPUs libres, reintentando...");
+            pthread_mutex_lock(&mutex_ready);
+            list_add(lista_ready, pcb_en_ejecucion); // lo volvés a ready
+            pthread_mutex_unlock(&mutex_ready);
+            sem_post(&sem_procesos_ready);
+            continue;
+        }
+
         pcb_en_ejecucion->estado = ESTADO_EXEC;
         pcb_en_ejecucion->tiempo_inicio_exec = timestamp_milisegundos();
-        log_info(logger, "[PCP] Ejecutando proceso PID=%d", pcb_en_ejecucion->pid);
 
-        enviar_pcb(pcb_en_ejecucion, kernel_ctx.socket_dispatch, logger);
+        log_info(logger, "[PCP] Ejecutando proceso PID=%d en CPU=%s", pcb_en_ejecucion->pid, cpu_destino->id_cpu);
 
-        int cod_op = recibir_operacion(kernel_ctx.socket_dispatch, logger);
+        // Enviás el PCB al dispatch de la CPU seleccionada
+        enviar_pcb(pcb_en_ejecucion, cpu_destino->socket_dispatch, logger);
+
+        // Guardás referencia si querés usarla después
+        t_cpu_conectada* cpu_usada = cpu_destino;
+
+        int cod_op = recibir_operacion(cpu_usada->socket_dispatch, logger);
         if (cod_op == DEVOLVER_CONTEXTO) {
             log_info(logger, "recibi el DEVOLVER_CONTEXTO PAPUYUU");
             int tamanio;
-            void* buffer_recibido = recibir_buffer(&tamanio, kernel_ctx.socket_dispatch);
+            void* buffer_recibido = recibir_buffer(&tamanio, cpu_usada->socket_dispatch);
 
             t_pcb* pcb_devuelto = malloc(sizeof(t_pcb));
             *pcb_devuelto = deserializar_pcb(buffer_recibido);
@@ -111,8 +126,7 @@ void* planificador_corto_plazo(void* args) {
             double alfa_real = atof(kernel_config.alfa);
             pcb_devuelto->estimacion_rafaga = alfa_real * rafaga_real + (1 - alfa_real) * pcb_devuelto->estimacion_rafaga;
 
-            log_info(logger, "## (%d) Ráfaga real: %lu ms | Nueva estimación: %.2f ms",
-                     pcb_devuelto->pid, rafaga_real, pcb_devuelto->estimacion_rafaga);
+            log_info(logger, "## (%d) Ráfaga real: %lu ms | Nueva estimación: %.2f ms", pcb_devuelto->pid, rafaga_real, pcb_devuelto->estimacion_rafaga);
 
             pcb_devuelto->estado = ESTADO_EXIT;
             pthread_mutex_lock(&mutex_exit);

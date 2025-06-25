@@ -30,9 +30,21 @@ typedef struct {
     char* algoritmo_planificacion;
 } t_kernel_config;
 
+typedef struct {
+    char* id_cpu;
+    int socket_dispatch;
+    int socket_interrupt;
+    bool libre;
+} t_cpu_conectada;
 
 
 void* thread_escucha_modulo(void* args);
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt);
+
+void* thread_escucha_dispatch(void* args);
+
+void* thread_escucha_interrupt(void* args);
+
+void* thread_escucha_io(void* args);
 
 #endif

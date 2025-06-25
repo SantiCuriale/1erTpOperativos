@@ -16,7 +16,7 @@ void* thread_dispatch(void* args){
 
     log_info(logger, "Dispatch: Hilo Iniciado");
 
-    //este while(1) tomenlo con pinzas q capaz se borra xq lo puse para probar
+    while(1){//este while(1) tomenlo con pinzas q capaz se borra xq lo puse para probar
         log_info(logger, "Dispatch: esperando PCB...");
 
         t_pcb pcb = recibir_pcb(socket_dispatch, logger);
@@ -48,7 +48,9 @@ void* thread_dispatch(void* args){
             }               
         }
 
-        log_info(logger, "Dispatch: se terminó el ciclo por interrupción");
+        if(interrupcion == true){
+            log_info(logger, "Dispatch: se terminó el ciclo por interrupción");
+        }
 
         if(pcb.estado != ESTADO_EXIT && pcb.estado != ESTADO_BLOCKED){
             pcb.estado = ESTADO_READY;
@@ -62,7 +64,9 @@ void* thread_dispatch(void* args){
 
         interrupcion = false;
 
-    
+        }
+
         log_info(logger, "Cerro el Hilo Dispatch");   
+
     return NULL;
 }

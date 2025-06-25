@@ -19,7 +19,9 @@
 
 extern t_log* logger;
 extern int tiempo_suspension;
-extern int socket_memoria;
+extern int puerto_memoria;
+extern char* ip_memoria;
+extern char* ingreso_ready;
 
 // Estructura global para configuración del Kernel
 extern t_kernel_config kernel_config;
@@ -68,6 +70,13 @@ void* planificador_largo_plazo(void* args) {
             continue;
         }
 
+        /*if(){
+            ALGORITMO PMCP
+        } if(){
+            ALGORITMO FIFO
+        }*/
+
+        
         // 3. Esperar un proceso nuevo en la cola NEW
         sem_wait(&sem_procesos_new);
         pthread_mutex_lock(&mutex_new);
@@ -80,6 +89,8 @@ void* planificador_largo_plazo(void* args) {
         proceso->pid = pcb->pid;
         proceso->tamanio = pcb->tamanio;
         proceso->arch = strdup(pcb->path);
+
+        int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
 
         enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
         int cod_op = recibir_operacion(socket_memoria, logger);
@@ -103,6 +114,7 @@ void* planificador_largo_plazo(void* args) {
             sleep(1); // Para evitar bucles de CPU alta
         }
 
+        liberar_conexion(socket_memoria);
         free(proceso->arch);
         free(proceso);
     }

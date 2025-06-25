@@ -118,14 +118,13 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
 
     list_add(lista_procesos, proceso);
 
-    //a ver q onda esto
-    //char ruta_completa[256];
-    //snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", ruta_base_scripts, archivo);
+    char ruta_completa[256];
+    snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", ruta_base_scripts, archivo);
 
     // Leer el archivo de pseudocódigo
-    FILE* archivo_pseudo = fopen(archivo, "r");
+    FILE* archivo_pseudo = fopen(ruta_completa, "r");
     if (!archivo_pseudo) {      
-        log_error(logger, "No se pudo abrir el archivo de pseudocódigo %s", archivo);
+        log_error(logger, "No se pudo abrir el archivo de pseudocódigo %s", ruta_completa);
 
         t_paquete* paquete_fail = malloc(sizeof(t_paquete));
         paquete_fail->codigo_operacion = RESPUESTA_ERROR;   

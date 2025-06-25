@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <netdb.h>
 
+
 int T_CICLO = 5000; // ????????? (a chequear)
 extern bool cache_activada;
 extern bool tlb_activada;
@@ -481,7 +482,7 @@ int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_m
     
 } 
 
-void handshake_de_cpu(int socket_memoria, t_log* logger, int* TAM_PAGINA){
+void handshake_de_cpu_memoria(int socket_memoria, t_log* logger, int* TAM_PAGINA){
     int op = HANDSHAKE_CPU;
     send(socket_memoria, &op, sizeof(int), 0);
 
@@ -499,6 +500,25 @@ void handshake_de_cpu(int socket_memoria, t_log* logger, int* TAM_PAGINA){
     ENTRADAS_POR_TABLA = variables.entradas_por_tabla;
 
     log_info(logger, "TAM_PAGINA : %d | CANT_NIVELES : %d | ENTRADAS_POR_TABLA : %d", TAM_PAGINA,CANT_NIVELES,ENTRADAS_POR_TABLA);
+}
+
+void handshake_de_cpu_kernel(int socket_cliente, t_log* logger, char* identificador){
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+
+	paquete->codigo_operacion = HANDSHAKE_CPU;
+	paquete->buffer = malloc(sizeof(t_buffer));
+	paquete->buffer->size = strlen(identificador) + 1;
+	paquete->buffer->stream = malloc(paquete->buffer->size);
+	memcpy(paquete->buffer->stream, identificador, paquete->buffer->size);
+
+	int bytes = paquete->buffer->size + 2 * sizeof(int);
+
+	void *a_enviar = serializar_paquete(paquete, bytes);
+
+	send(socket_cliente, a_enviar, bytes, 0);
+
+	free(a_enviar);
+	eliminar_paquete(paquete);
 }
 
 void escribir_en_memoria_fisica(int pid, int pagina, void* datos, int socket_memoria, t_log* logger) {
