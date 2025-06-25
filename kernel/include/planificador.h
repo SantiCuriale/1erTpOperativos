@@ -45,7 +45,7 @@ void iniciar_planificadores();
 void finalizar_proceso(t_pcb* pcb, int socket_memoria);
 void manejar_fin_io(int pid_finalizado);
 bool comparar_por_tamanio(void* a, void* b);
-bool comparar_estimaciones(void* a, void* b);
+int comparar_estimaciones(void* a, void* b);
 void* temporizador_suspension(void* arg);
 
 int timestamp_milisegundos();

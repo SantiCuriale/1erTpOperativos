@@ -16,7 +16,7 @@
 #include <op_code.h>
 #include "planificador_corto_plazo.h"
 
-
+// Globals
 extern t_log* logger;
 extern int tiempo_suspension;
 extern int socket_memoria;
@@ -72,12 +72,14 @@ void* planificador_corto_plazo(void* args) {
         // Si hay otro proceso en ejecución y usamos SRT, evaluamos si hay desalojo
         if (strcmp(kernel_config.algoritmo_planificacion, "SRT") == 0 && pcb_en_ejecucion != NULL) {
             if (pcb->estimacion_rafaga < pcb_en_ejecucion->estimacion_rafaga) {
-                log_info(logger, "## (%d) - Desalojado por algoritmo SJF/SRT", pcb_en_ejecucion->pid);
-                enviar_interrupcion_cpu();
+                log_info(logger, "## (%d) - Desalojado por algoritmo SRT", pcb_en_ejecucion->pid);
+                enviar_interrupcion_cpu(kernel_ctx.socket_interrupt);
+
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb_en_ejecucion);
                 list_sort(lista_ready, comparar_estimaciones);
                 pthread_mutex_unlock(&mutex_ready);
+
                 pcb_en_ejecucion = pcb;
             } else {
                 pthread_mutex_lock(&mutex_ready);
@@ -111,9 +113,10 @@ void* planificador_corto_plazo(void* args) {
         // Guardás referencia si querés usarla después
         t_cpu_conectada* cpu_usada = cpu_destino;
 
-        int cod_op = recibir_operacion(cpu_usada->socket_dispatch, logger);
+        int cod_op = recibir_operacion(cpu_destino->socket_dispatch, logger);
         if (cod_op == DEVOLVER_CONTEXTO) {
-            log_info(logger, "recibi el DEVOLVER_CONTEXTO PAPUYUU");
+            log_info(logger, "[PCP] Recibido DEVOLVER_CONTEXTO desde CPU");
+
             int tamanio;
             void* buffer_recibido = recibir_buffer(&tamanio, cpu_usada->socket_dispatch);
 
@@ -124,14 +127,22 @@ void* planificador_corto_plazo(void* args) {
             int fin = timestamp_milisegundos();
             int rafaga_real = fin - pcb_devuelto->tiempo_inicio_exec;
             double alfa_real = atof(kernel_config.alfa);
-            pcb_devuelto->estimacion_rafaga = alfa_real * rafaga_real + (1 - alfa_real) * pcb_devuelto->estimacion_rafaga;
 
-            log_info(logger, "## (%d) Ráfaga real: %lu ms | Nueva estimación: %.2f ms", pcb_devuelto->pid, rafaga_real, pcb_devuelto->estimacion_rafaga);
+            double nueva_estimacion = alfa_real * rafaga_real +
+                                      (1 - alfa_real) * pcb_devuelto->estimacion_rafaga;
+            pcb_devuelto->estimacion_rafaga = nueva_estimacion;
+
+            log_info(logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms",
+                     pcb_devuelto->pid, rafaga_real, nueva_estimacion);
 
             pcb_devuelto->estado = ESTADO_EXIT;
+
             pthread_mutex_lock(&mutex_exit);
             queue_push(cola_exit, pcb_devuelto);
             pthread_mutex_unlock(&mutex_exit);
+
+            marcar_cpu_libre(cpu_usada->id_cpu);
+            log_info(logger, "## (%d) Terminado. CPU '%s' liberada", pcb_devuelto->pid, cpu_usada->id_cpu);
 
             pcb_en_ejecucion = NULL;
         }

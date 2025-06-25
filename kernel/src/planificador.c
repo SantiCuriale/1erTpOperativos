@@ -162,31 +162,6 @@ void manejar_fin_io(int pid_finalizado) {
     }
 }
 
-bool comparar_por_tamanio(void* a, void* b) {
-    t_pcb* pcb_a = (t_pcb*)a;
-    t_pcb* pcb_b = (t_pcb*)b;
-    return pcb_a->tamanio < pcb_b->tamanio;
-}
-
-bool comparar_estimaciones(void* a, void* b) {
-    t_pcb* pcb_a = (t_pcb*)a;
-    t_pcb* pcb_b = (t_pcb*)b;
-    return pcb_a->estimacion_rafaga > pcb_b->estimacion_rafaga;
-}
-
-void* temporizador_suspension(void* arg) {
-    t_pcb* pcb = (t_pcb*)arg;
-    usleep(tiempo_suspension * 1000);
-
-    if (pcb->estado == ESTADO_BLOCKED) {
-        pcb->estado = ESTADO_SUSP_BLOCKED;
-        pthread_mutex_lock(&mutex_susp_blocked);
-        queue_push(cola_susp_blocked, pcb);
-        pthread_mutex_unlock(&mutex_susp_blocked);
-        log_info(logger, "## (%d) Pasa de BLOCKED a SUSP_BLOCKED", pcb->pid);
-    }
-    return NULL;
-}
 
 
 void iniciar_planificadores() {
@@ -305,11 +280,12 @@ void enviar_pcb(t_pcb* pcb, int socket, t_log* logger) {
     eliminar_paquete(paquete);
 }
 
-void enviar_interrupcion_cpu() {
+void enviar_interrupcion_cpu(int socket_interrupt) {
     int signal = 1;
-    send(kernel_ctx.socket_interrupt, &signal, sizeof(int), 0);
+    send(socket_interrupt, &signal, sizeof(int), 0);
     log_info(logger, "[KERNEL → CPU] Interrupción enviada por SRT");
 }
+
 
 
 
@@ -318,6 +294,36 @@ int timestamp_milisegundos(){
     gettimeofday(&tv, NULL);
     return (uint64_t)(tv.tv_sec * 1000 + tv.tv_usec / 1000);
 }
+
+bool comparar_por_tamanio(void* a, void* b) {
+    t_pcb* pcb_a = (t_pcb*)a;
+    t_pcb* pcb_b = (t_pcb*)b;
+    return pcb_a->tamanio < pcb_b->tamanio;
+}
+
+int comparar_estimaciones(void* a, void* b) {
+    t_pcb* pcb_a = (t_pcb*)a;
+    t_pcb* pcb_b = (t_pcb*)b;
+    if (pcb_a->estimacion_rafaga < pcb_b->estimacion_rafaga) return -1;
+    if (pcb_a->estimacion_rafaga > pcb_b->estimacion_rafaga) return 1;
+    return 0;
+}
+
+
+void* temporizador_suspension(void* arg) {
+    t_pcb* pcb = (t_pcb*)arg;
+    usleep(tiempo_suspension * 1000);
+
+    if (pcb->estado == ESTADO_BLOCKED) {
+        pcb->estado = ESTADO_SUSP_BLOCKED;
+        pthread_mutex_lock(&mutex_susp_blocked);
+        queue_push(cola_susp_blocked, pcb);
+        pthread_mutex_unlock(&mutex_susp_blocked);
+        log_info(logger, "## (%d) Pasa de BLOCKED a SUSP_BLOCKED", pcb->pid);
+    }
+    return NULL;
+}
+
 
 
 t_cpu_conectada* seleccionar_cpu_libre() {

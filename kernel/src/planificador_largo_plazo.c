@@ -63,7 +63,6 @@ void* planificador_largo_plazo(void* args) {
             pcb->estado = ESTADO_READY;
             pthread_mutex_lock(&mutex_ready);
             list_add(lista_ready, pcb);
-            list_sort(lista_ready, comparar_estimaciones); // Ordena si algoritmo lo requiere
             pthread_mutex_unlock(&mutex_ready);
 
             sem_post(&sem_procesos_ready);
@@ -71,10 +70,8 @@ void* planificador_largo_plazo(void* args) {
         }
 
         /*if(){
-            ALGORITMO PMCP
-        } if(){
-            ALGORITMO FIFO
-        }*/
+            ALGORITMO PMCP// PARA USAR ESTE ALGORITMOS HAY QUE REESCRIBIR PARTE DEL PLANIFICADOR PARA USAR LISTAS DE NEW EN VEZ DE COLA (LO HAGO MAÑANA ME DUERMO)
+        } */
 
         
         // 3. Esperar un proceso nuevo en la cola NEW
@@ -100,7 +97,6 @@ void* planificador_largo_plazo(void* args) {
             pcb->estado = ESTADO_READY;
             pthread_mutex_lock(&mutex_ready);
             list_add(lista_ready, pcb);
-            list_sort(lista_ready, comparar_estimaciones); // Ordena si corresponde
             pthread_mutex_unlock(&mutex_ready);
 
             sem_post(&sem_procesos_ready);
