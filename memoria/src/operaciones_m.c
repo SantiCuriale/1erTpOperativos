@@ -607,7 +607,7 @@ t_instruccion* parsear_linea(char* linea, t_log* logger) {
         instruccio->codigo = IO;
         t_instruc_io* io = malloc(sizeof(t_instruc_io));
         char* dispositivo = strtok(NULL, " \n");
-        char* tiempo_str = strtok(NULL, " \n");
+        int tiempo_str = strtok(NULL, " \n");
         io->dispositivo = strdup(dispositivo);
         io->tiempo = atoi(tiempo_str);
         instruccio->instruccion = io;

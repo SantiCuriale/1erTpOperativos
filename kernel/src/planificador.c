@@ -20,7 +20,8 @@
 
 extern t_log* logger;
 extern int tiempo_suspension;
-extern int socket_memoria;
+extern int puerto_memoria;
+extern char* ip_memoria;
 extern t_list* lista_cpus;
 extern t_dictionary* dispositivos_io;
 
@@ -330,22 +331,44 @@ bool comparar_estimaciones(void* a, void* b) {
     return pcb_a->estimacion_rafaga < pcb_b->estimacion_rafaga;
 }
 
-
 void* temporizador_suspension(void* arg) {
     t_pcb* pcb = (t_pcb*)arg;
-    usleep(tiempo_suspension * 1000);
+    usleep(tiempo_suspension * 1000); // tiempo viene en milisegundos
 
     if (pcb->estado == ESTADO_BLOCKED) {
         pcb->estado = ESTADO_SUSP_BLOCKED;
         pthread_mutex_lock(&mutex_susp_blocked);
         queue_push(cola_susp_blocked, pcb);
         pthread_mutex_unlock(&mutex_susp_blocked);
+
         log_info(logger, "## (%d) Pasa de BLOCKED a SUSP_BLOCKED", pcb->pid);
+
+        // FALTA: avisar a Memoria (sacar de RAM y pasar a SWAP)
+        avisar_suspension_a_memoria(pcb);
     }
+
     return NULL;
 }
 
+void avisar_suspension_a_memoria(t_pcb* pcb) {
+    int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
 
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = SUSPENDER_PROCESO;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = sizeof(int);
+    paquete->buffer->stream = malloc(sizeof(int));
+    memcpy(paquete->buffer->stream, &(pcb->pid), sizeof(int));
+
+    void* a_enviar = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
+    send(socket_memoria, a_enviar, paquete->buffer->size + 2 * sizeof(int), 0);
+
+    log_info(logger, "[KERNEL → MEMORIA] SUSPENDER_PROCESO PID=%d", pcb->pid);
+
+    free(a_enviar);
+    eliminar_paquete(paquete);
+    liberar_conexion(socket_memoria);
+}
 
 t_cpu_conectada* seleccionar_cpu_libre() {
     pthread_mutex_lock(&mutex_cpus);

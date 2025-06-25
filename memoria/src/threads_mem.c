@@ -7,7 +7,7 @@
 #include <protocolo.h>
 
 //acepta conexiones, inicia un hilo por cliente
-extern t_logger* logger;
+extern t_log* logger;
 extern t_config* config;
 extern int tam_pagina;
 extern int entradas_por_tabla;

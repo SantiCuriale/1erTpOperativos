@@ -24,6 +24,7 @@ t_dictionary* dispositivos_io = NULL; // clave: nombre, valor: t_dispositivo_io*
 pthread_mutex_t mutex_io = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
 
+static t_pcb* pcb_en_ejecucion;
 
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt){
     pthread_t hilo_io, hilo_dispatch, hilo_interrupt;
@@ -73,7 +74,7 @@ void* thread_escucha_dispatch(void* args){
         int cod_op = recibir_operacion(cliente, data->logger);
 
         if(cod_op == -1){
-            log_error(data->logger, "[%s] Se cerró la conexión con IO", data->nombre);
+            log_error(data->logger, "[%s] Se cerró la conexión con DISPATCH", data->nombre);
             break;
         }
 
@@ -126,8 +127,9 @@ void* thread_escucha_dispatch(void* args){
                 break;
             }
             case IO: {
-                t_pcb* pcb; // implementala si no la tenés
-                //syscall_io(kernel_ctx.socket_dispatch, kernel_ctx.socket_io, data->logger, pcb);
+                t_instruc_io instruccion = recibir_instruct_io(cliente);
+                syscall_io(instruccion, data->logger, pcb_en_ejecucion);
+                pcb_en_ejecucion = NULL;
                 break;
             }
         }
@@ -154,7 +156,7 @@ void* thread_escucha_interrupt(void* args){
        int cod_op = recibir_operacion(cliente, data->logger);
 
         if(cod_op == -1){
-            log_error(data->logger, "[%s] Se cerró la conexión con IO", data->nombre);
+            log_error(data->logger, "[%s] Se cerró la conexión con INTERRUPT", data->nombre);
             break;
         }
 
@@ -228,13 +230,33 @@ void* thread_escucha_io(void* args){
                 log_info(data->logger, "Registrado dispositivo IO '%s' en socket %d", nombre_io, cliente);
                 free(nombre_io);
                 break;
-
             }
             case FIN_IO: {
                 int pid;
                 recv(cliente, &pid, sizeof(int), MSG_WAITALL);
                 log_info(data->logger, "[%s] Proceso PID=%d finalizó IO, pasarlo a READY", data->nombre, pid);
-                // FUTURO: buscar PCB, cambiar estado y mover a READY
+
+                t_pcb* pcb = buscar_pcb_por_pid(pid);
+                if(pcb == NULL){
+                    log_error(data->logger, "PCB no encontrada para PID %d", pid);
+                    break;
+                }
+
+                if (pcb->estado == ESTADO_SUSP_BLOCKED) {
+                    pcb->estado = ESTADO_SUSP_READY;
+                    pthread_mutex_lock(&mutex_susp_ready);
+                    queue_push(cola_susp_ready, pcb);
+                    pthread_mutex_unlock(&mutex_susp_ready);
+                    log_info(logger, "## (%d) IO terminado, pasa a SUSP_READY", pid);
+                } else if (pcb->estado == ESTADO_BLOCKED) {
+                    pcb->estado = ESTADO_READY;
+                    pthread_mutex_lock(&mutex_ready);
+                    list_add(lista_ready, pcb);
+                    pthread_mutex_unlock(&mutex_ready);
+                    sem_post(&sem_procesos_ready);
+                    log_info(logger, "## (%d) IO terminado, pasa a READY", pid);
+                }
+                break;
             }
         }
     }

@@ -183,19 +183,21 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
                     pcb->pid, instruccion.dispositivo, instruccion.tiempo);
 
             free(instruccion.dispositivo); 
-
             break;
         }
         case INIT_PROC:{
+            log_info(logger, "6 entre a INIT_PROC");
             t_instruc_init_proc proc = recibir_instruc_init_proc(socket_mem);
             ejecutar_init_proc(proc, socket_kernel, logger, pcb);
             break;
         }
         case DUMP_MEMORY:{
+            log_info(logger, "7 entre a DUMP_MEMORY");            
             ejecutar_dump_memory(logger,pcb,socket_mem);
             break;
         }
         case EXIT:{
+            log_info(logger, "8 entre a EXIT");
             ejecutar_exit(logger,pcb,socket_kernel, socket_mem);
             break;
         }

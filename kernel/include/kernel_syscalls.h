@@ -21,6 +21,6 @@ void syscall_exit(t_pcb* pcb,int socket_memoria);
 // Solicita un DUMP a Memoria, bloquea el proceso hasta recibir respuesta
 void syscall_dump_memory(t_pcb* pcb,int socket_memoria);
 
-void syscall_io(int socket_cpu, int socket_io, t_log* logger, t_pcb* pcb);
+void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb);
 
 #endif // KERNEL_SYSCALLS_H

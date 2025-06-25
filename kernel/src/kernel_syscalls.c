@@ -24,7 +24,9 @@ extern t_dictionary* dispositivos_io;
 extern pthread_mutex_t mutex_io;
 extern t_queue* cola_exit;
 extern pthread_mutex_t mutex_exit;
+extern t_list* lista_global_procesos;
 
+static t_pcb* pcb_en_ejecucion;
 
 void syscall_init_proc(char* path, int tamanio) {
     int pid = next_pid++;
@@ -48,7 +50,6 @@ void syscall_init_proc(char* path, int tamanio) {
     }
 
 }
-
 
 void syscall_exit(t_pcb* pcb, int socket_memoria) {
     pcb->estado = ESTADO_EXIT;
@@ -96,13 +97,10 @@ void syscall_dump_memory(t_pcb* pcb,int socket_memoria) {
     // Esto dependerá de cómo está estructurada la recepción en el hilo de Memoria
 } 
 
-void syscall_io(int socket_cpu, int socket_io, t_log* logger, t_pcb* pcb) {
-    // 1. Recibir instrucción IO desde CPU
-    t_instruc_io instruccion = recibir_instruct_io(socket_cpu);
-    log_info(logger, "Kernel: Recibí syscall IO - Dispositivo: %s, Tiempo: %d", 
-             instruccion.dispositivo, instruccion.tiempo);
+void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
+    
+    log_info(logger, "Kernel: Recibí syscall IO - Dispositivo: %s, Tiempo: %d", instruccion.dispositivo, instruccion.tiempo);
 
-    // 2. Buscar el dispositivo en el diccionario
     pthread_mutex_lock(&mutex_io);
     t_dispositivo_io* disp = dictionary_get(dispositivos_io, instruccion.dispositivo);
 
@@ -110,20 +108,23 @@ void syscall_io(int socket_cpu, int socket_io, t_log* logger, t_pcb* pcb) {
         pthread_mutex_unlock(&mutex_io);
         log_error(logger, "Dispositivo %s no encontrado. PID %d → EXIT", 
                   instruccion.dispositivo, pcb->pid);
+        
+        pcb->estado = ESTADO_EXIT;
 
         pthread_mutex_lock(&mutex_exit);
         queue_push(cola_exit, pcb);
         pthread_mutex_unlock(&mutex_exit);
 
-        //ENCOLAR EN LA COLA DE EXIT QUE NO TENGO IDEA COMO SE HACE
-
-        free(instruccion.dispositivo);
         return;
     }
 
     // 3. Buscar el PCB y moverlo a BLOCKED
     pcb->estado = ESTADO_BLOCKED; // función tuya
     queue_push(disp->cola_bloqueados, pcb);
+
+    pthread_t hilo_timer;
+    pthread_create(&hilo_timer, NULL, temporizador_suspension, (void*)pcb);
+    pthread_detach(hilo_timer);
 
     // 4. Si el dispositivo está libre, enviar la solicitud al módulo IO
     if (!disp->ocupado) {
@@ -136,10 +137,8 @@ void syscall_io(int socket_cpu, int socket_io, t_log* logger, t_pcb* pcb) {
         enviar_peticion_IO(&peticion, disp->socket);
         disp->ocupado = true;
 
-        log_info(logger, "Kernel → IO %s: PID %d ejecutando IO (%d ms)", 
-                 instruccion.dispositivo, peticion.pid, peticion.tiempo_io);
+        log_info(logger, "Kernel → IO %s: PID %d ejecutando IO (%d ms)", instruccion.dispositivo, peticion.pid, peticion.tiempo_io);
     }
 
     pthread_mutex_unlock(&mutex_io);
-    free(instruccion.dispositivo); 
 }

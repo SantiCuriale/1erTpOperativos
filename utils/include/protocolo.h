@@ -102,4 +102,6 @@ void enviar_instruct_io(t_instruc_io* instr, int socket);
 
 t_instruc_io recibir_instruct_io(int socket);
 
+void handshake_de_io_kernel(int socket_cliente, t_log* logger, char* nombre);
+
 #endif

@@ -566,3 +566,23 @@ t_instruc_io recibir_instruct_io(int socket_cliente) {
     free(buffer);
     return instruccion;
 }
+
+void handshake_de_io_kernel(int socket_cliente, t_log* logger, char* nombre){
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+
+	paquete->codigo_operacion = HANDSHAKE_IO;
+	paquete->buffer = malloc(sizeof(t_buffer));
+	paquete->buffer->size = strlen(nombre) + 1;
+	paquete->buffer->stream = malloc(paquete->buffer->size);
+	memcpy(paquete->buffer->stream, nombre, paquete->buffer->size);
+
+	int bytes = paquete->buffer->size + 2 * sizeof(int);
+
+	void *a_enviar = serializar_paquete(paquete, bytes);
+
+	send(socket_cliente, a_enviar, bytes, 0);
+
+	free(a_enviar);
+	eliminar_paquete(paquete);
+}
+    
