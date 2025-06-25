@@ -40,6 +40,7 @@ typedef struct {
 
 
 void* thread_escucha_modulo(void* args);
+
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt);
 
 void* thread_escucha_dispatch(void* args);

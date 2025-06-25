@@ -26,7 +26,7 @@ extern t_kernel_config kernel_config;
 extern t_contexto_kernel kernel_ctx;
 
 // Colas
-extern t_queue* cola_new;
+extern t_list* cola_new;
 extern t_list* lista_ready;
 extern t_queue* cola_exit;
 extern t_queue* cola_susp_ready;
@@ -113,39 +113,7 @@ void* planificador_corto_plazo(void* args) {
         // Guardás referencia si querés usarla después
         t_cpu_conectada* cpu_usada = cpu_destino;
 
-        int cod_op = recibir_operacion(cpu_destino->socket_dispatch, logger);
-        if (cod_op == DEVOLVER_CONTEXTO) {
-            log_info(logger, "[PCP] Recibido DEVOLVER_CONTEXTO desde CPU");
-
-            int tamanio;
-            void* buffer_recibido = recibir_buffer(&tamanio, cpu_usada->socket_dispatch);
-
-            t_pcb* pcb_devuelto = malloc(sizeof(t_pcb));
-            *pcb_devuelto = deserializar_pcb(buffer_recibido);
-            free(buffer_recibido);
-
-            int fin = timestamp_milisegundos();
-            int rafaga_real = fin - pcb_devuelto->tiempo_inicio_exec;
-            double alfa_real = atof(kernel_config.alfa);
-
-            double nueva_estimacion = alfa_real * rafaga_real +
-                                      (1 - alfa_real) * pcb_devuelto->estimacion_rafaga;
-            pcb_devuelto->estimacion_rafaga = nueva_estimacion;
-
-            log_info(logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms",
-                     pcb_devuelto->pid, rafaga_real, nueva_estimacion);
-
-            pcb_devuelto->estado = ESTADO_EXIT;
-
-            pthread_mutex_lock(&mutex_exit);
-            queue_push(cola_exit, pcb_devuelto);
-            pthread_mutex_unlock(&mutex_exit);
-
-            marcar_cpu_libre(cpu_usada->id_cpu);
-            log_info(logger, "## (%d) Terminado. CPU '%s' liberada", pcb_devuelto->pid, cpu_usada->id_cpu);
-
-            pcb_en_ejecucion = NULL;
-        }
+        int cod_op = recibir_operacion(cpu_usada->socket_dispatch, logger);
     }
     return NULL;
 }

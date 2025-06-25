@@ -1,6 +1,7 @@
 #include "threads_kernel.h"
 #include <socket_utils.h>
 #include <stdlib.h>
+#include <op_code.h>
 #include <protocolo.h>
 #include <kernel_syscalls.h>
 #include <string.h>
@@ -8,6 +9,7 @@
 #include <commons/collections/dictionary.h>
 #include <pthread.h>
 #include <protocolo.h>
+#include <semaphore.h>
 
 t_contexto_kernel kernel_ctx = {
     .socket_io = -1,
@@ -23,6 +25,16 @@ t_list* lista_cpus = NULL;
 t_dictionary* dispositivos_io = NULL; // clave: nombre, valor: t_dispositivo_io*
 pthread_mutex_t mutex_io = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
+extern pthread_mutex_t mutex_ready;
+extern pthread_mutex_t mutex_susp_ready;
+extern pthread_mutex_t mutex_susp_blocked;
+extern sem_t sem_procesos_ready;
+extern sem_t sem_procesos_susp_ready;
+extern t_list* cola_new;
+extern t_list* lista_ready;
+extern t_queue* cola_exit;
+extern t_queue* cola_susp_ready;
+extern t_queue* cola_susp_blocked;
 
 static t_pcb* pcb_en_ejecucion;
 
@@ -79,9 +91,54 @@ void* thread_escucha_dispatch(void* args){
         }
 
         switch (cod_op){
-            //HANDSHAKE CON CPU DISPATCH
+            case DEVOLVER_CONTEXTO:{
+            log_info(data->logger, "[PCP] Recibido DEVOLVER_CONTEXTO desde CPU");
+
+            int tamanio;
+            void* buffer_recibido = recibir_buffer(&tamanio, cliente);
+
+            t_pcb* pcb_devuelto = malloc(sizeof(t_pcb));
+            *pcb_devuelto = deserializar_pcb(buffer_recibido);
+            free(buffer_recibido);
+
+            int fin = timestamp_milisegundos();
+            int rafaga_real = fin - pcb_devuelto->tiempo_inicio_exec;
+            double alfa_real = atof(kernel_config.alfa);
+
+            double nueva_estimacion = alfa_real * rafaga_real + (1 - alfa_real) * pcb_devuelto->estimacion_rafaga;
+            pcb_devuelto->estimacion_rafaga = nueva_estimacion;
+
+            log_info(data->logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_devuelto->pid, rafaga_real, nueva_estimacion);
+            
+            switch (pcb_devuelto->estado){
+            case ESTADO_BLOCKED:{
+                //CODIGO
+                break;
+            }
+            case ESTADO_EXIT:{
+
+                pthread_mutex_lock(&mutex_exit);
+                queue_push(cola_exit, pcb_devuelto);
+                pthread_mutex_unlock(&mutex_exit);
+                break;
+            }
+
+            }
+            pcb_devuelto->estado = ESTADO_EXIT;
+
+            
+
+            marcar_cpu_libre(cpu_usada->id_cpu);
+            log_info(data->logger, "## (%d) Terminado. CPU '%s' liberada", pcb_devuelto->pid, cpu_usada->id_cpu);
+
+            pcb_en_ejecucion = NULL;
+        }
+            
+        //HANDSHAKE CON CPU DISPATCH
             case HANDSHAKE_CPU:{
+
                 char* id_cpu = recibir_nombre(cliente, data->logger);
+
                 if (id_cpu == NULL) {
                 	log_error(data->logger, "El id recibido de CPU es NULL. Cerrando hilo.");
 	                pthread_exit(NULL); // o return;
@@ -234,6 +291,9 @@ void* thread_escucha_io(void* args){
             case FIN_IO: {
                 int pid;
                 recv(cliente, &pid, sizeof(int), MSG_WAITALL);
+
+                // Falta que le llegue el char* y que lo habilite en el diccionario de dispositivos de IO
+
                 log_info(data->logger, "[%s] Proceso PID=%d finalizó IO, pasarlo a READY", data->nombre, pid);
 
                 t_pcb* pcb = buscar_pcb_por_pid(pid);
@@ -247,14 +307,14 @@ void* thread_escucha_io(void* args){
                     pthread_mutex_lock(&mutex_susp_ready);
                     queue_push(cola_susp_ready, pcb);
                     pthread_mutex_unlock(&mutex_susp_ready);
-                    log_info(logger, "## (%d) IO terminado, pasa a SUSP_READY", pid);
+                    log_info(data->logger, "## (%d) IO terminado, pasa a SUSP_READY", pid);
                 } else if (pcb->estado == ESTADO_BLOCKED) {
                     pcb->estado = ESTADO_READY;
                     pthread_mutex_lock(&mutex_ready);
                     list_add(lista_ready, pcb);
                     pthread_mutex_unlock(&mutex_ready);
                     sem_post(&sem_procesos_ready);
-                    log_info(logger, "## (%d) IO terminado, pasa a READY", pid);
+                    log_info(data->logger, "## (%d) IO terminado, pasa a READY", pid);
                 }
                 break;
             }

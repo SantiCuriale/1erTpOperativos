@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <protocolo.h>
 #include <sys/socket.h>
+#include <op_code.h>
 
 extern t_log* logger;
 extern t_kernel_config kernel_config;

@@ -2,6 +2,7 @@
 #define KERNEL_SYSCALLS_H
 
 #include "planificador.h"
+#include <op_code.h>
 
 typedef struct {
     int socket;
