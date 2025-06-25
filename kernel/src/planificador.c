@@ -30,11 +30,13 @@ extern t_kernel_config kernel_config;
 extern t_contexto_kernel kernel_ctx;
 
 // Colas
-t_queue* cola_new;
+t_list* lista_new;
 t_list* lista_ready;
 t_queue* cola_exit;
 t_queue* cola_susp_ready;
 t_queue* cola_susp_blocked;
+
+t_list* lista_global_procesos;
 
 // Mutex
 pthread_mutex_t mutex_new = PTHREAD_MUTEX_INITIALIZER;
@@ -42,6 +44,8 @@ pthread_mutex_t mutex_ready = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_exit = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_susp_ready = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_susp_blocked = PTHREAD_MUTEX_INITIALIZER;
+
+pthread_mutex_t mutex_procesos = PTHREAD_MUTEX_INITIALIZER;
 
 // Semáforos
 sem_t sem_procesos_new;
@@ -115,8 +119,8 @@ void finalizar_proceso(t_pcb* pcb, int socket_memoria) {
     pthread_mutex_unlock(&mutex_susp_ready);
 
     pthread_mutex_lock(&mutex_new);
-    if (!queue_is_empty(cola_new)) {
-        siguiente = queue_pop(cola_new);
+    if (!list_is_empty(lista_new)) {
+        t_pcb* siguiente = list_remove(lista_new, 0);
         pthread_mutex_unlock(&mutex_new);
 
         siguiente->estado = ESTADO_READY;
@@ -129,6 +133,7 @@ void finalizar_proceso(t_pcb* pcb, int socket_memoria) {
         return;
     }
     pthread_mutex_unlock(&mutex_new);
+
 }
 
 void manejar_fin_io(int pid_finalizado) {
@@ -165,7 +170,7 @@ void manejar_fin_io(int pid_finalizado) {
 
 
 void iniciar_planificadores() {
-    cola_new = queue_create();
+    lista_new = list_create();
     lista_ready = list_create();
     cola_exit = queue_create();
     cola_susp_ready = queue_create();
@@ -201,8 +206,12 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     memset(pcb->tiempo_en_milisegundos, 0, sizeof(pcb->tiempo_en_milisegundos));
     
     pthread_mutex_lock(&mutex_new);
-    queue_push(cola_new, pcb);
+    list_add(lista_new, pcb);
     pthread_mutex_unlock(&mutex_new);
+
+    pthread_mutex_lock(&mutex_procesos);
+    list_add(lista_global_procesos, pcb);
+    pthread_mutex_unlock(&mutex_procesos);
 
     sem_post(&sem_procesos_new);
     log_info(logger, "Nuevo proceso creado: PID=%d TAM=%d", pid, tamanio);
@@ -280,6 +289,20 @@ void enviar_pcb(t_pcb* pcb, int socket, t_log* logger) {
     eliminar_paquete(paquete);
 }
 
+t_pcb* buscar_pcb_por_pid(int pid_buscado) {
+    pthread_mutex_lock(&mutex_procesos);
+    for (int i = 0; i < list_size(lista_global_procesos); i++) {
+        t_pcb* pcb = list_get(lista_global_procesos, i);
+        if (pcb->pid == pid_buscado) {
+            pthread_mutex_unlock(&mutex_procesos);
+            return pcb;
+        }
+    }
+    pthread_mutex_unlock(&mutex_procesos);
+    return NULL; // no encontrado
+}
+
+
 void enviar_interrupcion_cpu(int socket_interrupt) {
     int signal = 1;
     send(socket_interrupt, &signal, sizeof(int), 0);
@@ -301,12 +324,10 @@ bool comparar_por_tamanio(void* a, void* b) {
     return pcb_a->tamanio < pcb_b->tamanio;
 }
 
-int comparar_estimaciones(void* a, void* b) {
+bool comparar_estimaciones(void* a, void* b) {
     t_pcb* pcb_a = (t_pcb*)a;
     t_pcb* pcb_b = (t_pcb*)b;
-    if (pcb_a->estimacion_rafaga < pcb_b->estimacion_rafaga) return -1;
-    if (pcb_a->estimacion_rafaga > pcb_b->estimacion_rafaga) return 1;
-    return 0;
+    return pcb_a->estimacion_rafaga < pcb_b->estimacion_rafaga;
 }
 
 

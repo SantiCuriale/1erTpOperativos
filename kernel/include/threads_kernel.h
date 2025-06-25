@@ -28,6 +28,7 @@ typedef struct {
     int estimacion_inicial;
     char* alfa;
     char* algoritmo_planificacion;
+    char* algoritmo_planificacion_largo;
 } t_kernel_config;
 
 typedef struct {

@@ -54,7 +54,7 @@ void* planificador_corto_plazo(void* args) {
         sem_wait(&sem_procesos_ready);
 
         pthread_mutex_lock(&mutex_ready);
-
+        
         if (strcmp(kernel_config.algoritmo_planificacion, "SJF") == 0) {
             list_sort(lista_ready, comparar_estimaciones);
             log_debug(logger, "READY ordenado por estimación (SJF)");

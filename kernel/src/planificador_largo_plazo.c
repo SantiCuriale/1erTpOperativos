@@ -28,7 +28,7 @@ extern t_kernel_config kernel_config;
 extern t_contexto_kernel kernel_ctx;
 
 // Colas
-extern t_queue* cola_new;
+extern t_list* lista_new;
 extern t_list* lista_ready;
 extern t_queue* cola_exit;
 extern t_queue* cola_susp_ready;
@@ -69,15 +69,19 @@ void* planificador_largo_plazo(void* args) {
             continue;
         }
 
-        /*if(){
-            ALGORITMO PMCP// PARA USAR ESTE ALGORITMOS HAY QUE REESCRIBIR PARTE DEL PLANIFICADOR PARA USAR LISTAS DE NEW EN VEZ DE COLA (LO HAGO MAÑANA ME DUERMO)
-        } */
-
-        
         // 3. Esperar un proceso nuevo en la cola NEW
         sem_wait(&sem_procesos_new);
         pthread_mutex_lock(&mutex_new);
-        t_pcb* pcb = queue_pop(cola_new);
+        t_pcb* pcb = NULL;
+
+        if (strcmp(kernel_config.algoritmo_planificacion_largo, "FIFO") == 0) {
+            pcb = list_remove(lista_new, 0);
+        } 
+        else if (strcmp(kernel_config.algoritmo_planificacion_largo, "PMCP") == 0) {
+            list_sort(lista_new, comparar_por_tamanio);
+            pcb = list_remove(lista_new, 0);
+        }
+
         pthread_mutex_unlock(&mutex_new);
 
         // 4. Intentar iniciar el proceso en Memoria
@@ -103,7 +107,7 @@ void* planificador_largo_plazo(void* args) {
         } else {
             // 6. Memoria rechazó: vuelve a NEW y se intentará luego
             pthread_mutex_lock(&mutex_new);
-            queue_push(cola_new, pcb);
+            list_add(lista_new, pcb);  // ANTES: queue_push(cola_new, pcb);
             pthread_mutex_unlock(&mutex_new);
 
             log_warning(logger, "## (%d) Memoria rechazó INIT_PROC. Se mantiene en NEW", pcb->pid);

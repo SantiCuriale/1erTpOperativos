@@ -21,6 +21,9 @@ t_kernel_config kernel_config;
 extern t_contexto_kernel kernel_ctx;
 extern t_list* lista_cpus;
 extern t_dictionary* dispositivos_io;
+extern t_list* lista_global_procesos;
+
+
 
 int main(int argc, char* argv[]){
 
@@ -72,6 +75,7 @@ int main(int argc, char* argv[]){
 
     lista_cpus = list_create();
     dispositivos_io = dictionary_create();
+    lista_global_procesos = list_create();
 
     iniciar_hilos_escucha(puerto_io, puerto_dispatch, puerto_interrupt);
 

@@ -34,27 +34,31 @@ typedef struct {
 
 
 
-// Funciones públicas
+// Funciones PCB
 t_pcb deserializar_pcb(void* buffer);
 void* serializar_pcb(t_pcb* pcb, int* size);
 void enviar_pcb(t_pcb* pcb, int socket, t_log* logger);
 t_pcb* recibir_pcb(int socket, t_log* logger);
+t_pcb* buscar_pcb_por_pid(int pid_buscado);
 
+// Iniciar Planificadores
 void iniciar_planificadores();
 
 void finalizar_proceso(t_pcb* pcb, int socket_memoria);
 void manejar_fin_io(int pid_finalizado);
 bool comparar_por_tamanio(void* a, void* b);
-int comparar_estimaciones(void* a, void* b);
+bool comparar_estimaciones(void* a, void* b);
 void* temporizador_suspension(void* arg);
 
 int timestamp_milisegundos();
 
+// Crear Procesos 
 void crear_proceso(int pid, int tamanio, char* ruta_archivo);
 void crear_proceso_con_pseudocodigo(char* path, int tamanio);
 
 void enviar_interrupcion_cpu();
 
+// Buscas CPU Libre
 void marcar_cpu_libre(char* id_cpu);
 t_cpu_conectada* seleccionar_cpu_libre();
 
