@@ -55,7 +55,7 @@ sem_t sem_procesos_susp_ready;
 
 extern pthread_mutex_t mutex_cpus;
 
-static int next_pid = 0;
+int next_pid = 0;
 
 // Proceso actualmente en ejecución
 static t_pcb* pcb_en_ejecucion = NULL;

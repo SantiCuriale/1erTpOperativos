@@ -13,6 +13,7 @@
 #include <sys/socket.h>
 #include <op_code.h>
 #include <socket_utils.h>
+#include <semaphore.h>
 
 extern t_log* logger;
 extern t_kernel_config kernel_config;
@@ -101,16 +102,14 @@ void syscall_dump_memory(t_pcb* pcb) {
         pthread_mutex_unlock(&mutex_ready);
         sem_post(&sem_procesos_ready);
 
-        log_info(logger, "## (%d) Dump exitoso, proceso desbloqueado y en READY", pid);
-        break;
+        log_info(logger, "## (%d) Dump exitoso, proceso desbloqueado y en READY", pcb->pid);
     } if (cod_op == DUMP_ERROR){
         pcb->estado = ESTADO_EXIT;
         pthread_mutex_lock(&mutex_exit);
         queue_push(cola_exit, pcb);
         pthread_mutex_unlock(&mutex_exit);
 
-        log_error(logger, "## (%d) Dump fallido. Proceso enviado a EXIT", pid);
-        break;
+        log_error(logger, "## (%d) Dump fallido. Proceso enviado a EXIT", pcb->pid);
     }
     
 } 
