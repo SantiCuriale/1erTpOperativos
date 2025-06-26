@@ -88,4 +88,9 @@ typedef struct {
     int tiempo;
 } t_instruc_io;
 
+typedef struct{
+    char* dispositivo;
+    int pid;
+}t_fin_io
+
 #endif

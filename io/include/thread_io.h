@@ -8,6 +8,7 @@ typedef struct{
     int pid;
     int tiempo_io;
     int socket_kernel;
+    char* dispositivo;
     t_log* logger;
 }t_args_io;
 

@@ -58,6 +58,7 @@ int main(int argc, char* argv[]) {
                 args->pid = peticion.pid;
                 args->tiempo_io = peticion.tiempo_io;
                 args->socket_kernel = socket_kernel;
+                args->dispositivo = nombre_dispositivo;
                 args->logger = logger;
 
                 pthread_t hilo_io;

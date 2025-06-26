@@ -104,4 +104,10 @@ t_instruc_io recibir_instruct_io(int socket);
 
 void handshake_de_io_kernel(int socket_cliente, t_log* logger, char* nombre);
 
+void* serializar_fin_io(t_fin_io* fin_io, int* size_out);
+
+void enviar_fin_io(t_fin_io* fin_io, int socket);
+
+t_fin_io recibir_fin_io(int socket);
+
 #endif

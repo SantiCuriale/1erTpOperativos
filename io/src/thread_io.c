@@ -10,7 +10,11 @@ void* atender_io(void* args){
     usleep(datos->tiempo_io);  
     log_info(datos->logger, "## PID: %d - Fin de IO", datos->pid);
 
-    enviar_mensaje("FIN IO", datos->socket_kernel, datos->logger);
+    t_fin_io fin_io;
+    fin_io.pid = datos->pid;
+    fin_io.dispositivo = datos->dispositivo;
+
+    enviar_fin_io(fin_io,datos->socket_kernel);
 
     free(datos);
     return NULL;

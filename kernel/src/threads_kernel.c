@@ -28,6 +28,7 @@ pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
 extern pthread_mutex_t mutex_ready;
 extern pthread_mutex_t mutex_susp_ready;
 extern pthread_mutex_t mutex_susp_blocked;
+extern pthread_mutex_t mutex_exit;
 extern sem_t sem_procesos_ready;
 extern sem_t sem_procesos_susp_ready;
 extern t_list* cola_new;
@@ -35,67 +36,62 @@ extern t_list* lista_ready;
 extern t_queue* cola_exit;
 extern t_queue* cola_susp_ready;
 extern t_queue* cola_susp_blocked;
+extern t_kernel_config kernel_config;
 
 static t_pcb* pcb_en_ejecucion;
 
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt){
     pthread_t hilo_io, hilo_dispatch, hilo_interrupt;
 
-    // IO
-    t_args_escucha* args_io = malloc(sizeof(t_args_escucha));
-    args_io->puerto = puerto_io;
-    args_io->nombre = "IO";
-    args_io->socket_destino = &kernel_ctx.socket_io;
-    args_io->lock = &kernel_ctx.lock_io;
-    args_io->logger = kernel_ctx.logger;
-    pthread_create(&hilo_io, NULL, thread_escucha_io, (void*) args_io);
+    int* arg_io = malloc(sizeof(int));
+    int* arg_dispatch = malloc(sizeof(int));
+    int* arg_interrupt = malloc(sizeof(int));
 
-    // DISPATCH
-    t_args_escucha* args_dispatch = malloc(sizeof(t_args_escucha));
-    args_dispatch->puerto = puerto_dispatch;
-    args_dispatch->nombre = "DISPATCH";
-    args_dispatch->socket_destino = &kernel_ctx.socket_dispatch;
-    args_dispatch->lock = &kernel_ctx.lock_dispatch;
-    args_dispatch->logger = kernel_ctx.logger;
-    pthread_create(&hilo_dispatch, NULL, thread_escucha_dispatch, (void*) args_dispatch);
+    *arg_io = puerto_io;
+    *arg_dispatch = puerto_dispatch;
+    *arg_interrupt = puerto_interrupt;
 
-    // INTERRUPT
-    t_args_escucha* args_interrupt = malloc(sizeof(t_args_escucha));
-    args_interrupt->puerto = puerto_interrupt;
-    args_interrupt->nombre = "INTERRUPT";
-    args_interrupt->socket_destino = &kernel_ctx.socket_interrupt;
-    args_interrupt->lock = &kernel_ctx.lock_interrupt;
-    args_interrupt->logger = kernel_ctx.logger;
-    pthread_create(&hilo_interrupt, NULL, thread_escucha_interrupt, (void*) args_interrupt);
-
+    pthread_create(&hilo_io, NULL, thread_escucha_io, arg_io);
+    pthread_create(&hilo_dispatch, NULL, thread_escucha_dispatch, arg_dispatch);
+    pthread_create(&hilo_interrupt, NULL, thread_escucha_interrupt, arg_interrupt);
 }
 
-void* thread_escucha_dispatch(void* args){
-    t_args_escucha* data = (t_args_escucha*) args;
+// ----------- Dispatch -----------
 
-    log_info(data->logger,"[%s] Escuchando en el puerto %d",data->nombre,data->puerto);
-    int servidor = iniciar_servidor(data->puerto,data->logger);
-    int cliente = esperar_cliente(servidor,data->logger);
-    log_info(data->logger, "[%s] Cliente conectado en socket %d", data->nombre, cliente);
-
-    pthread_mutex_lock(data->lock);
-    *(data->socket_destino) = cliente; // para asegurarse de que no se sobreescriba el socket
-    pthread_mutex_unlock(data->lock);
+void* thread_escucha_dispatch(void* arg){
+    int puerto = *(int*)arg;
+    free(arg);
+    int servidor = iniciar_servidor(puerto, kernel_ctx.logger);
+    log_info(kernel_ctx.logger, "[DISPATCH] Escuchando en el puerto %d", puerto);
 
     while (1){
-        int cod_op = recibir_operacion(cliente, data->logger);
+        int cliente = esperar_cliente(servidor, kernel_ctx.logger);
+        log_info(kernel_ctx.logger, "[DISPATCH] Cliente conectado: socket %d", cliente);
 
-        if(cod_op == -1){
-            log_error(data->logger, "[%s] Se cerró la conexión con DISPATCH", data->nombre);
-            break;
-        }
+        int* socket_cliente = malloc(sizeof(int));
+        *socket_cliente = cliente;
+        pthread_t hilo;
+        pthread_create(&hilo, NULL, atender_cpu_dispatch, socket_cliente);
+        pthread_detach(hilo);
+    }
+    return NULL;
+}
+
+void* atender_cpu_dispatch(void* arg){
+    int socket_dispatch = *(int*)arg;
+    free(arg);
+
+    while (1){
+        int cod_op = recibir_operacion(socket_dispatch, kernel_ctx.logger);
+        if(cod_op == -1) break;
 
         switch (cod_op){
             case DEVOLVER_CONTEXTO:{
-            log_info(data->logger, "[PCP] Recibido DEVOLVER_CONTEXTO desde CPU");
+            log_info(kernel_ctx.logger, "[PCP] Recibido DEVOLVER_CONTEXTO desde CPU");
+            t_cpu_conectada* cpu_usada;
 
             int tamanio;
-            void* buffer_recibido = recibir_buffer(&tamanio, cliente);
+            void* buffer_recibido = recibir_buffer(&tamanio, socket_dispatch);
 
             t_pcb* pcb_devuelto = malloc(sizeof(t_pcb));
             *pcb_devuelto = deserializar_pcb(buffer_recibido);
@@ -108,7 +104,7 @@ void* thread_escucha_dispatch(void* args){
             double nueva_estimacion = alfa_real * rafaga_real + (1 - alfa_real) * pcb_devuelto->estimacion_rafaga;
             pcb_devuelto->estimacion_rafaga = nueva_estimacion;
 
-            log_info(data->logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_devuelto->pid, rafaga_real, nueva_estimacion);
+            log_info(kernel_ctx.logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_devuelto->pid, rafaga_real, nueva_estimacion);
             
             switch (pcb_devuelto->estado){
             case ESTADO_BLOCKED:{
@@ -129,151 +125,122 @@ void* thread_escucha_dispatch(void* args){
             
 
             marcar_cpu_libre(cpu_usada->id_cpu);
-            log_info(data->logger, "## (%d) Terminado. CPU '%s' liberada", pcb_devuelto->pid, cpu_usada->id_cpu);
+            log_info(kernel_ctx.logger, "## (%d) Terminado. CPU '%s' liberada", pcb_devuelto->pid, cpu_usada->id_cpu);
 
             pcb_en_ejecucion = NULL;
-        }
-            
-        //HANDSHAKE CON CPU DISPATCH
-            case HANDSHAKE_CPU:{
-
-                char* id_cpu = recibir_nombre(cliente, data->logger);
-
-                if (id_cpu == NULL) {
-                	log_error(data->logger, "El id recibido de CPU es NULL. Cerrando hilo.");
-	                pthread_exit(NULL); // o return;
-                }
-                
-                log_info(data->logger, "[%s] Recibí handshake de CPU: %s", data->nombre, id_cpu);
+          } 
+            case HANDSHAKE_CPU: {
+                char* id = recibir_nombre(socket_dispatch, kernel_ctx.logger);
+                log_info(kernel_ctx.logger, "[DISPATCH] Handshake CPU: %s", id);
 
                 t_cpu_conectada* cpu = malloc(sizeof(t_cpu_conectada));
-                cpu->id_cpu = strdup(id_cpu);
-                cpu->socket_dispatch = cliente;
+                cpu->id_cpu = strdup(id);
+                cpu->socket_dispatch = socket_dispatch;
                 cpu->socket_interrupt = -1;
                 cpu->libre = true;
-
 
                 pthread_mutex_lock(&mutex_cpus);
                 list_add(lista_cpus, cpu);
                 pthread_mutex_unlock(&mutex_cpus);
-                
-                free(id_cpu);
-                break;
-            }
-            
-            //SYSCALLS
-            case DUMP_MEMORY:{
-                log_info(data->logger, "## (<PID>) - Solicitó syscall: <NOMBRE_SYSCALL>");
-                //syscall_dump_memory();
-                break;
-            }
-            case INIT_PROC: {
-                char* path;
-                int tamanio;
-
-                // recibir parámetros desde CPU (ej: recibir cadena y entero)
-                //path = recibri_string(cliente); CNO SE QUE ES ESTA FUNCION BLDO
-                recv(cliente, &tamanio, sizeof(int), MSG_WAITALL);
-
-                syscall_init_proc(path, tamanio);
-                free(path);
-                break;
-            }
-            case EXIT:{
-                //syscall_exit();
+                free(id);
                 break;
             }
             case IO: {
-                t_instruc_io instruccion = recibir_instruct_io(cliente);
-                syscall_io(instruccion, data->logger, pcb_en_ejecucion);
+                t_instruc_io inst = recibir_instruct_io(socket_dispatch);
+                syscall_io(inst, kernel_ctx.logger, pcb_en_ejecucion);
                 pcb_en_ejecucion = NULL;
+                break;
+            }
+            case EXIT: {
+                //syscall_exit(pcb_en_ejecucion);
+                pcb_en_ejecucion = NULL;
+                break;
+            }
+            case DUMP_MEMORY: {
+                //syscall_dump_memory(pcb_en_ejecucion);
                 break;
             }
         }
     }
-    
-
-    free(data);
     return NULL;
 }
 
-void* thread_escucha_interrupt(void* args){
-    t_args_escucha* data = (t_args_escucha*) args;
+// ----------- Interrupt -----------
 
-    log_info(data->logger,"[%s] Escuchando en el puerto %d",data->nombre,data->puerto);
-    int servidor = iniciar_servidor(data->puerto,data->logger);
-    int cliente = esperar_cliente(servidor,data->logger);
-    log_info(data->logger, "[%s] Cliente conectado en socket %d", data->nombre, cliente);
-
-    pthread_mutex_lock(data->lock);
-    *(data->socket_destino) = cliente; // para asegurarse de que no se sobreescriba el socket
-    pthread_mutex_unlock(data->lock);
+void* thread_escucha_interrupt(void* arg){
+    int puerto = *(int*)arg;
+    free(arg);
+    int servidor = iniciar_servidor(puerto, kernel_ctx.logger);
+    log_info(kernel_ctx.logger, "[INTERRUPT] Escuchando en puerto %d", puerto);
 
     while (1){
-       int cod_op = recibir_operacion(cliente, data->logger);
+        int cliente = esperar_cliente(servidor, kernel_ctx.logger);
+        log_info(kernel_ctx.logger, "[INTERRUPT] Cliente conectado: socket %d", cliente);
 
-        if(cod_op == -1){
-            log_error(data->logger, "[%s] Se cerró la conexión con INTERRUPT", data->nombre);
-            break;
-        }
+        int* socket_cliente = malloc(sizeof(int));
+        *socket_cliente = cliente;
+        pthread_t hilo;
+        pthread_create(&hilo, NULL, atender_cpu_interrupt, socket_cliente);
+        pthread_detach(hilo);
+    }
+    return NULL;
+}
 
-        switch (cod_op){
-            //HADNSHAKE CPU INTERRUPT
-            case HANDSHAKE_CPU:{
-                char* id_cpu = recibir_nombre(cliente, data->logger);
-                log_info(data->logger, "[%s] Recibí handshake de CPU: %s", data->nombre, id_cpu);
+void* atender_cpu_interrupt(void* arg){
+    int socket_interrupt = *(int*)arg;
+    free(arg);
 
+    int cod_op = recibir_operacion(socket_interrupt, kernel_ctx.logger);
+    if (cod_op == HANDSHAKE_CPU){
+        char* id = recibir_nombre(socket_interrupt, kernel_ctx.logger);
+        log_info(kernel_ctx.logger, "[INTERRUPT] Handshake CPU: %s", id);
 
-                pthread_mutex_lock(&mutex_cpus);
-                bool encontrado = false;
-                for (int i = 0; i < list_size(lista_cpus); i++)
-                {
-                    t_cpu_conectada* cpu = list_get(lista_cpus, i);
-                    if (strcmp(cpu->id_cpu, id_cpu) == 0)
-                    {
-                        cpu->socket_interrupt = cliente;
-                        encontrado = true;
-                        log_info(data->logger, "Handshake INTERRUPT CPU '%s' conectado en socket %d", id_cpu, cliente);
-                        break;
-                    }
-                    
-                }
-                pthread_mutex_unlock(&mutex_cpus);
-
-                free(id_cpu);
+        pthread_mutex_lock(&mutex_cpus);
+        for (int i = 0; i < list_size(lista_cpus); i++){
+            t_cpu_conectada* cpu = list_get(lista_cpus, i);
+            if (strcmp(cpu->id_cpu, id) == 0){
+                cpu->socket_interrupt = socket_interrupt;
+                break;
             }
         }
-
+        pthread_mutex_unlock(&mutex_cpus);
+        free(id);
     }
-    
-
-    free(data);
     return NULL;
 }
 
-void* thread_escucha_io(void* args){
-    t_args_escucha* data = (t_args_escucha*) args;
+// ----------- IO -----------
 
-    log_info(data->logger,"[%s] Escuchando en el puerto %d",data->nombre,data->puerto);
-    int servidor = iniciar_servidor(data->puerto,data->logger);
-    int cliente = esperar_cliente(servidor,data->logger);
-    log_info(data->logger, "[%s] Cliente conectado en socket %d", data->nombre, cliente);
-
-    pthread_mutex_lock(data->lock);
-    *(data->socket_destino) = cliente; // para asegurarse de que no se sobreescriba el socket
-    pthread_mutex_unlock(data->lock);
+void* thread_escucha_io(void* arg){
+    int puerto = *(int*)arg;
+    free(arg);
+    int servidor = iniciar_servidor(puerto, kernel_ctx.logger);
+    log_info(kernel_ctx.logger, "[IO] Escuchando en puerto %d", puerto);
 
     while (1){
-       int cod_op = recibir_operacion(cliente, data->logger);
+        int cliente = esperar_cliente(servidor, kernel_ctx.logger);
+        log_info(kernel_ctx.logger, "[IO] Cliente IO conectado: socket %d", cliente);
 
-        if(cod_op == -1){
-            log_error(data->logger, "[%s] Se cerró la conexión con IO", data->nombre);
-            break;
-        }
+        int* socket_cliente = malloc(sizeof(int));
+        *socket_cliente = cliente;
+        pthread_t hilo;
+        pthread_create(&hilo, NULL, atender_dispositivo_io, socket_cliente);
+        pthread_detach(hilo);
+    }
+    return NULL;
+}
+
+void* atender_dispositivo_io(void* arg){
+    int cliente = *(int*)arg;
+    free(arg);
+  
+    while (1){
+        int cod_op = recibir_operacion(cliente, kernel_ctx.logger);
+        if (cod_op == -1) break;
 
         switch (cod_op){
-            case HANDSHAKE_IO:{
-                char* nombre_io = recibir_nombre(cliente, data->logger); // handshake: recibe nombre
+            case HANDSHAKE_IO: {
+                char* nombre = recibir_nombre(cliente, kernel_ctx.logger);
 
                 t_dispositivo_io* disp = malloc(sizeof(t_dispositivo_io));
                 disp->socket = cliente;
@@ -281,47 +248,38 @@ void* thread_escucha_io(void* args){
                 disp->ocupado = false;
 
                 pthread_mutex_lock(&mutex_io);
-                dictionary_put(dispositivos_io, nombre_io, disp);
+                dictionary_put(dispositivos_io, nombre, disp);
                 pthread_mutex_unlock(&mutex_io);
 
-                log_info(data->logger, "Registrado dispositivo IO '%s' en socket %d", nombre_io, cliente);
-                free(nombre_io);
+                log_info(kernel_ctx.logger, "[IO] Dispositivo registrado: %s", nombre);
+                free(nombre);
                 break;
             }
             case FIN_IO: {
-                int pid;
-                recv(cliente, &pid, sizeof(int), MSG_WAITALL);
+                t_fin_io datos = recibir_fin_io(cliente);
+                
+                log_info(kernel_ctx.logger, "[IO] Fin de IO para PID=%d", datos.pid);
+                //aca hay que hacer lo del dispositivo
 
-                // Falta que le llegue el char* y que lo habilite en el diccionario de dispositivos de IO
-
-                log_info(data->logger, "[%s] Proceso PID=%d finalizó IO, pasarlo a READY", data->nombre, pid);
 
                 t_pcb* pcb = buscar_pcb_por_pid(pid);
-                if(pcb == NULL){
-                    log_error(data->logger, "PCB no encontrada para PID %d", pid);
-                    break;
-                }
+                if (!pcb) break;
 
-                if (pcb->estado == ESTADO_SUSP_BLOCKED) {
-                    pcb->estado = ESTADO_SUSP_READY;
-                    pthread_mutex_lock(&mutex_susp_ready);
-                    queue_push(cola_susp_ready, pcb);
-                    pthread_mutex_unlock(&mutex_susp_ready);
-                    log_info(data->logger, "## (%d) IO terminado, pasa a SUSP_READY", pid);
-                } else if (pcb->estado == ESTADO_BLOCKED) {
+                if (pcb->estado == ESTADO_BLOCKED) {
                     pcb->estado = ESTADO_READY;
                     pthread_mutex_lock(&mutex_ready);
                     list_add(lista_ready, pcb);
                     pthread_mutex_unlock(&mutex_ready);
                     sem_post(&sem_procesos_ready);
-                    log_info(data->logger, "## (%d) IO terminado, pasa a READY", pid);
+                } else if (pcb->estado == ESTADO_SUSP_BLOCKED) {
+                    pcb->estado = ESTADO_SUSP_READY;
+                    pthread_mutex_lock(&mutex_susp_ready);
+                    queue_push(cola_susp_ready, pcb);
+                    pthread_mutex_unlock(&mutex_susp_ready);
                 }
                 break;
             }
         }
     }
-    
-
-    free(data);
     return NULL;
 }

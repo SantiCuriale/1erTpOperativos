@@ -49,4 +49,10 @@ void* thread_escucha_interrupt(void* args);
 
 void* thread_escucha_io(void* args);
 
+void* atender_cpu_dispatch(void* arg);
+
+void* atender_cpu_interrupt(void* arg);
+
+void* atender_dispositivo_io(void* arg);
+
 #endif
