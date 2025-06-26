@@ -26,7 +26,10 @@ typedef enum {
     OBTENER_MARCO,
     MEMORY_DUMP,
 
-    
+    DUMP_ERROR,
+    DUMP_FINALIZADO_OK,
+
+
     IO,
     INIT_PROC,
     DUMP_MEMORY,
@@ -91,6 +94,6 @@ typedef struct {
 typedef struct{
     char* dispositivo;
     int pid;
-}t_fin_io
+}t_fin_io;
 
 #endif

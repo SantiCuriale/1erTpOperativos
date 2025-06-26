@@ -66,6 +66,24 @@ void* atender_cliente(void* args) {
             case FINALIZAR_PROCESO:{
                 finalizar_proceso(socket_cliente, logger);
             }
+            case DUMP_MEMORY:{
+
+            }
+            case SUSPENDER_PROCESO:{
+                
+            }
+            case WRITE:{
+
+            }
+            case READ:{
+
+            }
+            case LEER_PAGINA_COMPLETA:{
+
+            }
+            case OBTENER_TABLA_O_MARCO:{
+
+            }
             case -1:{
                 log_info(logger, "Cliente desconectado");
                 close(socket_cliente);

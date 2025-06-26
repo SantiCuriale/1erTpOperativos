@@ -45,7 +45,7 @@ extern sem_t sem_procesos_ready;
 extern sem_t sem_procesos_susp_ready;
 
 // Proceso actualmente en ejecución
-static t_pcb* pcb_en_ejecucion = NULL;
+t_pcb* pcb_en_ejecucion = NULL;
 
 
 void* planificador_corto_plazo(void* args) {
@@ -81,6 +81,7 @@ void* planificador_corto_plazo(void* args) {
                 pthread_mutex_unlock(&mutex_ready);
 
                 pcb_en_ejecucion = pcb;
+
             } else {
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb);
@@ -99,6 +100,7 @@ void* planificador_corto_plazo(void* args) {
             list_add(lista_ready, pcb_en_ejecucion); // lo volvés a ready
             pthread_mutex_unlock(&mutex_ready);
             sem_post(&sem_procesos_ready);
+            pcb_en_ejecucion = NULL;
             continue;
         }
 
@@ -110,10 +112,7 @@ void* planificador_corto_plazo(void* args) {
         // Enviás el PCB al dispatch de la CPU seleccionada
         enviar_pcb(pcb_en_ejecucion, cpu_destino->socket_dispatch, logger);
 
-        // Guardás referencia si querés usarla después
-        t_cpu_conectada* cpu_usada = cpu_destino;
 
-        int cod_op = recibir_operacion(cpu_usada->socket_dispatch, logger);
     }
     return NULL;
 }

@@ -38,7 +38,7 @@ extern t_queue* cola_susp_ready;
 extern t_queue* cola_susp_blocked;
 extern t_kernel_config kernel_config;
 
-static t_pcb* pcb_en_ejecucion;
+extern t_pcb* pcb_en_ejecucion;
 
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt){
     pthread_t hilo_io, hilo_dispatch, hilo_interrupt;
@@ -86,49 +86,6 @@ void* atender_cpu_dispatch(void* arg){
         if(cod_op == -1) break;
 
         switch (cod_op){
-            case DEVOLVER_CONTEXTO:{
-            log_info(kernel_ctx.logger, "[PCP] Recibido DEVOLVER_CONTEXTO desde CPU");
-            t_cpu_conectada* cpu_usada;
-
-            int tamanio;
-            void* buffer_recibido = recibir_buffer(&tamanio, socket_dispatch);
-
-            t_pcb* pcb_devuelto = malloc(sizeof(t_pcb));
-            *pcb_devuelto = deserializar_pcb(buffer_recibido);
-            free(buffer_recibido);
-
-            int fin = timestamp_milisegundos();
-            int rafaga_real = fin - pcb_devuelto->tiempo_inicio_exec;
-            double alfa_real = atof(kernel_config.alfa);
-
-            double nueva_estimacion = alfa_real * rafaga_real + (1 - alfa_real) * pcb_devuelto->estimacion_rafaga;
-            pcb_devuelto->estimacion_rafaga = nueva_estimacion;
-
-            log_info(kernel_ctx.logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_devuelto->pid, rafaga_real, nueva_estimacion);
-            
-            switch (pcb_devuelto->estado){
-            case ESTADO_BLOCKED:{
-                //CODIGO
-                break;
-            }
-            case ESTADO_EXIT:{
-
-                pthread_mutex_lock(&mutex_exit);
-                queue_push(cola_exit, pcb_devuelto);
-                pthread_mutex_unlock(&mutex_exit);
-                break;
-            }
-
-            }
-            pcb_devuelto->estado = ESTADO_EXIT;
-
-            
-
-            marcar_cpu_libre(cpu_usada->id_cpu);
-            log_info(kernel_ctx.logger, "## (%d) Terminado. CPU '%s' liberada", pcb_devuelto->pid, cpu_usada->id_cpu);
-
-            pcb_en_ejecucion = NULL;
-          } 
             case HANDSHAKE_CPU: {
                 char* id = recibir_nombre(socket_dispatch, kernel_ctx.logger);
                 log_info(kernel_ctx.logger, "[DISPATCH] Handshake CPU: %s", id);
@@ -145,19 +102,73 @@ void* atender_cpu_dispatch(void* arg){
                 free(id);
                 break;
             }
+            case DEVOLVER_CONTEXTO: {
+                log_info(kernel_ctx.logger, "[DISPATCH] Recibí DEVOLVER_CONTEXTO");
+
+                int tamanio;
+                void* buffer_recibido = recibir_buffer(&tamanio, socket_dispatch);
+
+                if (pcb_en_ejecucion != NULL) {
+                    log_warning(kernel_ctx.logger, "Ya hay una PCB en ejecución. ¿No se liberó antes?");
+                    free(pcb_en_ejecucion);
+                }
+
+                pcb_en_ejecucion = malloc(sizeof(t_pcb));
+                *pcb_en_ejecucion = deserializar_pcb(buffer_recibido);
+                free(buffer_recibido);
+
+                int fin = timestamp_milisegundos();
+                int rafaga_real = fin - pcb_en_ejecucion->tiempo_inicio_exec;
+                double alfa_real = atof(kernel_config.alfa);
+
+                double nueva_estimacion = alfa_real * rafaga_real + (1 - alfa_real) * pcb_en_ejecucion->estimacion_rafaga;
+                pcb_en_ejecucion->estimacion_rafaga = nueva_estimacion;
+
+                log_info(kernel_ctx.logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_en_ejecucion->pid, rafaga_real, nueva_estimacion);
+    
+                break;
+            }
             case IO: {
+                if(pcb_en_ejecucion == NULL){
+                    log_error(kernel_ctx.logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
+                    break;
+                }
+
                 t_instruc_io inst = recibir_instruct_io(socket_dispatch);
                 syscall_io(inst, kernel_ctx.logger, pcb_en_ejecucion);
+
+                //MARCAR CPU Libre
+                marcar_cpu_libre_por_socket(socket_dispatch);
                 pcb_en_ejecucion = NULL;
                 break;
             }
             case EXIT: {
-                //syscall_exit(pcb_en_ejecucion);
+                //REVISAR SYSCALL EXIT XQ CREO Q ESTA MAL
+                if (pcb_en_ejecucion == NULL) {
+                    log_error(kernel_ctx.logger, "[DISPATCH] Se recibió EXIT pero no hay PCB devuelta");
+                    break;
+                }
+
+                pcb_en_ejecucion->estado = ESTADO_EXIT;
+                pthread_mutex_lock(&mutex_exit);
+                queue_push(cola_exit, pcb_en_ejecucion);
+                pthread_mutex_unlock(&mutex_exit);
+
+                marcar_cpu_libre_por_socket(socket_dispatch);
+                log_info(kernel_ctx.logger, "## (%d) Terminado y enviado a EXIT", pcb_en_ejecucion->pid);
+
                 pcb_en_ejecucion = NULL;
                 break;
             }
             case DUMP_MEMORY: {
-                //syscall_dump_memory(pcb_en_ejecucion);
+                syscall_dump_memory(pcb_en_ejecucion);
+                break;
+            }
+            case INIT_PROC:{
+                t_instruc_init_proc init_proces = recibir_instruc_init_proc(socket_dispatch);
+                
+                syscall_init_proc(init_proces.archivo_pseudo, init_proces.tamanio);
+
                 break;
             }
         }
@@ -257,12 +268,39 @@ void* atender_dispositivo_io(void* arg){
             }
             case FIN_IO: {
                 t_fin_io datos = recibir_fin_io(cliente);
-                
-                log_info(kernel_ctx.logger, "[IO] Fin de IO para PID=%d", datos.pid);
-                //aca hay que hacer lo del dispositivo
 
+                log_info(kernel_ctx.logger, "[IO] Fin de IO para PID=%d en dispositivo %s", datos.pid, datos.dispositivo);
 
-                t_pcb* pcb = buscar_pcb_por_pid(pid);
+                pthread_mutex_lock(&mutex_io);
+                t_dispositivo_io* disp = dictionary_get(dispositivos_io, datos.dispositivo);
+
+                if (disp == NULL) {
+                    pthread_mutex_unlock(&mutex_io);
+                    log_error(kernel_ctx.logger, "[IO] Dispositivo %s no encontrado", datos.dispositivo);
+                    break;
+                }
+
+                // Marcar como libre
+                disp->ocupado = false;
+
+                // Si hay más procesos esperando en cola, atender al siguiente
+                if (!queue_is_empty(disp->cola_bloqueados)) {
+                    t_pcb* siguiente = queue_pop(disp->cola_bloqueados);
+
+                    t_peticion_io peticion;
+                    peticion.pid = siguiente->pid;
+                    peticion.tiempo_io = siguiente->tiempo_io_pendiente; // O de algún lugar
+
+                    enviar_peticion_IO(&peticion, disp->socket);
+                    disp->ocupado = true;
+
+                    log_info(kernel_ctx.logger, "IO %s: Atendiendo a PID=%d (%d ms)", datos.dispositivo, peticion.pid, peticion.tiempo_io);
+                }
+
+                pthread_mutex_unlock(&mutex_io);
+
+                // Luego pasás el proceso que terminó su IO a READY o SUSP_READY
+                t_pcb* pcb = buscar_pcb_por_pid(datos.pid);
                 if (!pcb) break;
 
                 if (pcb->estado == ESTADO_BLOCKED) {
@@ -272,12 +310,12 @@ void* atender_dispositivo_io(void* arg){
                     pthread_mutex_unlock(&mutex_ready);
                     sem_post(&sem_procesos_ready);
                 } else if (pcb->estado == ESTADO_SUSP_BLOCKED) {
-                    pcb->estado = ESTADO_SUSP_READY;
-                    pthread_mutex_lock(&mutex_susp_ready);
-                    queue_push(cola_susp_ready, pcb);
-                    pthread_mutex_unlock(&mutex_susp_ready);
+                    manejar_fin_io(datos.pid);
                 }
+
+                free(datos.dispositivo);
                 break;
+
             }
         }
     }

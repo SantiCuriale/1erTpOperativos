@@ -30,6 +30,7 @@ typedef struct {
     int tiempo_en_milisegundos[7];
     double estimacion_rafaga;
     int tiempo_inicio_exec;
+    int tiempo_io_pendiente;
 } t_pcb;
 
 
@@ -44,7 +45,7 @@ t_pcb* buscar_pcb_por_pid(int pid_buscado);
 // Iniciar Planificadores
 void iniciar_planificadores();
 
-void finalizar_proceso(t_pcb* pcb, int socket_memoria);
+void finalizar_proceso(t_pcb* pcb);
 void manejar_fin_io(int pid_finalizado);
 bool comparar_por_tamanio(void* a, void* b);
 bool comparar_estimaciones(void* a, void* b);
@@ -62,5 +63,7 @@ void enviar_interrupcion_cpu();
 // Buscas CPU Libre
 void marcar_cpu_libre(char* id_cpu);
 t_cpu_conectada* seleccionar_cpu_libre();
+void marcar_cpu_libre_por_socket(int socket_dispatch);
+
 
 #endif // PLANIFICADOR_H

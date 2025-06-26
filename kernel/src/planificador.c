@@ -61,82 +61,60 @@ static int next_pid = 0;
 static t_pcb* pcb_en_ejecucion = NULL;
 
 
-void finalizar_proceso(t_pcb* pcb, int socket_memoria) {
-    log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
+void finalizar_proceso(t_pcb* pcb) {
+    log_info(logger, "## (%d) Finalizando proceso...", pcb->pid);
 
-    log_info(logger, "## (%d) - Métricas de estado: NEW (%d)(%dms), READY (%d)(%dms), EXEC (%d)(%dms), BLOCKED (%d)(%dms), SUSP_BLOCKED (%d)(%dms), SUSP_READY (%d)(%dms), EXIT (%d)(%dms)",
-             pcb->pid,
-             pcb->cantidad_veces_en_estado[ESTADO_NEW], pcb->tiempo_en_milisegundos[ESTADO_NEW],
-             pcb->cantidad_veces_en_estado[ESTADO_READY], pcb->tiempo_en_milisegundos[ESTADO_READY],
-             pcb->cantidad_veces_en_estado[ESTADO_EXEC], pcb->tiempo_en_milisegundos[ESTADO_EXEC],
-             pcb->cantidad_veces_en_estado[ESTADO_BLOCKED], pcb->tiempo_en_milisegundos[ESTADO_BLOCKED],
-             pcb->cantidad_veces_en_estado[ESTADO_SUSP_BLOCKED], pcb->tiempo_en_milisegundos[ESTADO_SUSP_BLOCKED],
-             pcb->cantidad_veces_en_estado[ESTADO_SUSP_READY], pcb->tiempo_en_milisegundos[ESTADO_SUSP_READY],
-             pcb->cantidad_veces_en_estado[ESTADO_EXIT], pcb->tiempo_en_milisegundos[ESTADO_EXIT]);
+    pcb->estado = ESTADO_EXIT;
 
-    // Enviar FINALIZAR_PROCESO a Memoria y esperar confirmación (bloqueante por simplicidad)
+    // 1. Avisar a memoria
+    int socket_mem = crear_conexion(ip_memoria, puerto_memoria);
+    if (socket_mem == -1) {
+        log_error(logger, "No se pudo conectar con Memoria para finalizar PID=%d", pcb->pid);
+        return;
+    }
+
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = FINALIZAR_PROCESO;
     paquete->buffer = malloc(sizeof(t_buffer));
     paquete->buffer->size = sizeof(int);
     paquete->buffer->stream = malloc(sizeof(int));
-    memcpy(paquete->buffer->stream, &pcb->pid, sizeof(int));
+    memcpy(paquete->buffer->stream, &(pcb->pid), sizeof(int));
 
     void* stream = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
-    send(socket_memoria, stream, paquete->buffer->size + 2 * sizeof(int), 0);
+    send(socket_mem, stream, paquete->buffer->size + 2 * sizeof(int), 0);
+
     log_info(logger, "[KERNEL → MEMORIA] FINALIZAR_PROCESO PID=%d", pcb->pid);
 
-    // Esperar confirmación de Memoria (bloqueante)
-    int cod_op = recibir_operacion(socket_memoria, logger);
-    if (cod_op != CONFIRMACION) {
-        log_error(logger, "[KERNEL] Error: Memoria no confirmó la finalización del proceso PID=%d", pcb->pid);
-    } else {
-        log_info(logger, "[KERNEL ← MEMORIA] Confirmación de finalización PID=%d", pcb->pid);
+    // 2. Esperar respuesta de Memoria
+    int cod_op = recibir_operacion(socket_mem, logger);
+    if (cod_op != RESPUESTA_OK) {
+        log_error(logger, "Memoria falló al liberar PID=%d", pcb->pid);
+        liberar_conexion(socket_mem);
+        eliminar_paquete(paquete);
+        free(stream);
+        return;
     }
 
-    free(stream);
+    log_info(logger, "Memoria confirmó la finalización del proceso PID=%d", pcb->pid);
+    liberar_conexion(socket_mem);
     eliminar_paquete(paquete);
+    free(stream);
 
-    log_info(logger, "[KERNEL] Proceso PID=%d eliminado del sistema", pcb->pid);
-    free(pcb);
+    // 3. Loguear métricas (simplificado)
+    log_info(logger, "[METRICAS] PID=%d - Estado final: EXIT - Estimación final: %.2f", 
+             pcb->pid, pcb->estimacion_rafaga); // Agregá más métricas si querés
 
-    // Intentar inicializar procesos pendientes (SUSP_READY tiene prioridad)
-    t_pcb* siguiente = NULL;
+    // 4. Encolar en EXIT
+    pthread_mutex_lock(&mutex_exit);
+    queue_push(cola_exit, pcb);
+    pthread_mutex_unlock(&mutex_exit);
 
-    pthread_mutex_lock(&mutex_susp_ready);
-    if (!queue_is_empty(cola_susp_ready)) {
-        siguiente = queue_pop(cola_susp_ready);
-        pthread_mutex_unlock(&mutex_susp_ready);
-
-        siguiente->estado = ESTADO_READY;
-        pthread_mutex_lock(&mutex_ready);
-        list_add(lista_ready, siguiente);
-        pthread_mutex_unlock(&mutex_ready);
-
-        log_info(logger, "## (%d) Pasa de SUSP_READY a READY", siguiente->pid);
-        sem_post(&sem_procesos_ready);
-        return;
-    }
-    pthread_mutex_unlock(&mutex_susp_ready);
-
-    pthread_mutex_lock(&mutex_new);
-    if (!list_is_empty(lista_new)) {
-        t_pcb* siguiente = list_remove(lista_new, 0);
-        pthread_mutex_unlock(&mutex_new);
-
-        siguiente->estado = ESTADO_READY;
-        pthread_mutex_lock(&mutex_ready);
-        list_add(lista_ready, siguiente);
-        pthread_mutex_unlock(&mutex_ready);
-
-        log_info(logger, "## (%d) Pasa de NEW a READY", siguiente->pid);
-        sem_post(&sem_procesos_ready);
-        return;
-    }
-    pthread_mutex_unlock(&mutex_new);
-
+    // 5. Llamar al planificador largo plazo (señalar que puede intentar otro proceso)
+    sem_post(&sem_procesos_new); // importante que esté en algún lado el PLP esperando esto
 }
 
+
+//Solo uso esta funcion xq la codeaste vos fran sino solo uso lo de if(pcb_encontrado) y listo perobueno, chat dijo q servía asi q fue.
 void manejar_fin_io(int pid_finalizado) {
     pthread_mutex_lock(&mutex_susp_blocked);
     t_queue* temporal = queue_create();
@@ -303,15 +281,11 @@ t_pcb* buscar_pcb_por_pid(int pid_buscado) {
     return NULL; // no encontrado
 }
 
-
 void enviar_interrupcion_cpu(int socket_interrupt) {
     int signal = 1;
     send(socket_interrupt, &signal, sizeof(int), 0);
     log_info(logger, "[KERNEL → CPU] Interrupción enviada por SRT");
 }
-
-
-
 
 int timestamp_milisegundos(){
     struct timeval tv;
@@ -345,6 +319,8 @@ void* temporizador_suspension(void* arg) {
 
         // FALTA: avisar a Memoria (sacar de RAM y pasar a SWAP)
         avisar_suspension_a_memoria(pcb);
+    } else {
+        log_debug(logger, "## (%d) No se suspende porque ya cambió de estado", pcb->pid);
     }
 
     return NULL;
@@ -395,3 +371,16 @@ void marcar_cpu_libre(char* id_cpu) {
     }
     pthread_mutex_unlock(&mutex_cpus);
 }
+
+void marcar_cpu_libre_por_socket(int socket_dispatch) {
+    pthread_mutex_lock(&mutex_cpus);
+    for (int i = 0; i < list_size(lista_cpus); i++) {
+        t_cpu_conectada* cpu = list_get(lista_cpus, i);
+        if (cpu->socket_dispatch == socket_dispatch) {
+            cpu->libre = true;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_cpus);
+}
+

@@ -12,52 +12,44 @@
 #include <protocolo.h>
 #include <sys/socket.h>
 #include <op_code.h>
+#include <socket_utils.h>
 
 extern t_log* logger;
 extern t_kernel_config kernel_config;
-int socket_memoria;
 extern int tiempo_suspension;
 extern t_contexto_kernel kernel_ctx;
+extern int puerto_memoria;
+extern char* ip_memoria;
 
-static int next_pid = 1000;
+extern int next_pid;
 
 extern t_dictionary* dispositivos_io;
 extern pthread_mutex_t mutex_io;
 extern t_queue* cola_exit;
 extern pthread_mutex_t mutex_exit;
 extern t_list* lista_global_procesos;
+extern pthread_mutex_t mutex_ready;
+extern t_list* lista_ready;
+extern sem_t sem_procesos_ready;
 
-static t_pcb* pcb_en_ejecucion;
+extern t_pcb* pcb_en_ejecucion;
 
 void syscall_init_proc(char* path, int tamanio) {
     int pid = next_pid++;
     log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", pid);
-    
-
-    t_proceso_arch* proceso;
-
-    proceso->pid = pid;
-    proceso->tamanio = tamanio;
-    proceso->arch = strdup(path);
-
-    enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
-    int cod_op = recibir_operacion(socket_memoria, logger);
-
-    if(cod_op == RESPUESTA_OK){
-        crear_proceso(pid, tamanio, path);
-        log_info(logger, "[SYSCALL INIT_PROC] Proceso creado: PID=%d, Tamaño=%d, Script=%s", pid, tamanio, path);
-    } else {
-        log_warning(logger, "Memoria rechazó INIT_PROC (PID=%d): no hay espacio. Queda en NEW en espera.", next_pid);
-    }
-
+    crear_proceso(pid, tamanio, path);
+    log_info(logger, "## (%d) Creado y encolado en NEW. Esperando espacio en Memoria.", pid);
 }
 
-void syscall_exit(t_pcb* pcb, int socket_memoria) {
-    pcb->estado = ESTADO_EXIT;
+//REVISAR SYSCALL EXIT X LAS DUDAS QUE CREO QUE ESTA MAL
+void syscall_exit(t_pcb* pcb) {
     log_info(logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
-    log_info(logger, "## (%d) Pasa del estado EXEC al estado EXIT", pcb->pid);
+    pcb->estado = ESTADO_EXIT;
+    log_info(logger, "## (%d) - Pasa del estado EXEC al estado EXIT", pcb->pid);
     log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
 
+    int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
+    
     // Enviar a Memoria solicitud de FINALIZAR_PROCESO
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = FINALIZAR_PROCESO;
@@ -69,16 +61,23 @@ void syscall_exit(t_pcb* pcb, int socket_memoria) {
     void* stream = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
     send(socket_memoria, stream, paquete->buffer->size + 2 * sizeof(int), 0);
 
-    log_info(logger, "[KERNEL → MEMORIA] FINALIZE PID=%d", pcb->pid);
+    log_info(logger, "[KERNEL → MEMORIA] FINALIZAR_PROCESO PID=%d", pcb->pid);
 
+    pthread_mutex_lock(&mutex_exit);
+    queue_push(cola_exit, pcb);
+    pthread_mutex_unlock(&mutex_exit);
+
+    liberar_conexion(socket_memoria);
     free(stream);
     eliminar_paquete(paquete);
 }
 
-void syscall_dump_memory(t_pcb* pcb,int socket_memoria) {
+void syscall_dump_memory(t_pcb* pcb) {
     pcb->estado = ESTADO_BLOCKED;
-        log_info(logger, "## (%d) - Solicitó syscall: DUMP_MEMORY", pcb->pid);
+    log_info(logger, "## (%d) - Solicitó syscall: DUMP_MEMORY", pcb->pid);
     log_info(logger, "## (%d) Pasa del estado EXEC al estado BLOCKED", pcb->pid);
+
+    int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
 
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = DUMP_MEMORY;
@@ -94,8 +93,26 @@ void syscall_dump_memory(t_pcb* pcb,int socket_memoria) {
     free(stream);
     eliminar_paquete(paquete);
 
-    // Acá debería haber lógica para esperar la respuesta y desbloquear o terminar el proceso
-    // Esto dependerá de cómo está estructurada la recepción en el hilo de Memoria
+    int cod_op = recibir_operacion(socket_memoria, logger);
+    if(cod_op == DUMP_FINALIZADO_OK){
+        pcb->estado = ESTADO_READY;
+        pthread_mutex_lock(&mutex_ready);
+        list_add(lista_ready, pcb);
+        pthread_mutex_unlock(&mutex_ready);
+        sem_post(&sem_procesos_ready);
+
+        log_info(logger, "## (%d) Dump exitoso, proceso desbloqueado y en READY", pid);
+        break;
+    } if (cod_op == DUMP_ERROR){
+        pcb->estado = ESTADO_EXIT;
+        pthread_mutex_lock(&mutex_exit);
+        queue_push(cola_exit, pcb);
+        pthread_mutex_unlock(&mutex_exit);
+
+        log_error(logger, "## (%d) Dump fallido. Proceso enviado a EXIT", pid);
+        break;
+    }
+    
 } 
 
 void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
@@ -107,8 +124,7 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
 
     if (disp == NULL) {
         pthread_mutex_unlock(&mutex_io);
-        log_error(logger, "Dispositivo %s no encontrado. PID %d → EXIT", 
-                  instruccion.dispositivo, pcb->pid);
+        log_error(logger, "Dispositivo %s no encontrado. PID %d → EXIT", instruccion.dispositivo, pcb->pid);
         
         pcb->estado = ESTADO_EXIT;
 
