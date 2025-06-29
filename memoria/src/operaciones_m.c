@@ -12,6 +12,9 @@
 extern int tam_pagina;
 extern int entradas_por_tabla;
 extern int cantidad_niveles;
+extern int tam_memoria;
+extern char* path_swap;
+extern int retardo_swap;
 extern void* memoria_usuario;
 extern bool* bitmap_marcos;
 extern int cantidad_marcos;
@@ -22,6 +25,8 @@ extern t_log* logger;
 extern char* ruta_base_scripts;
 extern int retardo_memoria;
 
+t_dictionary* metricas_por_pid;
+t_dictionary* swap_map;
 
 t_tabla_nivel* crear_tabla(int nivel_actual, int nivel_final, int entradas_por_tabla) {
     t_tabla_nivel* tabla = malloc(sizeof(t_tabla_nivel));

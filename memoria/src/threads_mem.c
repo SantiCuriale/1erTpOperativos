@@ -49,47 +49,80 @@ void* atender_cliente(void* args) {
         switch (cod_op) {
             case HANDSHAKE_CPU: {
                 handshake_memoria(logger, socket_cliente, tam_pagina, entradas_por_tabla, cantidad_niveles);
-                break;
-            } 
-            case INICIAR_PROCESO:{
+            break;
+            }
+
+            case INICIAR_PROCESO: {
                 manejar_iniciar_proceso(socket_cliente, logger);
-                break;
+            break;
             }
-            case CONSULTAR_ESPACIO_LIBRE:{
+
+            case CONSULTAR_ESPACIO_LIBRE: {
                 manejar_espacio_libre(socket_cliente, logger);
-                break;
+            break;
             }
-            case FETCH:{
+
+            case FETCH: {
                 manejar_fetch(socket_cliente, logger);
-                break;
+            break;
             }
-            case FINALIZAR_PROCESO:{
-                finalizar_proceso(socket_cliente, logger);
-            }
-            case DUMP_MEMORY:{
 
+            case FINALIZAR_PROCESO: {
+                int pid;
+                recv(socket_cliente, &pid, sizeof(int), 0);
+                finalizar_proceso(pid);
+                send(socket_cliente, "OK", 3, 0);
+            break;
             }
-            case SUSPENDER_PROCESO:{
-                
-            }
-            case WRITE:{
 
+            case DUMP_MEMORY: {
+                int pid;
+                recv(socket_cliente, &pid, sizeof(int), 0);
+                dump_memoria(pid);
+                send(socket_cliente, "OK", 3, 0);
+            break;
             }
-            case READ:{
 
+            case SUSPENDER_PROCESO: {
+                int pid;
+                recv(socket_cliente, &pid, sizeof(int), 0);
+                suspender_proceso(pid);
+                send(socket_cliente, "OK", 3, 0);
+            break;
             }
-            case LEER_PAGINA_COMPLETA:{
 
+            case WRITE: {
+                manejar_write(socket_cliente, logger);
+            break;
             }
-            case OBTENER_TABLA_O_MARCO:{
 
+            case READ: {
+                manejar_read(socket_cliente, logger);
+            break;
             }
-            case -1:{
+
+            case LEER_PAGINA_COMPLETA: {
+                manejar_leer_pagina_completa(socket_cliente, logger);
+            break;
+            }
+
+            case OBTENER_TABLA_O_MARCO: {
+                manejar_obtener_tabla_o_marco(socket_cliente, logger);
+            break;
+            }
+
+            case -1: {
                 log_info(logger, "Cliente desconectado");
                 close(socket_cliente);
-                return NULL;
+            return NULL;
+            }
+
+            default: {
+                log_warning(logger, "Código de operación desconocido: %d", cod_op);
+            break;
             }
         }
+
     }
     return NULL;
 }
