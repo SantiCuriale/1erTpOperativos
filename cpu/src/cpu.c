@@ -293,14 +293,16 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
 
     int direccion_fisica = mmu_traduccion(direccion_logica, logger, &pcb, socket_memoria);
 
-    // Enviar a Memoria
+    // Enviar a Memoria: PID + Dirección Física + Tamaño
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = READ;
     paquete->buffer = malloc(sizeof(t_buffer));
 
-    int payload_size = sizeof(int) * 2;
+    int payload_size = sizeof(int) * 3;
     void* buffer = malloc(payload_size);
     int offset = 0;
+    memcpy(buffer + offset, &pcb->pid, sizeof(int));
+    offset += sizeof(int);
     memcpy(buffer + offset, &direccion_fisica, sizeof(int));
     offset += sizeof(int);
     memcpy(buffer + offset, &tamanio, sizeof(int));
@@ -364,10 +366,10 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
     int desplazamiento = direccion_logica % TAM_PAGINA;
 
     if (cache_activada) {
-        bool hit_cache = false;
-        void* contenido = leer_de_cache(pcb->pid, nro_pagina, &hit_cache);
+        bool hit = false;
+        void* contenido = leer_de_cache(pcb->pid, nro_pagina, &hit);
 
-        if (hit_cache) {
+        if (hit) {
             memcpy((char*)contenido + desplazamiento, datos, strlen(datos) + 1);
             log_info(logger, "PID: %d - WRITE en caché - Página: %d - Offset: %d - Dato: %s",
                      pcb->pid, nro_pagina, desplazamiento, datos);
@@ -375,22 +377,27 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
         }
     }
 
-    // Si no está en cache o no está activa: traducir con MMU y escribir en memoria
+    // Traducción
     int direccion_fisica = mmu_traduccion(direccion_logica, logger, pcb, socket_memoria);
+
+    // Serialización del paquete
+    int size_datos = strlen(datos) + 1; // Incluye el '\0'
+    int payload_size = sizeof(int) + sizeof(int) + size_datos; // pid + dir física + datos
+
+    void* buffer = malloc(payload_size);
+    int offset = 0;
+
+    memcpy(buffer + offset, &pcb->pid, sizeof(int));
+    offset += sizeof(int);
+
+    memcpy(buffer + offset, &direccion_fisica, sizeof(int));
+    offset += sizeof(int);
+
+    memcpy(buffer + offset, datos, size_datos);
 
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = WRITE;
     paquete->buffer = malloc(sizeof(t_buffer));
-
-    int size_datos = strlen(datos) + 1; // Incluye \0
-    int payload_size = sizeof(int) + size_datos;
-
-    void* buffer = malloc(payload_size);
-    int offset = 0;
-    memcpy(buffer + offset, &direccion_fisica, sizeof(int));
-    offset += sizeof(int);
-    memcpy(buffer + offset, datos, size_datos);
-
     paquete->buffer->stream = buffer;
     paquete->buffer->size = payload_size;
 
@@ -400,21 +407,21 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
     log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Datos: %s",
              pcb->pid, direccion_fisica, datos);
 
-    // Recibir respuesta de memoria ("OK")
+    // Recibir confirmación de Memoria
     int size_respuesta;
     char* respuesta = recibir_buffer(&size_respuesta, socket_memoria);
     log_info(logger, "PID: %d - Respuesta de Memoria: %s", pcb->pid, respuesta);
 
-    // Escribir en cache si está activa (aunque no haya hit)
+    // Escribir en cache si corresponde
     if (cache_activada) {
         escribir_en_cache(pcb->pid, nro_pagina, datos, logger, socket_memoria);
     }
 
-    // Liberar
+    // Liberar recursos
     free(respuesta);
     free(a_enviar);
     eliminar_paquete(paquete);
-} // Le mandamos donde escribir, memoria escribe y nos confirma la escritura con el mensaje "OK"
+}
 
 
 int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria) {

@@ -28,7 +28,7 @@ typedef struct {
 } t_pagina;
 
 typedef struct {
-    void** entradas;
+    t_list* entradas;        // Lista de subtablas o páginas, según el nivel
     bool es_nivel_final;
 } t_tabla_nivel;
 
@@ -37,7 +37,6 @@ typedef struct {
     int tamanio;
     t_tabla_nivel* tabla_1er_nivel;
     t_metricas* metricas;
-    t_list* paginas; // NECESARIO si usás lista plana para suspensión
 } t_proceso;
 
 typedef struct {
@@ -46,9 +45,9 @@ typedef struct {
 } t_script;
 
 typedef struct {
-    uint32_t pid;
-    uint32_t nro_pagina;
-    long offset;
+    int pid;
+    int nro_pagina;
+    int offset;
 } t_entrada_swap;
 
 // === FUNCIONES ===
@@ -59,28 +58,25 @@ t_tabla_nivel* crear_tabla(int nivel_actual, int nivel_final, int entradas_por_t
 t_pagina* obtener_pagina(t_proceso* proceso, int nro_pagina);
 
 // Memoria
-void leer_memoria(int pid, int direccion_logica, void* destino, int tamanio, t_log* logger);
-void escribir_memoria(int pid, int direccion_logica, void* origen, int tamanio, t_log* logger);
+void manejar_read(int socket_cliente, t_log* logger);
+void manejar_write(int socket_cliente, t_log* logger);
 
 // Handshake
 void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int entradas_por_tabla, int cant_niveles);
 
 // Procesos
 void manejar_fetch(int socket_cliente, t_log* logger);
-void manejar_espacio_libre(int socket_cliente, t_log* logger);
-void suspender_proceso(uint32_t pid, t_log* logger);
-void desuspender_proceso(uint32_t pid, t_log* logger);
+void suspender_proceso(int socket_cliente, t_log* logger);
+void desuspender_proceso(int socket_cliente, t_log* logger);
 void finalizar_proceso(int socket_cliente, t_log* logger);
 
 // Dump
-void dump_memoria(uint32_t pid, t_log* logger);
+void dump_memoria(int socket_cliente, t_log* logger);
 
 // Parsing
 t_instruccion* parsear_linea(char* linea, t_log* logger);
 
 // Handlers de operaciones
-void manejar_read(int socket_cliente, t_log* logger);
-void manejar_write(int socket_cliente, t_log* logger);
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger);
 void manejar_obtener_tabla_o_marco(int socket_cliente, t_log* logger);
 

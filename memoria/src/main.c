@@ -1,8 +1,5 @@
-#include "server.h"
-#include "memoria_config.h"
-#include "operaciones_m.h"
-#include "threads_mem.h"
-
+#include <operaciones_m.h>
+#include <threads_mem.h>
 #include <commons/log.h>
 #include <commons/config.h>
 #include <commons/collections/dictionary.h>
@@ -40,37 +37,17 @@ t_list* lista_procesos;
 t_list* lista_scripts;
 t_list* lista_entradas_swap;
 
-// === Inicialización de estructuras ===
-void inicializar_estructuras_globales() {
-    memoria_usuario = malloc(tam_memoria);
-    metricas_por_pid = dictionary_create();
-    swap_map = dictionary_create();
-    paginas_por_pid = dictionary_create();
-    bitmap_marcos = calloc(cantidad_marcos, sizeof(bool)); // false = libre
-    lista_procesos = list_create();
-    lista_scripts = list_create();
-    lista_entradas_swap = list_create();
-}
+// === Prototipos ===
+void inicializar_estructuras_globales();
+void cargar_configuracion(t_config* config);
 
-// === Cargar configuración ===
-void cargar_configuracion(char* path_config) {
-    config = config_create(path_config);
-    tam_memoria = config_get_int_value(config, "TAM_MEMORIA");
-    tam_pagina = config_get_int_value(config, "TAM_PAGINA");
-    entradas_por_tabla = config_get_int_value(config, "ENTRADAS_POR_TABLA");
-    cantidad_niveles = config_get_int_value(config, "CANTIDAD_NIVELES");
-    path_swap = config_get_string_value(config, "PATH_SWAPFILE");
-    retardo_swap = config_get_int_value(config, "RETARDO_SWAP");
-    dump_path = config_get_string_value(config, "DUMP_PATH");
-    ruta_base_scripts = config_get_string_value(config, "PATH_INSTRUCCIONES");
-    retardo_memoria = config_get_int_value(config, "RETARDO_MEMORIA");
-
-    cantidad_marcos = tam_memoria / tam_pagina;
-}
-
+// === Main ===
 int main(int argc, char* argv[]) {
     logger = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_INFO);
-    cargar_configuracion("./memoria.config");
+
+    t_config* config = leer_config("configM.cfg", logger);
+
+    cargar_configuracion(config);
     inicializar_estructuras_globales();
 
     log_info(logger, "Memoria principal reservada (%d bytes)", tam_memoria);
@@ -96,3 +73,32 @@ int main(int argc, char* argv[]) {
 
     return EXIT_SUCCESS;
 }
+
+// === Cargar configuración ===
+void cargar_configuracion(t_config* config) {
+
+    tam_memoria = config_get_int_value(config, "TAM_MEMORIA");
+    tam_pagina = config_get_int_value(config, "TAM_PAGINA");
+    entradas_por_tabla = config_get_int_value(config, "ENTRADAS_POR_TABLA");
+    cantidad_niveles = config_get_int_value(config, "CANTIDAD_NIVELES");
+    path_swap = config_get_string_value(config, "PATH_SWAPFILE");
+    retardo_swap = config_get_int_value(config, "RETARDO_SWAP");
+    dump_path = config_get_string_value(config, "DUMP_PATH");
+    ruta_base_scripts = config_get_string_value(config, "PATH_INSTRUCCIONES");
+    retardo_memoria = config_get_int_value(config, "RETARDO_MEMORIA");
+
+    cantidad_marcos = tam_memoria / tam_pagina;
+}
+
+// === Inicialización de estructuras ===
+void inicializar_estructuras_globales() {
+    memoria_usuario = malloc(tam_memoria);
+    metricas_por_pid = dictionary_create();
+    swap_map = dictionary_create();
+    paginas_por_pid = dictionary_create();
+    bitmap_marcos = calloc(cantidad_marcos, sizeof(bool)); // false = libre
+    lista_procesos = list_create();
+    lista_scripts = list_create();
+    lista_entradas_swap = list_create();
+}
+

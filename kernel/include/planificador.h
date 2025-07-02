@@ -34,7 +34,7 @@ typedef struct {
 } t_pcb;
 
 
-
+// === FUNCIONES ===
 // Funciones PCB
 t_pcb deserializar_pcb(void* buffer);
 void* serializar_pcb(t_pcb* pcb, int* size);
@@ -45,24 +45,25 @@ t_pcb* buscar_pcb_por_pid(int pid_buscado);
 // Iniciar Planificadores
 void iniciar_planificadores();
 
-void finalizar_proceso(t_pcb* pcb);
-void manejar_fin_io(int pid_finalizado);
+// Algoritmos
 bool comparar_por_tamanio(void* a, void* b);
 bool comparar_estimaciones(void* a, void* b);
 void* temporizador_suspension(void* arg);
-void avisar_suspension_a_memoria(t_pcb* pcb);
-
 int timestamp_milisegundos();
 
 // Crear Procesos 
 void crear_proceso(int pid, int tamanio, char* ruta_archivo);
 void crear_proceso_con_pseudocodigo(char* path, int tamanio);
 
+// Conexión con otro módulo
 void enviar_interrupcion_cpu();
+void avisar_suspension_a_memoria(t_pcb* pcb);
+void finalizar_proceso(t_pcb* pcb);
+void manejar_fin_io(int pid_finalizado);
 
 // Buscas CPU Libre
-void marcar_cpu_libre(char* id_cpu);
 t_cpu_conectada* seleccionar_cpu_libre();
+void marcar_cpu_libre(char* id_cpu);
 void marcar_cpu_libre_por_socket(int socket_dispatch);
 
 
