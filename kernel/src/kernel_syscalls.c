@@ -16,7 +16,6 @@
 #include <semaphore.h>
 
 extern t_log* logger;
-extern t_kernel_config kernel_config;
 extern int tiempo_suspension;
 extern t_contexto_kernel kernel_ctx;
 extern int puerto_memoria;

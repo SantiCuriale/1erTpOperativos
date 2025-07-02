@@ -20,9 +20,13 @@
 extern t_log* logger;
 extern int tiempo_suspension;
 extern int socket_memoria;
+extern char* ingreso_ready;
+extern char* algoritmo_planificacion;
+extern int alfa;
+extern int estimacion_inicial;
 
 // Estructura global para configuración del Kernel
-extern t_kernel_config kernel_config;
+
 extern t_contexto_kernel kernel_ctx;
 
 // Colas
@@ -55,13 +59,13 @@ void* planificador_corto_plazo(void* args) {
 
         pthread_mutex_lock(&mutex_ready);
         
-        if (strcmp(kernel_config.algoritmo_planificacion, "SJF") == 0) {
+        if (strcmp(ingreso_ready, "SJF") == 0) {
             list_sort(lista_ready, comparar_estimaciones);
             log_debug(logger, "READY ordenado por estimación (SJF)");
-        } else if (strcmp(kernel_config.algoritmo_planificacion, "SRT") == 0) {
+        } else if (strcmp(ingreso_ready, "SRT") == 0) {
             list_sort(lista_ready, comparar_estimaciones);
             log_debug(logger, "READY ordenado por estimación (SRT)");
-        } else if (strcmp(kernel_config.algoritmo_planificacion, "FIFO") == 0) {
+        } else if (strcmp(ingreso_ready, "FIFO") == 0) {
             log_debug(logger, "READY sin ordenar (FIFO)");
             // No se ordena la lista
         }
@@ -70,7 +74,7 @@ void* planificador_corto_plazo(void* args) {
         pthread_mutex_unlock(&mutex_ready);
 
         // Si hay otro proceso en ejecución y usamos SRT, evaluamos si hay desalojo
-        if (strcmp(kernel_config.algoritmo_planificacion, "SRT") == 0 && pcb_en_ejecucion != NULL) {
+        if (strcmp(ingreso_ready, "SRT") == 0 && pcb_en_ejecucion != NULL) {
             if (pcb->estimacion_rafaga < pcb_en_ejecucion->estimacion_rafaga) {
                 log_info(logger, "## (%d) - Desalojado por algoritmo SRT", pcb_en_ejecucion->pid);
                 enviar_interrupcion_cpu(kernel_ctx.socket_interrupt);

@@ -24,10 +24,13 @@ extern int puerto_memoria;
 extern char* ip_memoria;
 extern t_list* lista_cpus;
 extern t_dictionary* dispositivos_io;
+extern char* ingreso_ready;
+extern char* algoritmo_planificacion;
+extern int alfa;
+extern int estimacion_inicial;
 
 
 // Estructura global para configuración del Kernel
-extern t_kernel_config kernel_config;
 extern t_contexto_kernel kernel_ctx;
 
 // Colas
@@ -176,7 +179,7 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     pcb->tamanio = tamanio;
     pcb->program_counter = 0;
     pcb->estado = ESTADO_NEW;
-    pcb->estimacion_rafaga = (double)kernel_config.estimacion_inicial;
+    pcb->estimacion_rafaga = (double)estimacion_inicial;
     pcb->tiempo_inicio_exec = 0;
     pcb->path = strdup(ruta_archivo); 
 
@@ -191,13 +194,14 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     pthread_mutex_lock(&mutex_procesos);
     list_add(lista_global_procesos, pcb);
     pthread_mutex_unlock(&mutex_procesos);
-
+    log_info(logger, "SE CREO EL PROCESO");
     sem_post(&sem_procesos_new);
     log_info(logger, "Nuevo proceso creado: PID=%d TAM=%d", pid, tamanio);
 }
 
 void crear_proceso_con_pseudocodigo(char* path, int tamanio) {
     int pid = next_pid++;
+    log_info(logger, "CREE PROCESO");
     crear_proceso(pid, tamanio, path);
 }
 

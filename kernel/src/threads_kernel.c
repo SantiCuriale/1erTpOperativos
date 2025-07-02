@@ -36,7 +36,10 @@ extern t_list* lista_ready;
 extern t_queue* cola_exit;
 extern t_queue* cola_susp_ready;
 extern t_queue* cola_susp_blocked;
-extern t_kernel_config kernel_config;
+extern char* ingreso_ready;
+extern char* algoritmo_planificacion;
+extern int alfa;
+extern int estimacion_inicial;
 
 extern t_pcb* pcb_en_ejecucion;
 
@@ -119,7 +122,7 @@ void* atender_cpu_dispatch(void* arg){
 
                 int fin = timestamp_milisegundos();
                 int rafaga_real = fin - pcb_en_ejecucion->tiempo_inicio_exec;
-                double alfa_real = atof(kernel_config.alfa);
+                double alfa_real = atof(alfa);
 
                 double nueva_estimacion = alfa_real * rafaga_real + (1 - alfa_real) * pcb_en_ejecucion->estimacion_rafaga;
                 pcb_en_ejecucion->estimacion_rafaga = nueva_estimacion;

@@ -17,7 +17,6 @@ t_log* logger;
 int tiempo_suspension;
 int puerto_memoria;
 char* ip_memoria;
-t_kernel_config kernel_config;
 extern t_contexto_kernel kernel_ctx;
 extern t_list* lista_cpus;
 extern t_dictionary* dispositivos_io;
@@ -26,6 +25,9 @@ int puerto_io;
 int puerto_interrupt;
 int puerto_dispatch;
 char* ingreso_ready;
+char* algoritmo_planificacion;
+int alfa;
+int estimacion_inicial;
 char* log_level_str;
 t_log_level info_log;
 
@@ -85,10 +87,10 @@ void cargar_configuracion(t_config* config){
     puerto_dispatch = config_get_int_value(config, "PUERTO_ESCUCHA_DISPATCH");
     puerto_interrupt = config_get_int_value(config, "PUERTO_ESCUCHA_INTERRUPT");
     puerto_io = config_get_int_value(config, "PUERTO_ESCUCHA_IO");
-    kernel_config.algoritmo_planificacion = config_get_string_value(config, "ALGORITMO_PLANIFICACION");
+    algoritmo_planificacion = config_get_string_value(config, "ALGORITMO_CORTO_PLAZO");
     ingreso_ready = config_get_string_value(config, "ALGORITMO_INGRESO_A_READY");
-    kernel_config.alfa = config_get_string_value(config, "ALFA");
-    kernel_config.estimacion_inicial = config_get_int_value(config, "ESTIMACION_INICIAL");
+    alfa = config_get_int_value(config, "ALFA");
+    estimacion_inicial = config_get_int_value(config, "ESTIMACION_INICIAL");
     tiempo_suspension = config_get_int_value(config, "TIEMPO_SUSPENSION");
     log_level_str = config_get_string_value(config, "LOG_LEVEL");
 

@@ -22,9 +22,11 @@ extern int tiempo_suspension;
 extern int puerto_memoria;
 extern char* ip_memoria;
 extern char* ingreso_ready;
+extern char* algoritmo_planificacion;
+extern int alfa;
+extern int estimacion_inicial;
 
 // Estructura global para configuración del Kernel
-extern t_kernel_config kernel_config;
 extern t_contexto_kernel kernel_ctx;
 
 // Colas
@@ -55,6 +57,7 @@ void* planificador_largo_plazo(void* args) {
 
     while (1) {
         // 2. Prioridad a procesos en cola SUSP_READY antes que NEW
+        log_info(logger, "PLANIII");
         if (!queue_is_empty(cola_susp_ready)) {
             pthread_mutex_lock(&mutex_susp_ready);
             t_pcb* pcb = queue_pop(cola_susp_ready);
@@ -73,14 +76,17 @@ void* planificador_largo_plazo(void* args) {
         sem_wait(&sem_procesos_new);
         pthread_mutex_lock(&mutex_new);
         t_pcb* pcb = NULL;
+        log_info(logger, "AAAA Q PASA 2");
 
-        if (strcmp(kernel_config.algoritmo_planificacion_largo, "FIFO") == 0) {
+        if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
             pcb = list_remove(lista_new, 0);
         } 
-        else if (strcmp(kernel_config.algoritmo_planificacion_largo, "PMCP") == 0) {
+        else if (strcmp(algoritmo_planificacion, "PMCP") == 0) {
             list_sort(lista_new, comparar_por_tamanio);
             pcb = list_remove(lista_new, 0);
         }
+
+        log_info(logger, "AAAA Q PASA");
 
         pthread_mutex_unlock(&mutex_new);
 
