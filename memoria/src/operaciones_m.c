@@ -149,7 +149,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         paquete_fail->buffer = malloc(sizeof(t_buffer));
         paquete_fail->buffer->size = 0;
         paquete_fail->buffer->stream = NULL;
-
+usleep(retardo_memoria * 1000);
         void* fail_serializado = serializar_paquete(paquete_fail, sizeof(int) * 2);
         send(socket_cliente, fail_serializado, sizeof(int) * 2, 0);
 
@@ -515,6 +515,8 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     memcpy(&pc, buffer + desplazamiento, sizeof(int));
     free(buffer);
 
+    usleep(retardo_memoria * 1000);
+    
     log_info(logger, "Memoria: Recibí FETCH con PID = %d y PC = %d", pid, pc);
 
     t_script* script = NULL;
@@ -596,17 +598,17 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
             buffer_serializado = serializar_instruc_init_proc(init, &buffer_size);
             break;
         }
-        case EXIT:
+        case EXIT:{
+            log_info(logger, "EXIT");
+            buffer_size = 0;
+            buffer_serializado = NULL;
+        }
         case DUMP_MEMORY:{
             log_info(logger, "DUMP_MEMORY");
             buffer_size = 0;
             buffer_serializado = NULL;
             break;
         }
-        default:
-            log_error(logger, "Operación no soportada en FETCH");
-            list_destroy_and_destroy_elements(script->instrucciones, free);
-            return;
     } // dependiendo del cod_op elige como serializar y desp metemos en el buffer
 
     paquete->buffer->size = buffer_size;

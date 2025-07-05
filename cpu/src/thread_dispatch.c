@@ -16,6 +16,9 @@ void* thread_dispatch(void* args){
 
     log_info(logger, "Dispatch: Hilo Iniciado");
 
+    pthread_t tid = pthread_self();
+    log_info(logger, "Dispatch ejecutando en thread ID: %lu", tid);
+
     while(1){//este while(1) tomenlo con pinzas q capaz se borra xq lo puse para probar
         log_info(logger, "Dispatch: esperando PCB...");
 
@@ -28,8 +31,9 @@ void* thread_dispatch(void* args){
         log_info(logger, "Dispatch: inicio ciclo instrucciones, interrupcion = %d", interrupcion);
 
 
-        while (!interrupcion){
-            int cod_op = fetch(socket_memoria, pcb.program_counter, logger, &pcb);
+        while (1){
+            log_info(logger, "SOY MOGOLICO Y EJECUTO 2 VECES EL FETCH JEJEJEJEJE, ME LLAMO CPU :P");
+            int cod_op = fetch(socket_memoria, logger, &pcb);
 
             if (cod_op == -1) {
                 log_info(logger, "UUU LOS CABLES WACHO JAJAJA");
@@ -43,9 +47,14 @@ void* thread_dispatch(void* args){
                 break;
             }
 
-            if (cod_op != GOTO){
+            if (cod_op != GOTO && cod_op != EXIT){
                 pcb.program_counter++;
-            }               
+            }
+
+            if (interrupcion){
+                log_info(logger, "Interrupcion detectada. FInalizando ejecucion de pid %d", pcb.pid);
+                pcb.estado = ESTADO_READY;
+            }             
         }
 
         if(interrupcion == true){

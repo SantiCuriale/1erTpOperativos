@@ -78,6 +78,8 @@ int main(int argc, char* argv[]) {
     socket_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
     handshake_de_cpu_kernel(socket_dispatch, logger, identificador);
 
+    usleep(500);
+
     socket_interrupt = crear_conexion(ip_kernel, puerto_interrupt);  
     handshake_de_cpu_kernel(socket_interrupt,logger, identificador);
 

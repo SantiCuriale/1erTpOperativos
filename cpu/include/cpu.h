@@ -31,7 +31,7 @@ void* serializar_pcb(t_pcb* pcb, int* size);
 void enviar_pcb(t_pcb* pcb, int socket_dispatch, t_log* logger);
 
 // Ciclo CPU
-int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb);
+int fetch(int socket_memoria, t_log* logger, t_pcb* pcb);
 void decode_and_execute(int cod_op, int socket_memoria,int socket_kernel , t_log* logger, t_pcb* pcb);
 int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria);
 
@@ -43,7 +43,7 @@ void handshake_de_cpu_kernel(int socket_cliente, t_log* logger, char* identifica
 void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_memoria);
 void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket_memoria);
 void ejecutar_goto(int pc_nuevo,int cod_op ,t_log* logger,t_pcb* pcb);
-void ejecutar_noop (int cantidad,int cod_op ,t_log* logger,t_pcb* pcb);
+void ejecutar_noop (t_log* logger,t_pcb* pcb);
 void ejecutar_exit (t_log* logger,t_pcb* pcb, int socket_kernel, int socket_memoria);
 void ejecutar_dump_memory(t_log* logger, t_pcb* pcb, int socket_memoria);
 void ejecutar_init_proc(t_instruc_init_proc proc, int socket_kernel, t_log* logger, t_pcb* pcb);

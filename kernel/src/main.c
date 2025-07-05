@@ -18,7 +18,7 @@ int tiempo_suspension;
 int puerto_memoria;
 char* ip_memoria;
 extern t_contexto_kernel kernel_ctx;
-extern t_list* lista_cpus;
+t_list* lista_cpus = NULL;
 extern t_dictionary* dispositivos_io;
 extern t_list* lista_global_procesos;
 int puerto_io;

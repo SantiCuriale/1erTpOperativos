@@ -103,8 +103,9 @@ void enviar_pcb(t_pcb* pcb, int socket_dispatch, t_log* logger) {
     eliminar_paquete(paquete);
 }
 
-int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb) {
-    log_info(logger, "## PID: %d - FETCH - Program Counter: %d", pcb->pid, program_counter);
+int fetch(int socket_memoria, t_log* logger, t_pcb* pcb) {
+    log_info(logger, "## PID: %d - FETCH - Program Counter: %d", pcb->pid, pcb->program_counter);
+    log_info(logger, "posta que mato a alguien en serio");
 
     // Armar el paquete con PID y PC
     t_paquete* paquete = malloc(sizeof(t_paquete));
@@ -116,14 +117,12 @@ int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb) {
     int offset = 0;
     memcpy(paquete->buffer->stream + offset, &(pcb->pid), sizeof(int));
     offset += sizeof(int);
-    memcpy(paquete->buffer->stream + offset, &program_counter, sizeof(int));
+    memcpy(paquete->buffer->stream + offset, &(pcb->program_counter), sizeof(int));
 
     // Serializar y enviar
     int total_bytes = sizeof(int) * 2 + paquete->buffer->size; // op_code + size + data
     void* a_enviar = serializar_paquete(paquete, total_bytes);
     send(socket_memoria, a_enviar, total_bytes, 0);
-
-    log_info(logger, "CPU → Memoria: FETCH enviado para PID=%d, PC=%d", pcb->pid, program_counter);
 
     free(a_enviar);
     eliminar_paquete(paquete);
@@ -133,38 +132,30 @@ int fetch(int socket_memoria, int program_counter, t_log* logger, t_pcb* pcb) {
     return cod_op;
 }
 
-//  int pid, pc;
-//  void* buffer = recibir_buffer(&size, socket_cpu);
-//  memcpy(&pid, buffer, sizeof(int));
-//  memcpy(&pc, buffer + sizeof(int), sizeof(int));
-
-// esto es para recibirlo desde memoria
-
 void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* logger, t_pcb* pcb) {
     switch (cod_op) {
         case NOOP: {
-            log_info(logger,"1 entre a noop");
-            //int cantidad = recibir_instruccion_con_int(socket_mem);
-            ejecutar_noop(1,cod_op,logger,pcb);
-            return;
+            log_info(logger,"1 NOOP");
+            ejecutar_noop(logger,pcb);
+            break;
         }        
         case GOTO: {
-            log_info(logger,"2 entre a goto");
+            log_info(logger,"2 GOTO");
             int pc_nuevo = recibir_instruccion_con_int(socket_mem);
             ejecutar_goto(pc_nuevo,cod_op,logger,&pcb);
-            return;
+            break;
         }
         case READ: {
-            log_info(logger,"3 entre a read");
+            log_info(logger,"3 READ");
             t_instruc_read readin = recibir_instruc_read(socket_mem);
             ejecutar_read(&readin, logger, pcb, socket_mem);
-            return; 
+            break; 
         }
         case WRITE: {
-            log_info(logger,"4 entre a write");
+            log_info(logger,"4 WRITE ");
             t_instruc_write writin = recibir_instruc_write(socket_mem);
             ejecutar_write(&writin, logger, pcb, socket_mem);
-            return;
+            break;
         }
         case IO: {
             log_info(logger, "5 entre a IO");
@@ -179,8 +170,7 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             // Enviar la instruccion IO tal cual
             enviar_instruct_io(&instruccion, socket_kernel);
 
-            log_info(logger, "## PID: %d - Ejecutando: IO - Dispositivo: %s - Tiempo: %d",
-                    pcb->pid, instruccion.dispositivo, instruccion.tiempo);
+            log_info(logger, "## PID: %d - Ejecutando: IO - Dispositivo: %s - Tiempo: %d", pcb->pid, instruccion.dispositivo, instruccion.tiempo);
 
             free(instruccion.dispositivo); 
             break;
@@ -201,13 +191,8 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             ejecutar_exit(logger,pcb,socket_kernel, socket_mem);
             break;
         }
-        default:
-            log_warning(logger, "Instruccion desconocida!!!!!!!!!!!!!!!!!!!!!");
-            break;
     }
 }
-
-// ejecutar_init_proc
 
 void ejecutar_dump_memory(t_log* logger, t_pcb* pcb, int socket_memoria) {
     log_info(logger, "## PID: %d - Ejecutando: DUMP_MEMORY", pcb->pid);
@@ -244,11 +229,8 @@ void ejecutar_exit (t_log* logger,t_pcb* pcb, int socket_kernel, int socket_memo
 
 }
 
-void ejecutar_noop (int cantidad,int cod_op ,t_log* logger,t_pcb* pcb){
-    for (int i = 0; i < cantidad; i++) {
-        usleep(T_CICLO);
-    }
-    log_info(logger, "## PID: %d - Ejecutando: NOOP - %d ", pcb->pid , cantidad);
+void ejecutar_noop (t_log* logger,t_pcb* pcb){
+    log_info(logger, "## PID: %d - Ejecutando: NOOP ", pcb->pid);
     return;
 }
 

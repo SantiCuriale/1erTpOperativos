@@ -21,7 +21,7 @@ t_contexto_kernel kernel_ctx = {
 };
 
 // variable global 
-t_list* lista_cpus = NULL;
+extern t_list* lista_cpus;
 t_dictionary* dispositivos_io = NULL; // clave: nombre, valor: t_dispositivo_io*
 pthread_mutex_t mutex_io = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
