@@ -105,26 +105,22 @@ void* atender_cpu_dispatch(void* arg){
                 free(id);
                 break;
             }
+
             case DEVOLVER_CONTEXTO: {
                 log_info(kernel_ctx.logger, "[DISPATCH] Recibí DEVOLVER_CONTEXTO");
-
-                int tamanio;
-                void* buffer_recibido = recibir_buffer(&tamanio, socket_dispatch);
 
                 if (pcb_en_ejecucion != NULL) {
                     log_warning(kernel_ctx.logger, "Ya hay una PCB en ejecución. ¿No se liberó antes?");
                     free(pcb_en_ejecucion);
                 }
 
-                pcb_en_ejecucion = malloc(sizeof(t_pcb));
-                *pcb_en_ejecucion = deserializar_pcb(buffer_recibido);
-                free(buffer_recibido);
-
+                pcb_en_ejecucion = recibir_pcb(socket_dispatch, kernel_ctx.logger);
+                log_info(kernel_ctx.logger, "whatsapp soy la pcb en ejecucion ytengoi pid %d y tamanio %d", pcb_en_ejecucion->pid,pcb_en_ejecucion->tamanio);
                 int fin = timestamp_milisegundos();
                 int rafaga_real = fin - pcb_en_ejecucion->tiempo_inicio_exec;
-                double alfa_real = atof(alfa);
+                float alfa_real = alfa;
 
-                double nueva_estimacion = alfa_real * rafaga_real + (1 - alfa_real) * pcb_en_ejecucion->estimacion_rafaga;
+                float nueva_estimacion = alfa_real * rafaga_real + (1 - alfa_real) * pcb_en_ejecucion->estimacion_rafaga;
                 pcb_en_ejecucion->estimacion_rafaga = nueva_estimacion;
 
                 log_info(kernel_ctx.logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_en_ejecucion->pid, rafaga_real, nueva_estimacion);
@@ -132,6 +128,7 @@ void* atender_cpu_dispatch(void* arg){
                 break;
             }
             case IO: {
+
                 if(pcb_en_ejecucion == NULL){
                     log_error(kernel_ctx.logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
                     break;

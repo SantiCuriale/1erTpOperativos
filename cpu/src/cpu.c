@@ -136,6 +136,7 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
         case NOOP: {
             log_info(logger,"1 NOOP");
             ejecutar_noop(logger,pcb);
+            pcb->program_counter++;
             break;
         }        
         case GOTO: {
@@ -148,12 +149,14 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             log_info(logger,"3 READ");
             t_instruc_read readin = recibir_instruc_read(socket_mem);
             ejecutar_read(&readin, logger, pcb, socket_mem);
+            pcb->program_counter++;
             break; 
         }
         case WRITE: {
             log_info(logger,"4 WRITE ");
             t_instruc_write writin = recibir_instruc_write(socket_mem);
             ejecutar_write(&writin, logger, pcb, socket_mem);
+            pcb->program_counter++;
             break;
         }
         case IO: {
@@ -172,17 +175,20 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             log_info(logger, "## PID: %d - Ejecutando: IO - Dispositivo: %s - Tiempo: %d", pcb->pid, instruccion.dispositivo, instruccion.tiempo);
 
             free(instruccion.dispositivo); 
+            pcb->program_counter++;
             break;
         }
         case INIT_PROC:{
             log_info(logger, "6 entre a INIT_PROC");
             t_instruc_init_proc proc = recibir_instruc_init_proc(socket_mem);
             ejecutar_init_proc(proc, socket_kernel, logger, pcb);
+            pcb->program_counter++;
             break;
         }
         case DUMP_MEMORY:{
             log_info(logger, "7 entre a DUMP_MEMORY");            
             ejecutar_dump_memory(logger,pcb,socket_mem);
+            pcb->program_counter++;
             break;
         }
         case EXIT:{
@@ -225,7 +231,7 @@ void ejecutar_exit (t_log* logger,t_pcb* pcb, int socket_kernel, int socket_memo
     }
 
     enviar_pcb(pcb,socket_kernel,logger);
-
+    
 }
 
 void ejecutar_noop (t_log* logger,t_pcb* pcb){

@@ -292,8 +292,11 @@ void enviar_interrupcion_cpu(int socket_interrupt) {
 }
 
 int timestamp_milisegundos(){
+        log_info(logger, "soy un error, soy el causante del error o to tmmb");
     struct timeval tv;
+        log_info(logger, "soy un error, soy el causante del error o yo");
     gettimeofday(&tv, NULL);
+    log_info(logger, "soy un error, soy el causante del error");
     return (uint64_t)(tv.tv_sec * 1000 + tv.tv_usec / 1000);
 }
 

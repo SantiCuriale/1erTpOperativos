@@ -116,7 +116,7 @@ void* planificador_corto_plazo(void* args) {
         // Enviás el PCB al dispatch de la CPU seleccionada
         enviar_pcb(pcb_en_ejecucion, cpu_destino->socket_dispatch, logger);
 
-
+        pcb_en_ejecucion = NULL;
     }
     return NULL;
 }

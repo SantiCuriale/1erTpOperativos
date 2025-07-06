@@ -46,10 +46,6 @@ void* thread_dispatch(void* args){
                 break;
             }
 
-            if (cod_op != GOTO && cod_op != EXIT){
-                pcb.program_counter++;
-            }
-
             if (interrupcion){
                 log_info(logger, "Interrupcion detectada. FInalizando ejecucion de pid %d", pcb.pid);
                 pcb.estado = ESTADO_READY;
@@ -64,13 +60,16 @@ void* thread_dispatch(void* args){
             pcb.estado = ESTADO_READY;
         }
         
-        limpiar_tlb_de_proceso(pcb.pid, logger);
-        limpiar_cache_de_proceso(pcb.pid, logger);
+        if (pcb.estado != ESTADO_EXIT){
+            limpiar_tlb_de_proceso(pcb.pid, logger);
+            limpiar_cache_de_proceso(pcb.pid, logger);
 
-        log_info(logger, "Devolviendo PCB a Kernel...");
-        enviar_pcb(&pcb, socket_dispatch, logger);
+            log_info(logger, "Devolviendo PCB a Kernel...");
+            enviar_pcb(&pcb, socket_dispatch, logger);
 
-        interrupcion = false;
+            interrupcion = false;
+        }
+        
 
         }
 
