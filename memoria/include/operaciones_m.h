@@ -76,7 +76,7 @@ void finalizar_proceso(int socket_cliente, t_log* logger);
 // Gestion de tablas de pagina mulitinivel 
 
 void dump_paginas(FILE* dump, t_tabla_nivel* tabla, int nivel_actual);
-void liberar_tabla_multinivel(t_tabla_nivel* tabla);
+void liberar_tabla_multinivel(t_tabla_nivel* tabla, int* paginas_liberadas); 
 
 // Dump
 void dump_memoria(int socket_cliente, t_log* logger);

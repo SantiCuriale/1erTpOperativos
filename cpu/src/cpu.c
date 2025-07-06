@@ -105,7 +105,6 @@ void enviar_pcb(t_pcb* pcb, int socket_dispatch, t_log* logger) {
 
 int fetch(int socket_memoria, t_log* logger, t_pcb* pcb) {
     log_info(logger, "## PID: %d - FETCH - Program Counter: %d", pcb->pid, pcb->program_counter);
-    log_info(logger, "posta que mato a alguien en serio");
 
     // Armar el paquete con PID y PC
     t_paquete* paquete = malloc(sizeof(t_paquete));
@@ -142,7 +141,7 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
         case GOTO: {
             log_info(logger,"2 GOTO");
             int pc_nuevo = recibir_instruccion_con_int(socket_mem);
-            ejecutar_goto(pc_nuevo,cod_op,logger,&pcb);
+            ejecutar_goto(pc_nuevo,cod_op,logger, pcb);
             break;
         }
         case READ: {

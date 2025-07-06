@@ -32,7 +32,6 @@ void* thread_dispatch(void* args){
 
 
         while (1){
-            log_info(logger, "SOY MOGOLICO Y EJECUTO 2 VECES EL FETCH JEJEJEJEJE, ME LLAMO CPU :P");
             int cod_op = fetch(socket_memoria, logger, &pcb);
 
             if (cod_op == -1) {

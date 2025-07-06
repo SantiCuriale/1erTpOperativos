@@ -789,9 +789,15 @@ t_instruccion* parsear_linea(char* linea, t_log* logger) {
     else if (strcmp(codigo_str, "GOTO") == 0) {
         log_info(logger, "INSTRUCCION GOTO");
         instruccio->codigo = GOTO;
-        int* pc = malloc(sizeof(int));
-        *pc = atoi(strtok(NULL, " \n"));
-        instruccio->instruccion = pc;
+        char* numero_str = strtok(NULL, " \n");
+        if (!numero_str) {
+            log_error(logger, "GOTO mal definido, no tiene número");
+            instruccio->instruccion = NULL;
+        } else {
+            int* pc = malloc(sizeof(int));
+            *pc = atoi(numero_str);
+            instruccio->instruccion = pc;
+        }
     }
     else if (strcmp(codigo_str, "INIT_PROC") == 0) {
         log_info(logger, "INSTRUCCION INIT_PROC");

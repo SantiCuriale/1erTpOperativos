@@ -45,7 +45,6 @@ void* atender_cliente(void* args) {
         
         int cod_op = recibir_operacion(socket_cliente, logger);
 
-
         switch (cod_op) {
             case HANDSHAKE_CPU: {
                 handshake_memoria(logger, socket_cliente, tam_pagina, entradas_por_tabla, cantidad_niveles);
@@ -102,11 +101,6 @@ void* atender_cliente(void* args) {
                 log_info(logger, "Cliente desconectado");
                 close(socket_cliente);
             return NULL;
-            }
-
-            default: {
-                log_warning(logger, "Código de operación desconocido: %d", cod_op);
-            break;
             }
         }
 
