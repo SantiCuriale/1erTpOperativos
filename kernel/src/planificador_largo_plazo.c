@@ -64,6 +64,7 @@ void* planificador_largo_plazo(void* args) {
             pthread_mutex_unlock(&mutex_susp_ready);
 
             pcb->estado = ESTADO_READY;
+            log_info(logger, "## (%d) pasa del estado SUSP_READY al estado READY", pcb->pid);
             pthread_mutex_lock(&mutex_ready);
             list_add(lista_ready, pcb);
             pthread_mutex_unlock(&mutex_ready);
