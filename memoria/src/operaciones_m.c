@@ -268,6 +268,9 @@ void manejar_read(int socket_cliente, t_log* logger) {
 }
 
 
+
+
+
 void manejar_write(int socket_cliente, t_log* logger) {
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
@@ -331,7 +334,6 @@ void manejar_write(int socket_cliente, t_log* logger) {
     free(datos);
 }
 
-
 void suspender_proceso(int socket_cliente, t_log* logger) {
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
@@ -353,11 +355,53 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
 
     int paginas_guardadas = 0;
 
-    // IMPLEMENTAR PAGINACIÓN MULTINIVEL
+    // Función  local (Para guardar en swap las paginas presentes en memoria )
+    void guardar_paginas(t_tabla_nivel* tabla, int nivel_actual, int pagina_base) {
+        int entradas = entradas_por_tabla;
+        int paginas_por_nivel = pow(entradas_por_tabla, cantidad_niveles - nivel_actual);
+
+        for (int i = 0; i < entradas; i++) {
+            if (nivel_actual < cantidad_niveles) {
+                // Tabla intermedia
+                t_tabla_nivel* tabla_siguiente = list_get(tabla->entradas, i);
+                if (tabla_siguiente != NULL) {
+                    guardar_paginas(tabla_siguiente, nivel_actual + 1, pagina_base + i * paginas_por_nivel);
+                }
+            } else {
+                // Último nivel: accedo a páginas
+                t_pagina* pagina = list_get(tabla->entradas, i);
+                if (pagina != NULL && pagina->presente) {
+                    int nro_pagina = pagina_base + i;
+
+                    // Escribir en swap
+                    fwrite(&pid, sizeof(int), 1, swap);
+                    fwrite(&nro_pagina, sizeof(int), 1, swap);
+                    void* datos_pagina = memoria_usuario + pagina->marco * tam_pagina;
+                    fwrite(datos_pagina, tam_pagina, 1, swap);
+
+                    // Liberar marco
+                    bitmap_marcos[pagina->marco] = false;
+                    pagina->presente = false;
+                    pagina->marco = -1;
+
+                    paginas_guardadas++;
+                    proceso->metricas->swap_out++;
+                }
+            }
+        }
+    }
+
+    // Ejecutar la funcion
+    guardar_paginas(proceso->tabla_1er_nivel, 1, 0);
 
     fclose(swap);
+
     log_info(logger, "## PID: %d - Proceso suspendido - Páginas guardadas: %d", pid, paginas_guardadas);
 }
+
+
+
+
 
 
 void desuspender_proceso(int socket_cliente, t_log* logger) {
@@ -439,6 +483,26 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
     log_info(logger, "## PID: %d - Proceso des-suspendido - Páginas restauradas: %d", pid, restauradas);
 }
 
+// Función para limpiar las tablas multinivel y liberar marcos 
+void liberar_tabla_multinivel(t_tabla_nivel* tabla, int* paginas_liberadas) {
+    for (int i = 0; i < list_size(tabla->entradas); i++) {
+        if (!tabla->es_nivel_final) {
+            t_tabla_nivel* subtabla = list_get(tabla->entradas, i);
+            liberar_tabla_multinivel(subtabla, paginas_liberadas);
+            free(subtabla);
+        } else {
+            t_pagina* pagina = list_get(tabla->entradas, i);
+            if (pagina->presente) {
+                // Liberar marco en bitmap
+                bitmap_marcos[pagina->marco] = false;
+                (*paginas_liberadas)++;
+            }
+            // Liberar la estructura página
+            free(pagina);
+        }
+    }
+}
+
 void finalizar_proceso(int socket_cliente, t_log* logger){
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
@@ -452,32 +516,78 @@ void finalizar_proceso(int socket_cliente, t_log* logger){
         return;
     }
 
-    // IMPLEMENTAR PAGINACIÓN MULTINIVEL
-    int paginas_liberadas;
+    int paginas_liberadas = 0;
 
-    // Eliminar proceso de lista
+    // Liberar toda la estructura de paginación multinivel y marcos
+    liberar_tabla_multinivel(proceso->tabla_1er_nivel, &paginas_liberadas);
+
+
+    free(proceso->tabla_1er_nivel);
+
+    
+    // Remover proceso de lista y liberar estructura proceso
     for (int i = 0; i < list_size(lista_procesos); i++) {
         t_proceso* p = list_get(lista_procesos, i);
         if (p->pid == pid) {
             list_remove(lista_procesos, i);
-            free(p);
             break;
         }
     }
+
+    // Guardar métricas y liberar proceso
     t_metricas* m = proceso->metricas;
 
-    log_info(logger, "## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP_IN: %d; SWAP_OUT: %d; Lec.Mem: %d; Esc.Mem: %d", pid, m->acc_tp, m->inst_fetch, m->swap_in, m->swap_out, m->lecturas, m->escrituras);
+    log_info(logger, "## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP_IN: %d; SWAP_OUT: %d; Lec.Mem: %d; Esc.Mem: %d", 
+             pid, m->acc_tp, m->inst_fetch, m->swap_in, m->swap_out, m->lecturas, m->escrituras);
+
+    // Liberar métricas y proceso
+    free(m);
+    free(proceso);
 
     log_info(logger, "## PID: %d - Proceso destruido - Páginas liberadas: %d", pid, paginas_liberadas);
 }
 
-void dump_memoria(int socket_cliente, t_log* logger)  {
+
+void dump_paginas(FILE* dump, t_tabla_nivel* tabla, int nivel_actual) {
+    int entradas = entradas_por_tabla;
+    int paginas_por_nivel = (int) pow(entradas_por_tabla, cantidad_niveles - nivel_actual);
+
+    for (int i = 0; i < entradas; i++) {
+        if (nivel_actual < cantidad_niveles) {
+            // Nivel medio: bajar 
+            t_tabla_nivel* tabla_siguiente = list_get(tabla->entradas, i);
+            if (tabla_siguiente != NULL) {
+                dump_paginas(dump, tabla_siguiente, nivel_actual + 1);
+            } else {
+                // escribir páginas vacías
+                char cero[tam_pagina];
+                memset(cero, 0, tam_pagina);
+                for (int j = 0; j < paginas_por_nivel; j++) {
+                    fwrite(cero, tam_pagina, 1, dump);
+                }
+            }
+        } else {
+            // Nivel final: páginas
+            t_pagina* pagina = list_get(tabla->entradas, i);
+            if (pagina != NULL && pagina->presente) {
+                fwrite(memoria_usuario + pagina->marco * tam_pagina, tam_pagina, 1, dump);
+            } else {
+                // Página no presente: escribir página vacía
+                char cero[tam_pagina];
+                memset(cero, 0, tam_pagina);
+                fwrite(cero, tam_pagina, 1, dump);
+            }
+        }
+    }
+}
+
+void dump_memoria(int socket_cliente, t_log* logger) {
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
     int pid;
     memcpy(&pid, buffer, sizeof(int));
     free(buffer);
-    
+
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
         log_error(logger, "PID %d no encontrado para dump", pid);
@@ -485,7 +595,6 @@ void dump_memoria(int socket_cliente, t_log* logger)  {
     }
 
     time_t ahora = time(NULL);
-
     char nombre_archivo[64];
     snprintf(nombre_archivo, sizeof(nombre_archivo), "%d-%ld.dmp", pid, ahora);
 
@@ -495,7 +604,7 @@ void dump_memoria(int socket_cliente, t_log* logger)  {
         return;
     }
 
-   // IMPLEMENTAR PAGINACION MULTINIVEL JERARQUICA
+    dump_paginas(dump, proceso->tabla_1er_nivel, 1);
 
     fclose(dump);
     log_info(logger, "## PID: %d - Memory Dump generado en: %s", pid, nombre_archivo);
