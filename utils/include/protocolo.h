@@ -110,4 +110,9 @@ void enviar_fin_io(t_fin_io* fin_io, int socket);
 
 t_fin_io recibir_fin_io(int socket);
 
+void enviar_pagina_completa(void* pagina, int tam_pagina, int socket_destino);
+
+void enviar_respuesta_tabla_o_marco(int id, int socket_destino);
+
+
 #endif

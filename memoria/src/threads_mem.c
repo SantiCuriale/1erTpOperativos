@@ -88,12 +88,12 @@ void* atender_cliente(void* args) {
             }
 
             case LEER_PAGINA_COMPLETA: {
-                //manejar_leer_pagina_completa(socket_cliente, logger);
+                manejar_leer_pagina_completa(socket_cliente, logger);
             break;
             }
 
             case OBTENER_TABLA_O_MARCO: {
-                //manejar_obtener_tabla_o_marco(socket_cliente, logger);
+                manejar_obtener_tabla_o_marco(socket_cliente, logger);
             break;
             }
 

@@ -547,6 +547,70 @@ void finalizar_proceso(int socket_cliente, t_log* logger){
     log_info(logger, "## PID: %d - Proceso destruido - Páginas liberadas: %d", pid, paginas_liberadas);
 }
 
+void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
+    t_instruc_read peticion = recibir_pid_y_pagina(socket_cliente);
+    int pid = peticion.direccion;
+    int nro_pagina = peticion.tamanio;
+
+    char* pid_key = string_itoa(pid);
+    t_tabla_nivel* tabla = dictionary_get(paginas_por_pid, pid_key);
+    free(pid_key);
+
+    if (!tabla || !tabla->es_nivel_final) {
+        log_error(logger, "Tabla inválida para PID %d", pid);
+        return;
+    }
+
+    if (nro_pagina >= list_size(tabla->entradas)) {
+        log_error(logger, "Página %d inválida para PID %d", nro_pagina, pid);
+        return;
+    }
+
+    t_pagina* pagina = list_get(tabla->entradas, nro_pagina);
+    if (!pagina->presente) {
+        log_warning(logger, "Página %d de PID %d no está en memoria", nro_pagina, pid);
+        return;
+    }
+
+    void* datos_pagina = memoria_usuario + pagina->marco * tam_pagina;
+    enviar_pagina_completa(datos_pagina, tam_pagina, socket_cliente);
+
+    log_info(logger, "Enviada página completa %d del PID %d", nro_pagina, pid);
+}
+
+
+void manejar_obtener_tabla_o_marco(int socket_cliente, t_log* logger) {
+    t_entrada_paginacion entrada = recibir_entrada_paginacion(socket_cliente);
+
+    int pid = entrada.entrada_actual;
+    int indice = entrada.entrada;
+
+    char* pid_key = string_itoa(pid);
+    t_tabla_nivel* tabla = dictionary_get(paginas_por_pid, pid_key);
+    free(pid_key);
+
+    if (!tabla) {
+        log_error(logger, "No se encontró la tabla para PID %d", pid);
+        return;
+    }
+
+    if (indice >= list_size(tabla->entradas)) {
+        log_error(logger, "Entrada %d inválida en tabla de PID %d", indice, pid);
+        return;
+    }
+
+    if (tabla->es_nivel_final) {
+        t_pagina* pagina = list_get(tabla->entradas, indice);
+        enviar_respuesta_tabla_o_marco(pagina->marco, socket_cliente);
+        log_info(logger, "Marco devuelto para PID %d: %d", pid, pagina->marco);
+    } else {
+        t_tabla_nivel* subtabla = list_get(tabla->entradas, indice);
+        int id_tabla = (int)(intptr_t)subtabla;
+        enviar_respuesta_tabla_o_marco(id_tabla, socket_cliente);
+        log_info(logger, "Subtabla enviada para PID %d", pid);
+    }
+}
+
 
 void dump_paginas(FILE* dump, t_tabla_nivel* tabla, int nivel_actual) {
     int entradas = entradas_por_tabla;
