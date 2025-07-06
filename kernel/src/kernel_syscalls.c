@@ -140,6 +140,8 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
     pthread_t hilo_timer;
     pthread_create(&hilo_timer, NULL, temporizador_suspension, (void*)pcb);
     pthread_detach(hilo_timer);
+    log_info(logger, "## (%d) - Bloqueado por IO: %s", pcb->pid, instruccion.dispositivo);
+
 
     // 4. Si el dispositivo está libre, enviar la solicitud al módulo IO
     if (!disp->ocupado) {

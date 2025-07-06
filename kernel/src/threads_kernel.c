@@ -11,14 +11,7 @@
 #include <protocolo.h>
 #include <semaphore.h>
 
-t_contexto_kernel kernel_ctx = {
-    .socket_io = -1,
-    .socket_dispatch = -1,
-    .socket_interrupt = -1,
-    .lock_io = PTHREAD_MUTEX_INITIALIZER,
-    .lock_dispatch = PTHREAD_MUTEX_INITIALIZER,
-    .lock_interrupt = PTHREAD_MUTEX_INITIALIZER
-};
+extern t_log* logger;
 
 // variable global 
 extern t_list* lista_cpus;
@@ -168,6 +161,7 @@ void* atender_cpu_dispatch(void* arg){
                 t_instruc_init_proc init_proces = recibir_instruc_init_proc(socket_dispatch);
                 
                 syscall_init_proc(init_proces.archivo_pseudo, init_proces.tamanio);
+                
 
                 break;
             }
@@ -305,6 +299,7 @@ void* atender_dispositivo_io(void* arg){
 
                 if (pcb->estado == ESTADO_BLOCKED) {
                     pcb->estado = ESTADO_READY;
+                    log_info(logger, "## (%d) finalizó IO y pasa a READY", pcb->pid);
                     pthread_mutex_lock(&mutex_ready);
                     list_add(lista_ready, pcb);
                     pthread_mutex_unlock(&mutex_ready);
