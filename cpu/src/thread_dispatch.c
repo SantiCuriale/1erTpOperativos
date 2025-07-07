@@ -24,6 +24,8 @@ void* thread_dispatch(void* args){
 
         t_pcb pcb = recibir_pcb(socket_dispatch, logger);
 
+
+
         if (pcb.pid == -1) {
             log_warning(logger, "PCB inválido recibido, cerrando hilo dispatch");
         }
@@ -32,6 +34,7 @@ void* thread_dispatch(void* args){
 
 
         while (1){
+
             int cod_op = fetch(socket_memoria, logger, &pcb);
 
             if (cod_op == -1) {
@@ -50,6 +53,9 @@ void* thread_dispatch(void* args){
                 log_info(logger, "Interrupcion detectada. FInalizando ejecucion de pid %d", pcb.pid);
                 pcb.estado = ESTADO_READY;
             }             
+        
+        
+        
         }
 
         if(interrupcion == true){

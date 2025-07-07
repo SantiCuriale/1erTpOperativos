@@ -57,12 +57,12 @@ void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interr
 void* thread_escucha_dispatch(void* arg){
     int puerto = *(int*)arg;
     free(arg);
-    int servidor = iniciar_servidor(puerto, kernel_ctx.logger);
-    log_info(kernel_ctx.logger, "[DISPATCH] Escuchando en el puerto %d", puerto);
+    int servidor = iniciar_servidor(puerto, logger);
+    log_info(logger, "[DISPATCH] Escuchando en el puerto %d", puerto);
 
     while (1){
-        int cliente = esperar_cliente(servidor, kernel_ctx.logger);
-        log_info(kernel_ctx.logger, "[DISPATCH] Cliente conectado: socket %d", cliente);
+        int cliente = esperar_cliente(servidor, logger);
+        log_info(logger, "[DISPATCH] Cliente conectado: socket %d", cliente);
 
         int* socket_cliente = malloc(sizeof(int));
         *socket_cliente = cliente;
@@ -78,13 +78,13 @@ void* atender_cpu_dispatch(void* arg){
     free(arg);
 
     while (1){
-        int cod_op = recibir_operacion(socket_dispatch, kernel_ctx.logger);
+        int cod_op = recibir_operacion(socket_dispatch, logger);
         if(cod_op == -1) break;
 
         switch (cod_op){
             case HANDSHAKE_CPU: {
-                char* id = recibir_nombre(socket_dispatch, kernel_ctx.logger);
-                log_info(kernel_ctx.logger, "[DISPATCH] Handshake CPU: %s", id);
+                char* id = recibir_nombre(socket_dispatch, logger);
+                log_info(logger, "[DISPATCH] Handshake CPU: %s", id);
 
                 t_cpu_conectada* cpu = malloc(sizeof(t_cpu_conectada));
                 cpu->id_cpu = strdup(id);
@@ -100,15 +100,15 @@ void* atender_cpu_dispatch(void* arg){
             }
 
             case DEVOLVER_CONTEXTO: {
-                log_info(kernel_ctx.logger, "[DISPATCH] Recibí DEVOLVER_CONTEXTO");
+                log_info(logger, "[DISPATCH] Recibí DEVOLVER_CONTEXTO");
 
                 if (pcb_en_ejecucion != NULL) {
-                    log_warning(kernel_ctx.logger, "Ya hay una PCB en ejecución. ¿No se liberó antes?");
+                    log_warning(logger, "Ya hay una PCB en ejecución. ¿No se liberó antes?");
                     free(pcb_en_ejecucion);
                 }
 
-                pcb_en_ejecucion = recibir_pcb(socket_dispatch, kernel_ctx.logger);
-                log_info(kernel_ctx.logger, "whatsapp soy la pcb en ejecucion ytengoi pid %d y tamanio %d", pcb_en_ejecucion->pid,pcb_en_ejecucion->tamanio);
+                pcb_en_ejecucion = recibir_pcb(socket_dispatch, logger);
+                log_info(logger, "whatsapp soy la pcb en ejecucion ytengoi pid %d y tamanio %d", pcb_en_ejecucion->pid,pcb_en_ejecucion->tamanio);
                 int fin = timestamp_milisegundos();
                 int rafaga_real = fin - pcb_en_ejecucion->tiempo_inicio_exec;
                 float alfa_real = alfa;
@@ -116,19 +116,19 @@ void* atender_cpu_dispatch(void* arg){
                 float nueva_estimacion = alfa_real * rafaga_real + (1 - alfa_real) * pcb_en_ejecucion->estimacion_rafaga;
                 pcb_en_ejecucion->estimacion_rafaga = nueva_estimacion;
 
-                log_info(kernel_ctx.logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_en_ejecucion->pid, rafaga_real, nueva_estimacion);
+                log_info(logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_en_ejecucion->pid, rafaga_real, nueva_estimacion);
     
                 break;
             }
             case IO: {
 
                 if(pcb_en_ejecucion == NULL){
-                    log_error(kernel_ctx.logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
+                    log_error(logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
                     break;
                 }
 
                 t_instruc_io inst = recibir_instruct_io(socket_dispatch);
-                syscall_io(inst, kernel_ctx.logger, pcb_en_ejecucion);
+                syscall_io(inst, logger, pcb_en_ejecucion);
 
                 //MARCAR CPU Libre
                 marcar_cpu_libre_por_socket(socket_dispatch);
@@ -138,7 +138,7 @@ void* atender_cpu_dispatch(void* arg){
             case EXIT: {
                 //REVISAR SYSCALL EXIT XQ CREO Q ESTA MAL
                 if (pcb_en_ejecucion == NULL) {
-                    log_error(kernel_ctx.logger, "[DISPATCH] Se recibió EXIT pero no hay PCB devuelta");
+                    log_error(logger, "[DISPATCH] Se recibió EXIT pero no hay PCB devuelta");
                     break;
                 }
 
@@ -148,7 +148,7 @@ void* atender_cpu_dispatch(void* arg){
                 pthread_mutex_unlock(&mutex_exit);
 
                 marcar_cpu_libre_por_socket(socket_dispatch);
-                log_info(kernel_ctx.logger, "## (%d) Terminado y enviado a EXIT", pcb_en_ejecucion->pid);
+                log_info(logger, "## (%d) Terminado y enviado a EXIT", pcb_en_ejecucion->pid);
 
                 pcb_en_ejecucion = NULL;
                 break;
@@ -175,12 +175,12 @@ void* atender_cpu_dispatch(void* arg){
 void* thread_escucha_interrupt(void* arg){
     int puerto = *(int*)arg;
     free(arg);
-    int servidor = iniciar_servidor(puerto, kernel_ctx.logger);
-    log_info(kernel_ctx.logger, "[INTERRUPT] Escuchando en puerto %d", puerto);
+    int servidor = iniciar_servidor(puerto, logger);
+    log_info(logger, "[INTERRUPT] Escuchando en puerto %d", puerto);
 
     while (1){
-        int cliente = esperar_cliente(servidor, kernel_ctx.logger);
-        log_info(kernel_ctx.logger, "[INTERRUPT] Cliente conectado: socket %d", cliente);
+        int cliente = esperar_cliente(servidor, logger);
+        log_info(logger, "[INTERRUPT] Cliente conectado: socket %d", cliente);
 
         int* socket_cliente = malloc(sizeof(int));
         *socket_cliente = cliente;
@@ -195,10 +195,10 @@ void* atender_cpu_interrupt(void* arg){
     int socket_interrupt = *(int*)arg;
     free(arg);
 
-    int cod_op = recibir_operacion(socket_interrupt, kernel_ctx.logger);
+    int cod_op = recibir_operacion(socket_interrupt, logger);
     if (cod_op == HANDSHAKE_CPU){
-        char* id = recibir_nombre(socket_interrupt, kernel_ctx.logger);
-        log_info(kernel_ctx.logger, "[INTERRUPT] Handshake CPU: %s", id);
+        char* id = recibir_nombre(socket_interrupt, logger);
+        log_info(logger, "[INTERRUPT] Handshake CPU: %s", id);
 
         pthread_mutex_lock(&mutex_cpus);
         for (int i = 0; i < list_size(lista_cpus); i++){
@@ -219,12 +219,12 @@ void* atender_cpu_interrupt(void* arg){
 void* thread_escucha_io(void* arg){
     int puerto = *(int*)arg;
     free(arg);
-    int servidor = iniciar_servidor(puerto, kernel_ctx.logger);
-    log_info(kernel_ctx.logger, "[IO] Escuchando en puerto %d", puerto);
+    int servidor = iniciar_servidor(puerto, logger);
+    log_info(logger, "[IO] Escuchando en puerto %d", puerto);
 
     while (1){
-        int cliente = esperar_cliente(servidor, kernel_ctx.logger);
-        log_info(kernel_ctx.logger, "[IO] Cliente IO conectado: socket %d", cliente);
+        int cliente = esperar_cliente(servidor, logger);
+        log_info(logger, "[IO] Cliente IO conectado: socket %d", cliente);
 
         int* socket_cliente = malloc(sizeof(int));
         *socket_cliente = cliente;
@@ -240,12 +240,12 @@ void* atender_dispositivo_io(void* arg){
     free(arg);
   
     while (1){
-        int cod_op = recibir_operacion(cliente, kernel_ctx.logger);
+        int cod_op = recibir_operacion(cliente, logger);
         if (cod_op == -1) break;
 
         switch (cod_op){
             case HANDSHAKE_IO: {
-                char* nombre = recibir_nombre(cliente, kernel_ctx.logger);
+                char* nombre = recibir_nombre(cliente, logger);
 
                 t_dispositivo_io* disp = malloc(sizeof(t_dispositivo_io));
                 disp->socket = cliente;
@@ -256,21 +256,21 @@ void* atender_dispositivo_io(void* arg){
                 dictionary_put(dispositivos_io, nombre, disp);
                 pthread_mutex_unlock(&mutex_io);
 
-                log_info(kernel_ctx.logger, "[IO] Dispositivo registrado: %s", nombre);
+                log_info(logger, "[IO] Dispositivo registrado: %s", nombre);
                 free(nombre);
                 break;
             }
             case FIN_IO: {
                 t_fin_io datos = recibir_fin_io(cliente);
 
-                log_info(kernel_ctx.logger, "[IO] Fin de IO para PID=%d en dispositivo %s", datos.pid, datos.dispositivo);
+                log_info(logger, "[IO] Fin de IO para PID=%d en dispositivo %s", datos.pid, datos.dispositivo);
 
                 pthread_mutex_lock(&mutex_io);
                 t_dispositivo_io* disp = dictionary_get(dispositivos_io, datos.dispositivo);
 
                 if (disp == NULL) {
                     pthread_mutex_unlock(&mutex_io);
-                    log_error(kernel_ctx.logger, "[IO] Dispositivo %s no encontrado", datos.dispositivo);
+                    log_error(logger, "[IO] Dispositivo %s no encontrado", datos.dispositivo);
                     break;
                 }
 
@@ -288,7 +288,7 @@ void* atender_dispositivo_io(void* arg){
                     enviar_peticion_IO(&peticion, disp->socket);
                     disp->ocupado = true;
 
-                    log_info(kernel_ctx.logger, "IO %s: Atendiendo a PID=%d (%d ms)", datos.dispositivo, peticion.pid, peticion.tiempo_io);
+                    log_info(logger, "IO %s: Atendiendo a PID=%d (%d ms)", datos.dispositivo, peticion.pid, peticion.tiempo_io);
                 }
 
                 pthread_mutex_unlock(&mutex_io);

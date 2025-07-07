@@ -26,9 +26,6 @@ extern char* algoritmo_planificacion;
 extern int alfa;
 extern int estimacion_inicial;
 
-// Estructura global para configuración del Kernel
-extern t_contexto_kernel kernel_ctx;
-
 // Colas
 extern t_list* lista_new;
 extern t_list* lista_ready;

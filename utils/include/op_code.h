@@ -8,9 +8,12 @@ typedef enum {
     SUSPENDER_PROCESO,
     SOLICITUD_IO,
     FIN_IO,
-    NOOP,
     GOTO,
-    
+    NOOP,
+
+    OK,
+    ERROR_SIN_ESPACIO,
+
     HANDSHAKE_IO,
     HANDSHAKE_CPU,
     HANDSHAKE_RESPUESTA,

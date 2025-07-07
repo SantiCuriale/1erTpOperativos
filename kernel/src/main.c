@@ -17,7 +17,6 @@ t_log* logger;
 int tiempo_suspension;
 int puerto_memoria;
 char* ip_memoria;
-extern t_contexto_kernel kernel_ctx;
 t_list* lista_cpus = NULL;
 extern t_dictionary* dispositivos_io;
 extern t_list* lista_global_procesos;
@@ -60,7 +59,6 @@ int main(int argc, char* argv[]){
     inicializar_estructuras_globales();
 
     logger = iniciar_logger("kernel.log", "KERNEL", info_log);
-    kernel_ctx.logger = logger;
 
     iniciar_hilos_escucha(puerto_io, puerto_dispatch, puerto_interrupt);
 
