@@ -48,7 +48,7 @@ typedef struct {
     int pid;
     int nro_pagina;
     int offset;
-} t_entrada_swap;
+} t_entrada_swap; // Para manejo de paginas en swap
 
 // === FUNCIONES ===
 // Inicialización

@@ -347,28 +347,25 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
         return;
     }
 
-    FILE* swap = fopen("swapfile.bin", "ab+");
+    FILE* swap = fopen(path_swap, "ab+");  // modo binario append + read
     if (!swap) {
-        log_error(logger, "No se puede abrir swapfile.bin");
+        log_error(logger, "No se puede abrir el archivo SWAP en %s", path_swap);
         return;
     }
 
     int paginas_guardadas = 0;
 
-    // Función  local (Para guardar en swap las paginas presentes en memoria )
     void guardar_paginas(t_tabla_nivel* tabla, int nivel_actual, int pagina_base) {
         int entradas = entradas_por_tabla;
         int paginas_por_nivel = pow(entradas_por_tabla, cantidad_niveles - nivel_actual);
 
         for (int i = 0; i < entradas; i++) {
             if (nivel_actual < cantidad_niveles) {
-                // Tabla intermedia
                 t_tabla_nivel* tabla_siguiente = list_get(tabla->entradas, i);
                 if (tabla_siguiente != NULL) {
                     guardar_paginas(tabla_siguiente, nivel_actual + 1, pagina_base + i * paginas_por_nivel);
                 }
             } else {
-                // Último nivel: accedo a páginas
                 t_pagina* pagina = list_get(tabla->entradas, i);
                 if (pagina != NULL && pagina->presente) {
                     int nro_pagina = pagina_base + i;
@@ -376,8 +373,13 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
                     // Escribir en swap
                     fwrite(&pid, sizeof(int), 1, swap);
                     fwrite(&nro_pagina, sizeof(int), 1, swap);
+                    long offset = ftell(swap);  // guardar el offset antes de escribir la página
                     void* datos_pagina = memoria_usuario + pagina->marco * tam_pagina;
-                    fwrite(datos_pagina, tam_pagina, 1, swap);
+                    size_t escritos = fwrite(datos_pagina, tam_pagina, 1, swap);
+                    if (escritos != 1) {
+                        log_error(logger, "Error al escribir página %d del PID %d en swap", nro_pagina, pid);
+                        continue;
+                    }
 
                     // Liberar marco
                     bitmap_marcos[pagina->marco] = false;
@@ -386,12 +388,18 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
 
                     paginas_guardadas++;
                     proceso->metricas->swap_out++;
+
+                    // Guardar entrada en la lista de páginas en swap
+                    t_entrada_swap* entrada = malloc(sizeof(t_entrada_swap));
+                    entrada->pid = pid;
+                    entrada->nro_pagina = nro_pagina;
+                    entrada->offset = offset;
+                    list_add(lista_entradas_swap, entrada);
                 }
             }
         }
     }
 
-    // Ejecutar la funcion
     guardar_paginas(proceso->tabla_1er_nivel, 1, 0);
 
     fclose(swap);
@@ -404,13 +412,15 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
 
 
 
+
+
 void desuspender_proceso(int socket_cliente, t_log* logger) {
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
     int pid;
     memcpy(&pid, buffer, sizeof(int));
     free(buffer);
-    
+
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
         log_error(logger, "PID %d no encontrado en desuspender_proceso", pid);
@@ -418,35 +428,40 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
     }
 
     char ruta_completa[256];
-    snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", path_swap, "swapfile.bin");
+    snprintf(ruta_completa, sizeof(ruta_completa), "%sswapfile.bin", path_swap);
 
-    FILE* swap = fopen(path_swap, "r");
+    FILE* swap = fopen(ruta_completa, "r+b");
     if (!swap) {
         log_error(logger, "No se pudo abrir swapfile.bin para lectura");
         return;
     }
 
-    uint32_t reg_pid, nro_pagina;
     void* pagina_datos = malloc(tam_pagina);
     int restauradas = 0;
 
-    while (fread(&reg_pid, sizeof(uint32_t), 1, swap) == 1 &&
-           fread(&nro_pagina, sizeof(uint32_t), 1, swap) == 1 &&
-           fread(pagina_datos, tam_pagina, 1, swap) == 1) {
+    t_list* entradas_a_eliminar = list_create();
 
-        if (reg_pid == pid) {
+    for (int i = 0; i < list_size(lista_entradas_swap); i++) {
+        t_entrada_swap* entrada = list_get(lista_entradas_swap, i);
+
+        if (entrada->pid == pid) {
+            fseek(swap, entrada->offset, SEEK_SET);
+
+            if (fread(pagina_datos, tam_pagina, 1, swap) != 1) {
+                log_error(logger, "Error al leer datos de swap para PID %d, página %d", pid, entrada->nro_pagina);
+                continue;
+            }
+
             // Buscar página en tabla jerárquica
             t_tabla_nivel* tabla_actual = proceso->tabla_1er_nivel;
-            int nivel = 1;
             int paginas_por_nivel = pow(entradas_por_tabla, cantidad_niveles - 1);
-            int pagina_idx = nro_pagina;
+            int pagina_idx = entrada->nro_pagina;
 
             while (!tabla_actual->es_nivel_final) {
                 int indice = pagina_idx / paginas_por_nivel;
                 tabla_actual = list_get(tabla_actual->entradas, indice);
                 pagina_idx %= paginas_por_nivel;
                 paginas_por_nivel /= entradas_por_tabla;
-                nivel++;
             }
 
             int indice_final = pagina_idx;
@@ -472,36 +487,38 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
             pagina->presente = true;
             pagina->uso = false;
             pagina->modificada = false;
+
             proceso->metricas->swap_in++;
             restauradas++;
+
+            list_add(entradas_a_eliminar, entrada);
         }
     }
 
+    // Eliminar las entradas del swap usadas (solo en memoria)
+    for (int i = 0; i < list_size(entradas_a_eliminar); i++) {
+        t_entrada_swap* entrada = list_get(entradas_a_eliminar, i);
+        list_remove_element(lista_entradas_swap, entrada);
+        free(entrada);
+    }
+
+    list_destroy(entradas_a_eliminar);
     free(pagina_datos);
     fclose(swap);
 
     log_info(logger, "## PID: %d - Proceso des-suspendido - Páginas restauradas: %d", pid, restauradas);
+
+// Enviar aviso de carga de paginas en memoria
+    uint8_t respuesta;
+    if (restauradas > 0) {
+        respuesta = OK;
+    } else {
+        log_warning(logger, "No se restauraron páginas para el PID %d", pid);
+        respuesta = ERROR_SIN_ESPACIO;
+    }
+    send(socket_cliente, &respuesta, sizeof(uint8_t), 0);
 }
 
-// Función para limpiar las tablas multinivel y liberar marcos 
-void liberar_tabla_multinivel(t_tabla_nivel* tabla, int* paginas_liberadas) {
-    for (int i = 0; i < list_size(tabla->entradas); i++) {
-        if (!tabla->es_nivel_final) {
-            t_tabla_nivel* subtabla = list_get(tabla->entradas, i);
-            liberar_tabla_multinivel(subtabla, paginas_liberadas);
-            free(subtabla);
-        } else {
-            t_pagina* pagina = list_get(tabla->entradas, i);
-            if (pagina->presente) {
-                // Liberar marco en bitmap
-                bitmap_marcos[pagina->marco] = false;
-                (*paginas_liberadas)++;
-            }
-            // Liberar la estructura página
-            free(pagina);
-        }
-    }
-}
 
 void finalizar_proceso(int socket_cliente, t_log* logger){
     int size;
@@ -521,11 +538,18 @@ void finalizar_proceso(int socket_cliente, t_log* logger){
     // Liberar toda la estructura de paginación multinivel y marcos
     liberar_tabla_multinivel(proceso->tabla_1er_nivel, &paginas_liberadas);
 
-
     free(proceso->tabla_1er_nivel);
 
-    
-    // Remover proceso de lista y liberar estructura proceso
+    // Eliminar paginas de swap del proceso en lista_entradas_swap
+    for (int i = list_size(lista_entradas_swap) - 1; i >= 0; i--) {
+        t_entrada_swap* entrada = list_get(lista_entradas_swap, i);
+        if (entrada->pid == pid) {
+            list_remove(lista_entradas_swap, i);
+            free(entrada);
+        }
+    }
+
+    // Eliminar proceso de lista_procesos 
     for (int i = 0; i < list_size(lista_procesos); i++) {
         t_proceso* p = list_get(lista_procesos, i);
         if (p->pid == pid) {
@@ -546,6 +570,7 @@ void finalizar_proceso(int socket_cliente, t_log* logger){
 
     log_info(logger, "## PID: %d - Proceso destruido - Páginas liberadas: %d", pid, paginas_liberadas);
 }
+
 
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
     t_instruc_read peticion = recibir_pid_y_pagina(socket_cliente);
@@ -585,31 +610,51 @@ void manejar_obtener_tabla_o_marco(int socket_cliente, t_log* logger) {
     int pid = entrada.entrada_actual;
     int indice = entrada.entrada;
 
-    char* pid_key = string_itoa(pid);
-    t_tabla_nivel* tabla = dictionary_get(paginas_por_pid, pid_key);
-    free(pid_key);
-
-    if (!tabla) {
-        log_error(logger, "No se encontró la tabla para PID %d", pid);
+    t_proceso* proceso = buscar_proceso(pid);
+    if (!proceso) {
+        log_error(logger, "No se encontró el proceso con PID %d", pid);
         return;
     }
 
-    if (indice >= list_size(tabla->entradas)) {
-        log_error(logger, "Entrada %d inválida en tabla de PID %d", indice, pid);
-        return;
+    t_tabla_nivel* tabla_actual = proceso->tabla_1er_nivel;
+
+    // Avanzar a la subtabla si hace falta (cuando se trata de una tabla intermedia)
+    int nivel = 1;
+    while (!tabla_actual->es_nivel_final && nivel < cantidad_niveles) {
+        usleep(retardo_memoria * 1000);                  // Simula retardo de acceso
+        proceso->metricas->acc_tp++;                     // suma acceso a metricas
+
+        if (indice >= list_size(tabla_actual->entradas)) {
+            log_error(logger, "Entrada %d inválida en nivel %d para PID %d", indice, nivel, pid);
+            return;
+        }
+
+        tabla_actual = list_get(tabla_actual->entradas, indice);
+        nivel++;
     }
 
-    if (tabla->es_nivel_final) {
-        t_pagina* pagina = list_get(tabla->entradas, indice);
+    // Nivel final: devolver marco de página
+    usleep(retardo_memoria * 1000);
+    proceso->metricas->acc_tp++;
+
+    if (tabla_actual->es_nivel_final) {
+        if (indice >= list_size(tabla_actual->entradas)) {
+            log_error(logger, "Entrada %d inválida en tabla final de PID %d", indice, pid);
+            return;
+        }
+
+        t_pagina* pagina = list_get(tabla_actual->entradas, indice);
         enviar_respuesta_tabla_o_marco(pagina->marco, socket_cliente);
         log_info(logger, "Marco devuelto para PID %d: %d", pid, pagina->marco);
+
     } else {
-        t_tabla_nivel* subtabla = list_get(tabla->entradas, indice);
-        int id_tabla = (int)(intptr_t)subtabla;
+        // Tabla intermedia: enviar subtabla como id
+        int id_tabla = (int)(intptr_t)tabla_actual;
         enviar_respuesta_tabla_o_marco(id_tabla, socket_cliente);
         log_info(logger, "Subtabla enviada para PID %d", pid);
     }
 }
+
 
 
 void dump_paginas(FILE* dump, t_tabla_nivel* tabla, int nivel_actual) {
