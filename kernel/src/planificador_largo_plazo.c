@@ -29,7 +29,6 @@ extern int estimacion_inicial;
 // Colas
 extern t_list* lista_new;
 extern t_list* lista_ready;
-extern t_queue* cola_exit;
 extern t_queue* cola_susp_ready;
 extern t_queue* cola_susp_blocked;
 

@@ -32,7 +32,6 @@ extern int estimacion_inicial;
 // Colas
 t_list* lista_new;
 t_list* lista_ready;
-t_queue* cola_exit;
 t_queue* cola_susp_ready;
 t_queue* cola_susp_blocked;
 
@@ -103,10 +102,9 @@ void finalizar_proceso(t_pcb* pcb) {
     log_info(logger, "[METRICAS] PID=%d - Estado final: EXIT - Estimación final: %.2f", 
              pcb->pid, pcb->estimacion_rafaga); // Agregá más métricas si querés
 
-    // 4. Encolar en EXIT
-    pthread_mutex_lock(&mutex_exit);
-    queue_push(cola_exit, pcb);
-    pthread_mutex_unlock(&mutex_exit);
+   //Aca estaba lo de cola exit y lo reemplace por destruir pcb
+
+   destruir_pcb(pcb);
 
     // 5. Llamar al planificador largo plazo (señalar que puede intentar otro proceso)
     sem_post(&sem_procesos_new); // importante que esté en algún lado el PLP esperando esto
@@ -150,7 +148,6 @@ void manejar_fin_io(int pid_finalizado) {
 void iniciar_planificadores() {
     lista_new = list_create();
     lista_ready = list_create();
-    cola_exit = queue_create();
     cola_susp_ready = queue_create();
     cola_susp_blocked = queue_create();
 
@@ -388,4 +385,15 @@ void marcar_cpu_libre_por_socket(int socket_dispatch) {
     }
     pthread_mutex_unlock(&mutex_cpus);
 }
+
+void destruir_pcb(t_pcb* pcb) {
+    if (pcb == NULL) return;
+
+    if (pcb->path != NULL) {
+        free(pcb->path);
+    }
+
+    free(pcb);
+}
+
 

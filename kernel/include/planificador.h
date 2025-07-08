@@ -41,6 +41,7 @@ void* serializar_pcb(t_pcb* pcb, int* size);
 void enviar_pcb(t_pcb* pcb, int socket, t_log* logger);
 t_pcb* recibir_pcb(int socket, t_log* logger);
 t_pcb* buscar_pcb_por_pid(int pid_buscado);
+void destruir_pcb(t_pcb* pcb);
 
 // Iniciar Planificadores
 void iniciar_planificadores();
@@ -65,6 +66,7 @@ void manejar_fin_io(int pid_finalizado);
 t_cpu_conectada* seleccionar_cpu_libre();
 void marcar_cpu_libre(char* id_cpu);
 void marcar_cpu_libre_por_socket(int socket_dispatch);
+
 
 
 #endif // PLANIFICADOR_H

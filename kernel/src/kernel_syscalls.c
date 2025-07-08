@@ -25,7 +25,6 @@ extern int next_pid;
 
 extern t_dictionary* dispositivos_io;
 extern pthread_mutex_t mutex_io;
-extern t_queue* cola_exit;
 extern pthread_mutex_t mutex_exit;
 extern t_list* lista_global_procesos;
 extern pthread_mutex_t mutex_ready;
@@ -63,9 +62,17 @@ void syscall_exit(t_pcb* pcb) {
 
     log_info(logger, "[KERNEL → MEMORIA] FINALIZAR_PROCESO PID=%d", pcb->pid);
 
-    pthread_mutex_lock(&mutex_exit);
-    queue_push(cola_exit, pcb);
-    pthread_mutex_unlock(&mutex_exit);
+    int respuesta = recibir_operacion(socket_memoria, logger);
+    if (respuesta == RESPUESTA_OK) {
+        log_info(logger, "[MEMORIA → KERNEL] Confirmación de finalización PID=%d", pcb->pid);
+
+        log_metrica_proceso(pcb);  // debe formatear bien el log de métricas
+        destruir_pcb(pcb);         // liberar path, estructuras, y el struct
+        sem_post(&sem_procesos_new); // avisar al PLP que hay espacio
+    } else {
+        log_error(logger, "Error al finalizar PID=%d en Memoria", pcb->pid);
+        // podés encolarlo en EXIT o manejarlo como fallo
+    }
 
     liberar_conexion(socket_memoria);
     free(stream);
@@ -104,9 +111,7 @@ void syscall_dump_memory(t_pcb* pcb) {
         log_info(logger, "## (%d) Dump exitoso, proceso desbloqueado y en READY", pcb->pid);
     } if (cod_op == DUMP_ERROR){
         pcb->estado = ESTADO_EXIT;
-        pthread_mutex_lock(&mutex_exit);
-        queue_push(cola_exit, pcb);
-        pthread_mutex_unlock(&mutex_exit);
+        destruir_pcb(pcb);
 
         log_error(logger, "## (%d) Dump fallido. Proceso enviado a EXIT", pcb->pid);
     }
@@ -126,9 +131,7 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
         
         pcb->estado = ESTADO_EXIT;
 
-        pthread_mutex_lock(&mutex_exit);
-        queue_push(cola_exit, pcb);
-        pthread_mutex_unlock(&mutex_exit);
+        destruir_pcb(pcb);
 
         return;
     }

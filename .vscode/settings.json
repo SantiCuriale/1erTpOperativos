@@ -9,7 +9,8 @@
         "threads_kernel.h": "c",
         "kernel_syscalls.h": "c",
         "operaciones_m.h": "c",
-        "config.h": "c"
+        "config.h": "c",
+        "planificador.h": "c"
     },
     "C_Cpp.errorSquiggles": "disabled"
 }

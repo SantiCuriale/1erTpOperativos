@@ -128,7 +128,7 @@ void* atender_cpu_dispatch(void* arg){
                 }
 
                 t_instruc_io inst = recibir_instruct_io(socket_dispatch);
-                syscall_io(inst, logger, pcb_en_ejecucion);
+                syscall_io(inst, logger, pcb_en_ejecucion); 
 
                 //MARCAR CPU Libre
                 marcar_cpu_libre_por_socket(socket_dispatch);
