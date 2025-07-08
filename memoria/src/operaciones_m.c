@@ -781,8 +781,9 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     switch (inst->codigo) {
         case NOOP:{
             log_info(logger, "NOOP");
-            buffer_size = 0;
-            buffer_serializado = NULL;
+            buffer_size = sizeof(int);
+            buffer_serializado = malloc(buffer_size);
+            memcpy(buffer_serializado, inst->instruccion, buffer_size);
             break;
         }
         case GOTO:{
@@ -868,7 +869,9 @@ t_instruccion* parsear_linea(char* linea, t_log* logger) {
     if (strcmp(codigo_str, "NOOP") == 0) {
         log_info(logger, "INSTRUCCION NOOP");
         instruccio->codigo = NOOP;
-        instruccio->instruccion = NULL;
+        int* pc = malloc(sizeof(int));
+        *pc = 1;
+        instruccio->instruccion = pc;
     }
 
     else if (strcmp(codigo_str, "IO") == 0) {

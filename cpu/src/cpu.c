@@ -133,6 +133,16 @@ int fetch(int socket_memoria, t_log* logger, t_pcb* pcb) {
 
 void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* logger, t_pcb* pcb) {
     switch (cod_op) {
+        case NOOP: {
+            log_info(logger,"1 NOOP");
+            
+            int pc_nuevo = recibir_instruccion_con_int(socket_mem);
+            pcb->program_counter = pcb->program_counter + pc_nuevo;
+            usleep(500);
+            
+            log_info(logger, "## PID: %d - Ejecutando: NOOP ", pcb->pid);
+            break;
+        }
         case GOTO: {
             log_info(logger,"2 GOTO");
             int pc_nuevo = recibir_instruccion_con_int(socket_mem);
@@ -190,12 +200,7 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             ejecutar_exit(logger,pcb,socket_kernel, socket_mem);
             break;
         }
-        case NOOP: {
-            log_info(logger,"1 NOOP");
-            pcb->program_counter++;
-            log_info(logger, "## PID: %d - Ejecutando: NOOP ", pcb->pid);
-            break;
-        }
+
     }
 }
 
