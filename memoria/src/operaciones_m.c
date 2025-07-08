@@ -898,14 +898,16 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
         }
         case EXIT:{
             log_info(logger, "EXIT");
-            buffer_size = 0;
-            buffer_serializado = NULL;
+            buffer_size = sizeof(int);
+            buffer_serializado = malloc(buffer_size);
+            memcpy(buffer_serializado, inst->instruccion, buffer_size);
             break;
         }
         case DUMP_MEMORY:{
             log_info(logger, "DUMP_MEMORY");
-            buffer_size = 0;
-            buffer_serializado = NULL;
+            buffer_size = sizeof(int);
+            buffer_serializado = malloc(buffer_size);
+            memcpy(buffer_serializado, inst->instruccion, buffer_size);
             break;
         }
     }
@@ -1005,12 +1007,16 @@ t_instruccion* parsear_linea(char* linea, t_log* logger) {
     else if (strcmp(codigo_str, "EXIT") == 0) {
         log_info(logger, "INSTRUCCION EXIT");
         instruccio->codigo = EXIT;
-        instruccio->instruccion = NULL;
+        int* pc = malloc(sizeof(int));
+        *pc = 1;
+        instruccio->instruccion = pc;
     }
     else if (strcmp(codigo_str, "DUMP_MEMORY") == 0) {
         log_info(logger, "INSTRUCCION DUMP MEMORY");
         instruccio->codigo = DUMP_MEMORY;
-        instruccio->instruccion = NULL;
+        int* pc = malloc(sizeof(int));
+        *pc = 1;
+        instruccio->instruccion = pc;
     }
     return instruccio;
 }

@@ -54,7 +54,7 @@ int main(int argc, char* argv[]){
     }
     log_destroy(logger_inicio);
 
-    // Leer valores de configuración
+    // Carga Configuracion y Estructuras Globales
     cargar_configuracion(config);
     inicializar_estructuras_globales();
 
@@ -71,9 +71,8 @@ int main(int argc, char* argv[]){
         sleep(1); // o usleep(100000);
     }
 
-    // config_destroy(config);
-    // log_destroy(logger);
-    // liberar_conexion(socket_memoria);
+    Config_destroy(config);
+    log_destroy(logger);
 
     return EXIT_SUCCESS;
 }

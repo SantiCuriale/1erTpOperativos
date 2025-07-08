@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <threads_kernel.h>
 
+
 // Estados posibles del proceso
 typedef enum {
     ESTADO_NEW,
@@ -29,6 +30,7 @@ typedef struct {
     int cantidad_veces_en_estado[7];
     int tiempo_en_milisegundos[7];
     double estimacion_rafaga;
+    t_cpu_conectada cpu_asignada;
     int tiempo_inicio_exec;
     int tiempo_io_pendiente;
 } t_pcb;

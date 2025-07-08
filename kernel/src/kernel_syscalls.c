@@ -17,7 +17,6 @@
 
 extern t_log* logger;
 extern int tiempo_suspension;
-extern t_contexto_kernel kernel_ctx;
 extern int puerto_memoria;
 extern char* ip_memoria;
 
@@ -30,6 +29,7 @@ extern t_list* lista_global_procesos;
 extern pthread_mutex_t mutex_ready;
 extern t_list* lista_ready;
 extern sem_t sem_procesos_ready;
+extern sem_t sem_procesos_new;
 
 extern t_pcb* pcb_en_ejecucion;
 
@@ -65,14 +65,18 @@ void syscall_exit(t_pcb* pcb) {
     int respuesta = recibir_operacion(socket_memoria, logger);
     if (respuesta == RESPUESTA_OK) {
         log_info(logger, "[MEMORIA → KERNEL] Confirmación de finalización PID=%d", pcb->pid);
-
-        log_metrica_proceso(pcb);  // debe formatear bien el log de métricas
+    
+        //BASTA DE PONER FUNCIONES Y NI DECLARAR EL PROTOTIPO NI EL CODIGO
+        //log_metrica_proceso(pcb);  // debe formatear bien el log de métricas
         destruir_pcb(pcb);         // liberar path, estructuras, y el struct
         sem_post(&sem_procesos_new); // avisar al PLP que hay espacio
     } else {
         log_error(logger, "Error al finalizar PID=%d en Memoria", pcb->pid);
         // podés encolarlo en EXIT o manejarlo como fallo
     }
+
+    log_info(logger, "[METRICAS] PID=%d - Estado final: EXIT - Estimación final: %.2f", 
+             pcb->pid, pcb->estimacion_rafaga);
 
     liberar_conexion(socket_memoria);
     free(stream);
@@ -129,15 +133,13 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
         pthread_mutex_unlock(&mutex_io);
         log_error(logger, "Dispositivo %s no encontrado. PID %d → EXIT", instruccion.dispositivo, pcb->pid);
         
-        pcb->estado = ESTADO_EXIT;
-
-        destruir_pcb(pcb);
+        finalizar_proceso(pcb);
 
         return;
     }
 
     // 3. Buscar el PCB y moverlo a BLOCKED
-    pcb->estado = ESTADO_BLOCKED; // función tuya
+    pcb->estado = ESTADO_BLOCKED;
     queue_push(disp->cola_bloqueados, pcb);
 
     pthread_t hilo_timer;

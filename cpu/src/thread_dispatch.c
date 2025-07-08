@@ -16,18 +16,14 @@ void* thread_dispatch(void* args){
 
     log_info(logger, "Dispatch: Hilo Iniciado");
 
-    pthread_t tid = pthread_self();
-    log_info(logger, "Dispatch ejecutando en thread ID: %lu", tid);
-
-    while(1){//este while(1) tomenlo con pinzas q capaz se borra xq lo puse para probar
+    while(1){
         log_info(logger, "Dispatch: esperando PCB...");
 
         t_pcb pcb = recibir_pcb(socket_dispatch, logger);
 
-
-
         if (pcb.pid == -1) {
             log_warning(logger, "PCB inválido recibido, cerrando hilo dispatch");
+            break;
         }
 
         log_info(logger, "Dispatch: inicio ciclo instrucciones, interrupcion = %d", interrupcion);
@@ -75,11 +71,9 @@ void* thread_dispatch(void* args){
 
             interrupcion = false;
         }
-        
+    }
 
-        }
-
-        log_info(logger, "Cerro el Hilo Dispatch");   
+    log_info(logger, "Dispatch: Hilo Cerrado");   
 
     return NULL;
 }

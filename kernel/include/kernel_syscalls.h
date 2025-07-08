@@ -1,7 +1,7 @@
 #ifndef KERNEL_SYSCALLS_H
 #define KERNEL_SYSCALLS_H
 
-#include "planificador.h"
+#include <planificador.h>
 #include <op_code.h>
 
 typedef struct {

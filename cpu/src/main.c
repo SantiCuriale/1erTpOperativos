@@ -27,7 +27,6 @@ t_log* logger;
 
 int main(int argc, char* argv[]) {
 
-    
     if (argc < 2) {
         printf("Falta argumento: ./bin/cpu [identificador]\n");
         return EXIT_FAILURE;
@@ -51,24 +50,24 @@ int main(int argc, char* argv[]) {
     int entradas_tlb = config_get_int_value(config, "ENTRADAS_TLB");
     char* reemplazo_tlb = config_get_string_value(config, "REEMPLAZO_TLB");
 
-    //cuando la cpu lee todo lo de la TLB, la arranca de una
     if (entradas_tlb == 0){
         log_info(logger, "TLB Deshabilitada");
     } else {
         tlb_activada = true;
         iniciar_tlb(entradas_tlb, reemplazo_tlb); 
+        log_info(logger, "TLB Habilitada");
     }
     
     int entradas_cache = config_get_int_value(config, "ENTRADAS_CACHE");
     char* reemplazo_cache = config_get_string_value(config, "REEMPLAZO_CACHE");
     int retardo_cache = config_get_int_value(config, "RETARDO_CACHE");
 
-
     if (entradas_cache == 0){
-        log_info(logger, "Cache Deshabilitada");
+        log_info(logger, "Caché Deshabilitada");
     } else {
         cache_activada = true;        
         iniciar_cache(entradas_cache, reemplazo_cache);
+        log_info(logger, "Caché Habilitada");
     }
 
     // Conexiones hechas en main porque CPU es cliente
@@ -100,4 +99,6 @@ int main(int argc, char* argv[]) {
 
     return EXIT_SUCCESS;
 }
+
+void cargar_configuracion(t_config* config){}
 

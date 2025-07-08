@@ -44,8 +44,8 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
 void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket_memoria);
 void ejecutar_goto(int pc_nuevo,int cod_op ,t_log* logger,t_pcb* pcb);
 
-void ejecutar_exit (t_log* logger,t_pcb* pcb, int socket_kernel, int socket_memoria);
-void ejecutar_dump_memory(t_log* logger, t_pcb* pcb, int socket_memoria);
+void ejecutar_exit (t_log* logger,int cantidad, t_pcb* pcb, int socket_kernel, int socket_memoria);
+void ejecutar_dump_memory(t_log* logger, int cantidad, t_pcb* pcb, int socket_memoria);
 void ejecutar_init_proc(t_instruc_init_proc proc, int socket_kernel, t_log* logger, t_pcb* pcb);
 
 // Funcion en duda

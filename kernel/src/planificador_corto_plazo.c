@@ -71,7 +71,7 @@ void* planificador_corto_plazo(void* args) {
         if (strcmp(ingreso_ready, "SRT") == 0 && pcb_en_ejecucion != NULL) {
             if (pcb->estimacion_rafaga < pcb_en_ejecucion->estimacion_rafaga) {
                 log_info(logger, "## (%d) - Desalojado por algoritmo SRT", pcb_en_ejecucion->pid);
-                //enviar_interrupcion_cpu(cpu_destino->socket_interrupt);
+                //enviar_interrupcion_cpu(pcb->cpu_asignada->socket_interrupt);
 
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb_en_ejecucion);
@@ -108,6 +108,7 @@ void* planificador_corto_plazo(void* args) {
         log_info(logger, "[PCP] Ejecutando proceso PID=%d en CPU=%s", pcb_en_ejecucion->pid, cpu_destino->id_cpu);
 
         // Enviás el PCB al dispatch de la CPU seleccionada
+        //pcb_en_ejecucion->cpu_asignada = cpu_destino;
         enviar_pcb(pcb_en_ejecucion, cpu_destino->socket_dispatch, logger);
 
         pcb_en_ejecucion = NULL;

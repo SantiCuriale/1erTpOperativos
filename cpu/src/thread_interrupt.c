@@ -11,14 +11,15 @@ extern t_log* logger;
 volatile bool interrupcion = false;
 
 void* thread_interrupt(void* args){
-    log_info(logger, "Interrupt: hilo iniciado");
 
-    while (1) { //este wile 1 tmb guarda q capaz tmb se va
+    log_info(logger, "Interrupt: HIlo Iniciado");
+
+    while (1) { 
         
-        int op_code = -1; //este op_code en -1 tmb guarda
-        
+        int op_code = -1;
+
+        //bloqueante
         int recibidos = recv(socket_interrupt, &op_code, sizeof(int), MSG_WAITALL);
-        //de aca para abajo, tmb guarda q en cualquiera se va y se cambia x un switch
 
         if (recibidos <= 0) {
             log_error(logger, "Interrupt: error al recibir código o conexión cerrada");
@@ -35,6 +36,7 @@ void* thread_interrupt(void* args){
 
     }
 
+    log_info(logger, "Interrupt: Hilo Cerrado");
+    
     return NULL;
-
 }

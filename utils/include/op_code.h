@@ -12,6 +12,9 @@ typedef enum {
     NOOP,
 
     OK,
+    ERROR_PROCESO_NO_ENCONTRADO,
+    ERROR_DIRECCION_INVALIDA,
+    
     ERROR_SIN_ESPACIO,
 
     HANDSHAKE_IO,

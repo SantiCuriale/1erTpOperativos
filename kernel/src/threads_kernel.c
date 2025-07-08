@@ -107,7 +107,6 @@ void* atender_cpu_dispatch(void* arg){
                 }
 
                 pcb_en_ejecucion = recibir_pcb(socket_dispatch, logger);
-                log_info(logger, "whatsapp soy la pcb en ejecucion ytengoi pid %d y tamanio %d", pcb_en_ejecucion->pid,pcb_en_ejecucion->tamanio);
                 int fin = timestamp_milisegundos();
                 int rafaga_real = fin - pcb_en_ejecucion->tiempo_inicio_exec;
                 float alfa_real = alfa;
@@ -120,7 +119,6 @@ void* atender_cpu_dispatch(void* arg){
                 break;
             }
             case IO: {
-
                 if(pcb_en_ejecucion == NULL){
                     log_error(logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
                     break;

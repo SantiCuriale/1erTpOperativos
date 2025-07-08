@@ -109,7 +109,6 @@ void finalizar_proceso(t_pcb* pcb) {
     sem_post(&sem_procesos_new); // importante que esté en algún lado el PLP esperando esto
 }
 
-
 //Solo uso esta funcion xq la codeaste vos fran sino solo uso lo de if(pcb_encontrado) y listo perobueno, chat dijo q servía asi q fue.
 void manejar_fin_io(int pid_finalizado) {
     pthread_mutex_lock(&mutex_susp_blocked);
@@ -186,7 +185,6 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     pthread_mutex_lock(&mutex_procesos);
     list_add(lista_global_procesos, pcb);
     pthread_mutex_unlock(&mutex_procesos);
-    log_info(logger, "SE CREO EL PROCESO");
     sem_post(&sem_procesos_new);
     log_info(logger, "Nuevo proceso creado: PID=%d TAM=%d", pid, tamanio);
 }
@@ -238,8 +236,7 @@ t_pcb* recibir_pcb(int socket_cpu, t_log* logger) {
     memcpy(&(pcb->program_counter), buffer + offset, sizeof(int)); offset += sizeof(int);
     memcpy(&(pcb->estado), buffer + offset, sizeof(estado_proceso_t));
 
-    log_info(logger, "Se recibió PCB PID=%d, TAM=%d, PC=%d, ESTADO=%d",
-             pcb->pid, pcb->tamanio, pcb->program_counter, pcb->estado);
+    log_info(logger, "Se recibió PCB PID=%d, TAM=%d, PC=%d, ESTADO=%d", pcb->pid, pcb->tamanio, pcb->program_counter, pcb->estado);
 
     free(buffer);
     return pcb;
@@ -278,17 +275,14 @@ t_pcb* buscar_pcb_por_pid(int pid_buscado) {
 }
 
 void enviar_interrupcion_cpu(int socket_interrupt) {
-    int signal = 1;
-    send(socket_interrupt, &signal, sizeof(int), 0);
+    int op = DESALOJO;
+    send(socket_interrupt, &op, sizeof(int), 0);
     log_info(logger, "[KERNEL → CPU] Interrupción enviada por SRT");
 }
 
 int timestamp_milisegundos(){
-        log_info(logger, "soy un error, soy el causante del error o to tmmb");
     struct timeval tv;
-        log_info(logger, "soy un error, soy el causante del error o yo");
     gettimeofday(&tv, NULL);
-    log_info(logger, "soy un error, soy el causante del error");
     return (uint64_t)(tv.tv_sec * 1000 + tv.tv_usec / 1000);
 }
 

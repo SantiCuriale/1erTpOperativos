@@ -190,21 +190,23 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             break;
         }
         case DUMP_MEMORY:{
-            log_info(logger, "7 entre a DUMP_MEMORY");            
-            ejecutar_dump_memory(logger,pcb,socket_kernel);
+            log_info(logger, "7 entre a DUMP_MEMORY");       
+            int cantidad = recibir_instruccion_con_int(socket_mem);     
+            ejecutar_dump_memory(logger,cantidad,pcb,socket_kernel);
             pcb->program_counter++;
             break;
         }
         case EXIT:{
             log_info(logger, "8 entre a EXIT");
-            ejecutar_exit(logger,pcb,socket_kernel, socket_mem);
+            int cantidad = recibir_instruccion_con_int(socket_mem);
+            ejecutar_exit(logger,cantidad,pcb,socket_kernel, socket_mem);
             break;
         }
 
     }
 }
 
-void ejecutar_dump_memory(t_log* logger, t_pcb* pcb, int socket_memoria) {
+void ejecutar_dump_memory(t_log* logger, int cantidad, t_pcb* pcb, int socket_memoria) {
     log_info(logger, "## PID: %d - Ejecutando: DUMP_MEMORY", pcb->pid);
 
     // enviar el PID a memoria  para el dump memory
@@ -223,9 +225,10 @@ void ejecutar_dump_memory(t_log* logger, t_pcb* pcb, int socket_memoria) {
     eliminar_paquete(paquete);
 }
 
-void ejecutar_exit (t_log* logger,t_pcb* pcb, int socket_kernel, int socket_memoria) {
-    pcb->estado = ESTADO_EXIT;
+void ejecutar_exit (t_log* logger,int cantidad, t_pcb* pcb, int socket_kernel, int socket_memoria) {
     log_info(logger, "## PID: %d - Ejecutando: EXIT", pcb->pid );
+    
+    pcb.estado = ESTADO_EXIT;
 
     if(cache_activada){
         limpiar_cache_de_proceso(pcb->pid, logger, socket_memoria);
@@ -236,8 +239,11 @@ void ejecutar_exit (t_log* logger,t_pcb* pcb, int socket_kernel, int socket_memo
     }
 
     enviar_pcb(pcb,socket_kernel,logger);
-    
+
+    int cod_op = EXIT;
+    send(socket_kernel, &cod_op, sizeof(int), 0);
 }
+
 void ejecutar_goto(int pc_nuevo,int cod_op ,t_log* logger,t_pcb* pcb){
     pcb->program_counter = pc_nuevo;
     log_info(logger, "## PID: %d - Ejecutando: GOTO - %d ", pcb->pid, pc_nuevo);
