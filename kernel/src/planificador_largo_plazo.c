@@ -35,7 +35,6 @@ extern t_queue* cola_susp_blocked;
 // Mutex
 extern pthread_mutex_t mutex_new;
 extern pthread_mutex_t mutex_ready;
-extern pthread_mutex_t mutex_exit;
 extern pthread_mutex_t mutex_susp_ready;
 extern pthread_mutex_t mutex_susp_blocked;
 

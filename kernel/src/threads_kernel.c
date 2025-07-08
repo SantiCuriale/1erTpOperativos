@@ -26,7 +26,6 @@ extern sem_t sem_procesos_ready;
 extern sem_t sem_procesos_susp_ready;
 extern t_list* cola_new;
 extern t_list* lista_ready;
-extern t_queue* cola_exit;
 extern t_queue* cola_susp_ready;
 extern t_queue* cola_susp_blocked;
 extern char* ingreso_ready;
@@ -136,21 +135,7 @@ void* atender_cpu_dispatch(void* arg){
                 break;
             }
             case EXIT: {
-                //REVISAR SYSCALL EXIT XQ CREO Q ESTA MAL
-                if (pcb_en_ejecucion == NULL) {
-                    log_error(logger, "[DISPATCH] Se recibió EXIT pero no hay PCB devuelta");
-                    break;
-                }
-
-                pcb_en_ejecucion->estado = ESTADO_EXIT;
-                pthread_mutex_lock(&mutex_exit);
-                queue_push(cola_exit, pcb_en_ejecucion);
-                pthread_mutex_unlock(&mutex_exit);
-
-                marcar_cpu_libre_por_socket(socket_dispatch);
-                log_info(logger, "## (%d) Terminado y enviado a EXIT", pcb_en_ejecucion->pid);
-
-                pcb_en_ejecucion = NULL;
+                syscall_exit(pcb_en_ejecucion);
                 break;
             }
             case DUMP_MEMORY: {

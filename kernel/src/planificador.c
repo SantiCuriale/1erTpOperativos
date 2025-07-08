@@ -40,7 +40,6 @@ t_list* lista_global_procesos;
 // Mutex
 pthread_mutex_t mutex_new = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_ready = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_exit = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_susp_ready = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_susp_blocked = PTHREAD_MUTEX_INITIALIZER;
 
