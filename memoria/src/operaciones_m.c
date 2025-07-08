@@ -55,6 +55,7 @@ t_proceso* buscar_proceso(int pid) {
     return NULL;
 }
 
+
 void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     t_proceso_arch proceso_archivo;
 
@@ -268,9 +269,6 @@ void manejar_read(int socket_cliente, t_log* logger) {
 }
 
 
-
-
-
 void manejar_write(int socket_cliente, t_log* logger) {
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
@@ -333,6 +331,7 @@ void manejar_write(int socket_cliente, t_log* logger) {
     eliminar_paquete(paquete);
     free(datos);
 }
+
 
 void suspender_proceso(int socket_cliente, t_log* logger) {
     int size;
@@ -406,12 +405,6 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
 
     log_info(logger, "## PID: %d - Proceso suspendido - Páginas guardadas: %d", pid, paginas_guardadas);
 }
-
-
-
-
-
-
 
 
 void desuspender_proceso(int socket_cliente, t_log* logger) {
@@ -573,37 +566,95 @@ void finalizar_proceso(int socket_cliente, t_log* logger){
 
 
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
-    //t_instruc_read peticion = recibir_pid_y_pagina(socket_cliente);
-    t_instruc_read peticion;
-    int pid = peticion.direccion;
-    int nro_pagina = peticion.tamanio;
+    int size;
+    void* buffer = recibir_buffer(&size, socket_cliente);
 
-    char* pid_key = string_itoa(pid);
-    //t_tabla_nivel* tabla = dictionary_get(paginas_por_pid, pid_key);
-    free(pid_key);
+    int pid, nro_pagina;
+    memcpy(&pid, buffer, sizeof(int));
+    memcpy(&nro_pagina, buffer + sizeof(int), sizeof(int));
+    free(buffer);
 
-    t_tabla_nivel* tabla;
+    log_info(logger, "## PID: %d - Leer página completa %d", pid, nro_pagina);
 
-    if (!tabla || !tabla->es_nivel_final) {
-        log_error(logger, "Tabla inválida para PID %d", pid);
+    t_proceso* proceso = buscar_proceso(pid);
+    if (!proceso) {
+        log_error(logger, "PID %d no encontrado en manejar_leer_pagina_completa", pid);
+        uint8_t error = ERROR_PROCESO_NO_ENCONTRADO;
+        send(socket_cliente, &error, sizeof(uint8_t), 0);
         return;
     }
 
-    if (nro_pagina >= list_size(tabla->entradas)) {
-        log_error(logger, "Página %d inválida para PID %d", nro_pagina, pid);
+    t_pagina* pagina = obtener_pagina(proceso, nro_pagina);
+    if (!pagina || !pagina->presente) {
+        log_warning(logger, "Página %d del PID %d no está en memoria", nro_pagina, pid);
+        uint8_t error = ERROR_DIRECCION_INVALIDA;
+        send(socket_cliente, &error, sizeof(uint8_t), 0);
         return;
     }
 
-    t_pagina* pagina = list_get(tabla->entradas, nro_pagina);
-    if (!pagina->presente) {
-        log_warning(logger, "Página %d de PID %d no está en memoria", nro_pagina, pid);
+    void* datos = memoria_usuario + pagina->marco * tam_pagina;
+    enviar_pagina_completa(datos, tam_pagina, socket_cliente);
+    log_info(logger, "Página completa enviada: PID=%d, Página=%d, Marco=%d", pid, nro_pagina, pagina->marco);
+}
+
+
+void manejar_obtener_tabla_o_marco(int socket_cliente, t_log* logger) {
+    t_entrada_paginacion entrada = recibir_entrada_paginacion(socket_cliente);
+
+    int pid = entrada.entrada_actual;
+    int indice = entrada.entrada;
+
+    t_proceso* proceso = buscar_proceso(pid);
+    if (!proceso) {
+        log_error(logger, "No se encontró el proceso con PID %d", pid);
         return;
     }
 
-    void* datos_pagina = memoria_usuario + pagina->marco * tam_pagina;
-    enviar_pagina_completa(datos_pagina, tam_pagina, socket_cliente);
+    t_tabla_nivel* tabla_actual = proceso->tabla_1er_nivel;
+    int nivel = 1;
 
-    log_info(logger, "Enviada página completa %d del PID %d", nro_pagina, pid);
+    while (!tabla_actual->es_nivel_final && nivel < cantidad_niveles) {
+        usleep(retardo_memoria * 1000);
+        proceso->metricas->acc_tp++;
+
+        if (indice >= list_size(tabla_actual->entradas)) {
+            log_error(logger, "Entrada %d inválida en nivel %d para PID %d", indice, nivel, pid);
+            return;
+        }
+
+        tabla_actual = list_get(tabla_actual->entradas, indice);
+        if (!tabla_actual) {
+            log_error(logger, "Entrada %d NULL en nivel %d para PID %d", indice, nivel, pid);
+            return;
+        }
+
+        nivel++;
+    }
+
+    usleep(retardo_memoria * 1000);
+    proceso->metricas->acc_tp++;
+
+    if (tabla_actual->es_nivel_final) {
+        if (indice >= list_size(tabla_actual->entradas)) {
+            log_error(logger, "Entrada %d inválida en tabla final de PID %d", indice, pid);
+            return;
+        }
+
+        t_pagina* pagina = list_get(tabla_actual->entradas, indice);
+        if (!pagina) {
+            log_warning(logger, "Página NULL en entrada %d de PID %d", indice, pid);
+            enviar_respuesta_tabla_o_marco(-1, socket_cliente);  // o valor especial
+            return;
+        }
+
+        enviar_respuesta_tabla_o_marco(pagina->marco, socket_cliente);
+        log_info(logger, "Marco devuelto para PID %d: %d", pid, pagina->marco);
+
+    } else {
+        int id_tabla = (int)(intptr_t)tabla_actual;
+        enviar_respuesta_tabla_o_marco(id_tabla, socket_cliente);
+        log_info(logger, "Subtabla enviada para PID %d", pid);
+    }
 }
 
 
@@ -647,6 +698,12 @@ void manejar_obtener_tabla_o_marco(int socket_cliente, t_log* logger) {
         }
 
         t_pagina* pagina = list_get(tabla_actual->entradas, indice);
+        if (!pagina) {
+            log_warning(logger, "Página NULL en entrada %d de PID %d", indice, pid);
+            enviar_respuesta_tabla_o_marco(-1, socket_cliente);  // o valor especial
+            return;
+        }
+
         enviar_respuesta_tabla_o_marco(pagina->marco, socket_cliente);
         log_info(logger, "Marco devuelto para PID %d: %d", pid, pagina->marco);
 
@@ -657,7 +714,6 @@ void manejar_obtener_tabla_o_marco(int socket_cliente, t_log* logger) {
         log_info(logger, "Subtabla enviada para PID %d", pid);
     }
 }
-
 
 
 void dump_paginas(FILE* dump, t_tabla_nivel* tabla, int nivel_actual) {
@@ -693,6 +749,7 @@ void dump_paginas(FILE* dump, t_tabla_nivel* tabla, int nivel_actual) {
     }
 }
 
+
 void dump_memoria(int socket_cliente, t_log* logger) {
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
@@ -721,6 +778,7 @@ void dump_memoria(int socket_cliente, t_log* logger) {
     fclose(dump);
     log_info(logger, "## PID: %d - Memory Dump generado en: %s", pid, nombre_archivo);
 }
+
 
 void manejar_fetch(int socket_cliente, t_log* logger) {
     int pid;
@@ -847,6 +905,7 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     eliminar_paquete(paquete);
 }
 
+
 void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int entradas_por_tabla, int cant_niveles) {
 	log_info(logger, "Recibi handshake desde CPU");
 
@@ -859,6 +918,7 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 
 	log_info(logger, "Memoria → CPU: Enviado tamaño de pagina = %d, entradas por tabla = %d, niveles = %d", datos.tamanio_pag, datos.entradas_por_tabla, datos.cant_niveles);
 }
+
 
 t_instruccion* parsear_linea(char* linea, t_log* logger) {
     
@@ -935,37 +995,3 @@ t_instruccion* parsear_linea(char* linea, t_log* logger) {
     }
     return instruccio;
 }
-
-
-// FUNCIONES A CHEQUEAR PARA VER SI SIRVEN O NO
-// void recorrer_tablas(t_tabla_nivel* tabla, int nivel_actual, int nivel_final, void (callback)(t_pagina, int nro_pagina, void* contexto), void* contexto) {
-//     for (int i = 0; i < list_size(tabla->entradas); i++) {
-//         if (tabla->es_nivel_final) {
-//             t_pagina* pagina = list_get(tabla->entradas, i);
-//             if (pagina != NULL) {
-//                 int nro_pagina = ((int)contexto) * entradas_por_tabla + i;
-//                 callback(pagina, nro_pagina, contexto);
-//             }
-//         } else {
-//             int acumulado = ((int)contexto) * entradas_por_tabla + i;
-//             recorrer_tablas(list_get(tabla->entradas, i), nivel_actual + 1, nivel_final, callback, &acumulado);
-//         }
-//     }
-// }
-
-// void recorrer_tabla(t_tabla_nivel* tabla, int nivel) {
-//     for (int i = 0; i < list_size(tabla->entradas); i++) {
-//         if (tabla->es_nivel_final) {
-//             t_pagina* pagina = list_get(tabla->entradas, i);
-//             if (pagina && pagina->presente && pagina->marco != -1) {
-//                 void* origen = memoria_usuario + (pagina->marco * tam_pagina);
-//                 fwrite(origen, tam_pagina, 1, dump);
-//                 }   
-//         } else {
-//             t_tabla_nivel* subtabla = list_get(tabla->entradas, i);
-//             recorrer_tabla(subtabla, nivel + 1);
-//             }
-//     }
-// }
-
-// PARA EL MEMORY DUMP, RECIBEN EL OP_CODE, EL INT DEL PID
