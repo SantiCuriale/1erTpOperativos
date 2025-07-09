@@ -261,11 +261,8 @@ void manejar_read(int socket_cliente, t_log* logger) {
 
     log_info(logger, "[READ] PID=%d | Dirección física: %d | Tamaño: %d", pid, direccion_fisica, tamanio);
 
-    // Buscar proceso protegido
-    //pthread_mutex_lock(&mutex_lista_procesos);
+    // Buscar proceso
     t_proceso* proceso = buscar_proceso(pid);
-    //pthread_mutex_unlock(&mutex_lista_procesos);
-
     if (!proceso) {
         log_error(logger, "No se encontró el proceso PID=%d en manejar_read", pid);
         return;
@@ -277,20 +274,34 @@ void manejar_read(int socket_cliente, t_log* logger) {
         return;
     }
 
-    // Leer desde memoria protegido
-    //pthread_mutex_lock(&mutex_memoria);
+    // Leer datos desde memoria
     void* datos = malloc(tamanio + 1);
     memcpy(datos, memoria_usuario + direccion_fisica, tamanio);
-    ((char*)datos)[tamanio] = '\0';
+    ((char*)datos)[tamanio] = '\0';  // Null-terminate el string
 
     proceso->metricas->lecturas++;
-    //pthread_mutex_unlock(&mutex_memoria);
 
-    // Enviar a CPU
-    send(socket_cliente, datos, tamanio, 0);
+    // Armar y enviar paquete
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = RESPUESTA_OK;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = tamanio + 1;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    memcpy(paquete->buffer->stream, datos, paquete->buffer->size);
+
+    int bytes = paquete->buffer->size + 2 * sizeof(int);  // op_code + size + stream
+    void *a_enviar = serializar_paquete(paquete, bytes);
+
+    send(socket_cliente, a_enviar, bytes, 0);
+
     log_info(logger, "[READ] Valor enviado a CPU: '%s'", (char*)datos);
+
+    // Liberar recursos
+    free(a_enviar);
+    eliminar_paquete(paquete);
     free(datos);
 }
+
 
 
 void manejar_write(int socket_cliente, t_log* logger) {
@@ -344,17 +355,9 @@ void manejar_write(int socket_cliente, t_log* logger) {
     log_info(logger, "[WRITE] PID=%d - Escritura exitosa (%d bytes)", pid, tamanio);
 
     // Confirmación a CPU (puede ser un OK vacío)
-    t_paquete* paquete = malloc(sizeof(t_paquete));
-    paquete->codigo_operacion = RESPUESTA_OK;
-    paquete->buffer = malloc(sizeof(t_buffer));
-    paquete->buffer->size = 0;
-    paquete->buffer->stream = NULL;
-
-    void* serializado = serializar_paquete(paquete, sizeof(int) * 2);
-    send(socket_cliente, serializado, sizeof(int) * 2, 0);
-
-    free(serializado);
-    eliminar_paquete(paquete);
+    int op = RESPUESTA_OK;
+    send(socket_cliente, &op, sizeof(int), 0);
+    
     free(datos);
 }
 
@@ -689,14 +692,14 @@ void manejar_obtener_tabla_o_marco(int socket_cliente, t_log* logger) {
         int marco = pagina->marco;
         //pthread_mutex_unlock(&mutex_memoria);
 
-        enviar_respuesta_tabla_o_marco(marco, socket_cliente);
+        enviar_instruccion_con_int(MARCO_O_TABLA, marco, socket_cliente);
         log_info(logger, "Marco devuelto para PID %d: %d", pid, marco);
 
     } else {
         int id_tabla = (int)(intptr_t)tabla_actual;
         //pthread_mutex_unlock(&mutex_memoria);
 
-        enviar_respuesta_tabla_o_marco(id_tabla, socket_cliente);
+        enviar_instruccion_con_int(MARCO_O_TABLA, id_tabla, socket_cliente);
         log_info(logger, "Subtabla enviada para PID %d", pid);
     }
 }
@@ -770,6 +773,8 @@ void dump_memoria(int socket_cliente, t_log* logger) {
     FILE* dump = fopen(nombre_archivo, "wb");
     if (!dump) {
         log_error(logger, "Error al crear archivo de dump");
+        int op = DUMP_ERROR;
+        send(socket_cliente, &op, sizeof(int), 0);
         return;
     }
 
@@ -778,9 +783,12 @@ void dump_memoria(int socket_cliente, t_log* logger) {
 
     fclose(dump);
     log_info(logger, "## PID: %d - Memory Dump generado en: %s", pid, nombre_archivo);
+
+
+
+    int op = DUMP_FINALIZADO_OK;
+    send(socket_cliente, &op, sizeof(int), 0);
 }
-
-
 
 void manejar_fetch(int socket_cliente, t_log* logger) {
     int pid;

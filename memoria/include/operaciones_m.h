@@ -28,7 +28,7 @@ typedef struct {
 } t_pagina;
 
 typedef struct {
-    t_list* entradas;        // Lista de subtablas o páginas, según el nivel
+    t_list* entradas;        
     bool es_nivel_final;
 } t_tabla_nivel;
 
@@ -74,7 +74,6 @@ void finalizar_proceso(int socket_cliente, t_log* logger);
 
 
 // Gestion de tablas de pagina mulitinivel 
-
 void dump_paginas(FILE* dump, t_tabla_nivel* tabla, int nivel_actual);
 void liberar_tabla_multinivel(t_tabla_nivel* tabla, int* paginas_liberadas); 
 

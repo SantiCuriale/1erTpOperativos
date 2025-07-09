@@ -72,12 +72,12 @@ int main(int argc, char* argv[]) {
 
     // Conexiones hechas en main porque CPU es cliente
     socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
-    handshake_de_cpu_memoria(socket_memoria, logger, &TAM_PAGINA);
+    handshake_de_cpu_memoria(socket_memoria, logger);
 
     socket_dispatch = crear_conexion(ip_kernel, puerto_dispatch);
     handshake_de_cpu_kernel(socket_dispatch, logger, identificador);
 
-    usleep(500);
+    usleep(1000);
 
     socket_interrupt = crear_conexion(ip_kernel, puerto_interrupt);  
     handshake_de_cpu_kernel(socket_interrupt,logger, identificador);

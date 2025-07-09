@@ -51,6 +51,7 @@ typedef enum {
     
     RESPUESTA_OK,
     RESPUESTA_ERROR,
+    MARCO_O_TABLA
 } op_code;
 
 typedef struct {

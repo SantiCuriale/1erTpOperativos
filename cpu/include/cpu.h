@@ -38,7 +38,7 @@ void decode_and_execute(int cod_op, int socket_memoria,int socket_kernel , t_log
 int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria);
 
 // Handshakes
-void handshake_de_cpu_memoria(int socket_memoria, t_log* logger, int* TAM_PAGINA); 
+void handshake_de_cpu_memoria(int socket_memoria, t_log* logger); 
 void handshake_de_cpu_kernel(int socket_cliente, t_log* logger, char* identificador);
 
 // Funciones para Instrucciones y Syscalls
@@ -47,7 +47,7 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
 void ejecutar_goto(int pc_nuevo,int cod_op ,t_log* logger,t_pcb* pcb);
 
 void ejecutar_exit (t_log* logger,int cantidad, t_pcb* pcb, int socket_kernel, int socket_memoria);
-void ejecutar_dump_memory(t_log* logger, int cantidad, t_pcb* pcb, int socket_memoria);
+void ejecutar_dump_memory(t_log* logger, int cantidad, t_pcb* pcb, int socket_kernel);
 void ejecutar_init_proc(t_instruc_init_proc proc, int socket_kernel, t_log* logger, t_pcb* pcb);
 
 // Funcion en duda

@@ -134,10 +134,14 @@ void* atender_cpu_dispatch(void* arg){
             }
             case EXIT: {
                 syscall_exit(pcb_en_ejecucion);
+                marcar_cpu_libre_por_socket(socket_dispatch);
+                pcb_en_ejecucion = NULL;
                 break;
             }
             case DUMP_MEMORY: {
                 syscall_dump_memory(pcb_en_ejecucion);
+                marcar_cpu_libre_por_socket(socket_dispatch);
+                pcb_en_ejecucion = NULL;
                 break;
             }
             case INIT_PROC:{
@@ -280,7 +284,7 @@ void* atender_dispositivo_io(void* arg){
                 // Luego pasás el proceso que terminó su IO a READY o SUSP_READY
                 t_pcb* pcb = buscar_pcb_por_pid(datos.pid);
 
-                
+
                 if (!pcb) {
                     log_info(logger, "no encontre la pcb wan wan wannnn");
                     break;

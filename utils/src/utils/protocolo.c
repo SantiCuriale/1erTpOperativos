@@ -391,13 +391,14 @@ t_entrada_paginacion recibir_entrada_paginacion(int socket) {
     t_entrada_paginacion entrada;
     int offset = 0;
 
-    memcpy(&(entrada.entrada), buffer + offset, sizeof(int));
+    memcpy(&(entrada.entrada_actual), buffer + offset, sizeof(int));  // PRIMERO PID o tabla
     offset += sizeof(int);
-    memcpy(&(entrada.entrada_actual), buffer + offset, sizeof(int));
+    memcpy(&(entrada.entrada), buffer + offset, sizeof(int));         // DESPUÉS la entrada
 
     free(buffer);
     return entrada;
 }
+
 
 void* serializar_proceso(t_proceso_arch* proceso, int* bytes_totales){
     int longitud_arch = strlen(proceso->arch) + 1;
