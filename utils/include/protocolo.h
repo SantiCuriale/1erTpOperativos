@@ -96,7 +96,7 @@ void enviar_instruc_init_proc(t_instruc_init_proc* instruccion, int socket_desti
 
 t_instruc_init_proc recibir_instruc_init_proc(int socket_origen);
 
-void* serializar_instruct_io(t_instruc_io* instr);
+void* serializar_instruct_io(t_instruc_io* instr, int* size);
 
 void enviar_instruct_io(t_instruc_io* instr, int socket);
 

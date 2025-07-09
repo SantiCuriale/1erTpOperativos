@@ -191,7 +191,6 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
 
 void crear_proceso_con_pseudocodigo(char* path, int tamanio) {
     int pid = next_pid++;
-    log_info(logger, "CREE PROCESO");
     crear_proceso(pid, tamanio, path);
 }
 
@@ -255,7 +254,7 @@ void enviar_pcb(t_pcb* pcb, int socket, t_log* logger) {
     void* a_enviar = serializar_paquete(paquete, size + 2 * sizeof(int));
     send(socket, a_enviar, size + 2 * sizeof(int), 0);
 
-    log_info(logger, "KERNEL → CPU: Enviado PCB PID=%d", pcb->pid);
+    log_info(logger, "KERNEL → CPU: Enviado PCB PID=%d, Estado = %d", pcb->pid, pcb->estado);
 
     free(a_enviar);
     eliminar_paquete(paquete);
@@ -271,6 +270,7 @@ t_pcb* buscar_pcb_por_pid(int pid_buscado) {
         }
     }
     pthread_mutex_unlock(&mutex_procesos);
+    log_info(logger, "no encontre pcb");
     return NULL; // no encontrado
 }
 
@@ -299,9 +299,10 @@ bool comparar_estimaciones(void* a, void* b) {
 }
 
 void* temporizador_suspension(void* arg) {
-    t_pcb* pcb = (t_pcb*)arg;
+    t_pcb* pcb_temp = (t_pcb*)arg;
     usleep(tiempo_suspension * 1000); // tiempo viene en milisegundos
 
+    t_pcb* pcb = buscar_pcb_por_pid(pcb_temp->pid);
     if (pcb->estado == ESTADO_BLOCKED) {
         pcb->estado = ESTADO_SUSP_BLOCKED;
         pthread_mutex_lock(&mutex_susp_blocked);
@@ -387,6 +388,34 @@ void destruir_pcb(t_pcb* pcb) {
     }
 
     free(pcb);
+}
+
+void actualizar_pcb_en_lista_global(t_pcb* pcb_actualizado) {
+    for (int i = 0; i < list_size(lista_global_procesos); i++) {
+        t_pcb* pcb_original = list_get(lista_global_procesos, i);
+
+        if (pcb_original->pid == pcb_actualizado->pid) {
+            // Actualizamos los campos uno por uno
+            pcb_original->tamanio = pcb_actualizado->tamanio;
+            pcb_original->program_counter = pcb_actualizado->program_counter;
+            pcb_original->estado = pcb_actualizado->estado;
+
+            for (int j = 0; j < 7; j++) {
+                pcb_original->cantidad_veces_en_estado[j] = pcb_actualizado->cantidad_veces_en_estado[j];
+                pcb_original->tiempo_en_milisegundos[j] = pcb_actualizado->tiempo_en_milisegundos[j];
+            }
+
+            pcb_original->estimacion_rafaga = pcb_actualizado->estimacion_rafaga;
+            pcb_original->cpu_asignada = pcb_actualizado->cpu_asignada;
+            pcb_original->tiempo_inicio_exec = pcb_actualizado->tiempo_inicio_exec;
+            pcb_original->tiempo_io_pendiente = pcb_actualizado->tiempo_io_pendiente;
+
+            return; // Terminamos cuando lo actualizamos
+        }
+    }
+
+    // Si llegamos acá, no se encontró el PCB
+    log_warning(logger, "No se encontró el PCB con pid=%d para actualizarlo.", pcb_actualizado->pid);
 }
 
 

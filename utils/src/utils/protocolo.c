@@ -150,7 +150,6 @@ void enviar_peticion_IO(t_peticion_io *peticion, int socket_IO)
 	send(socket_IO, paquete_serializado, size_total, 0);
 
 	free(paquete_serializado);
-	free(peticion_serializada);
 	eliminar_paquete(paquete);
 }
 
@@ -517,11 +516,12 @@ t_instruc_init_proc recibir_instruc_init_proc(int socket_origen){
     return instruccion;
 }
 
-void* serializar_instruct_io(t_instruc_io* instr) {
-    int longitud_dispositivo = strlen(instr->dispositivo) + 1;
-    int size_total = sizeof(int) + longitud_dispositivo;
 
-    void* buffer = malloc(size_total + sizeof(int));  // + sizeof(int) para el tiempo
+void* serializar_instruct_io(t_instruc_io* instr, int* size) {
+    int longitud_dispositivo = strlen(instr->dispositivo) + 1;
+    *size = sizeof(int) + longitud_dispositivo + sizeof(int);
+
+    void* buffer = malloc(*size);
     int offset = 0;
 
     memcpy(buffer + offset, &longitud_dispositivo, sizeof(int));
@@ -536,17 +536,17 @@ void* serializar_instruct_io(t_instruc_io* instr) {
 }
 
 void enviar_instruct_io(t_instruc_io* instruccion, int socket_destino) {
-    void* buffer_serializado = serializar_instruct_io(instruccion);
-    int size_total = sizeof(int) + strlen(instruccion->dispositivo) + 1;
+    int size;
+    void* buffer_serializado = serializar_instruct_io(instruccion, &size);
 
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = IO;
     paquete->buffer = malloc(sizeof(t_buffer));
-    paquete->buffer->size = size_total;
+    paquete->buffer->size = size;
     paquete->buffer->stream = buffer_serializado;
 
-    void* a_enviar = serializar_paquete(paquete, size_total + sizeof(int) * 2);
-    send(socket_destino, a_enviar, size_total + sizeof(int) * 2, 0);
+    void* a_enviar = serializar_paquete(paquete, size + sizeof(int) * 2);
+    send(socket_destino, a_enviar, size + sizeof(int) * 2, 0);
 
     free(a_enviar);
     eliminar_paquete(paquete);
@@ -559,10 +559,18 @@ t_instruc_io recibir_instruct_io(int socket_cliente) {
     t_instruc_io instruccion;
     int offset = 0;
 
-    memcpy(&(instruccion.tiempo), buffer + offset, sizeof(int));
+    // 1. Recibir longitud del dispositivo
+    int longitud_dispositivo;
+    memcpy(&longitud_dispositivo, buffer + offset, sizeof(int));
     offset += sizeof(int);
 
-    instruccion.dispositivo = strdup(buffer + offset); 
+    // 2. Recibir string del dispositivo
+    instruccion.dispositivo = malloc(longitud_dispositivo);
+    memcpy(instruccion.dispositivo, buffer + offset, longitud_dispositivo);
+    offset += longitud_dispositivo;
+
+    // 3. Recibir tiempo
+    memcpy(&(instruccion.tiempo), buffer + offset, sizeof(int));
 
     free(buffer);
     return instruccion;

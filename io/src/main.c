@@ -48,16 +48,15 @@ int main(int argc, char* argv[]) {
             case SOLICITUD_IO: {
                 t_peticion_io peticion = recibir_peticion_IO(socket_kernel);
 
-                t_args_io* args = malloc(sizeof(t_args_io));
-                args->pid = peticion.pid;
-                args->tiempo_io = peticion.tiempo_io;
-                args->socket_kernel = socket_kernel;
-                args->dispositivo = nombre_dispositivo;
-                args->logger = logger;
+                log_info(logger, "## PID: %d - Inicio de IO - Tiempo: %d", peticion.pid, peticion.tiempo_io);
+                usleep(peticion.tiempo_io);  
+                log_info(logger, "## PID: %d - Fin de IO", peticion.pid);
 
-                pthread_t hilo_io;
-                pthread_create(&hilo_io, NULL, atender_io, args);
-                pthread_detach(hilo_io);
+                t_fin_io fin_io;
+                fin_io.pid = peticion.pid;
+                fin_io.dispositivo = nombre_dispositivo;
+
+                enviar_fin_io(&fin_io,socket_kernel);
                 break;
             }
             case -1:{

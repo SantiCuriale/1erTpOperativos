@@ -46,7 +46,10 @@ void syscall_exit(t_pcb* pcb) {
     pcb->estado = ESTADO_EXIT;
     log_info(logger, "## (%d) - Pasa del estado EXEC al estado EXIT", pcb->pid);
     log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
-
+    
+    
+    actualizar_pcb_en_lista_global(pcb);
+    
     int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
     
     // Enviar a Memoria solicitud de FINALIZAR_PROCESO
@@ -142,11 +145,12 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
     pcb->estado = ESTADO_BLOCKED;
     queue_push(disp->cola_bloqueados, pcb);
 
+    actualizar_pcb_en_lista_global(pcb);
+
     pthread_t hilo_timer;
     pthread_create(&hilo_timer, NULL, temporizador_suspension, (void*)pcb);
     pthread_detach(hilo_timer);
     log_info(logger, "## (%d) - Bloqueado por IO: %s", pcb->pid, instruccion.dispositivo);
-
 
     // 4. Si el dispositivo está libre, enviar la solicitud al módulo IO
     if (!disp->ocupado) {

@@ -43,6 +43,7 @@ void* serializar_pcb(t_pcb* pcb, int* size);
 void enviar_pcb(t_pcb* pcb, int socket, t_log* logger);
 t_pcb* recibir_pcb(int socket, t_log* logger);
 t_pcb* buscar_pcb_por_pid(int pid_buscado);
+void actualizar_pcb_en_lista_global(t_pcb* pcb_actualizado);
 void destruir_pcb(t_pcb* pcb);
 
 // Iniciar Planificadores

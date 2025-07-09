@@ -259,6 +259,7 @@ void* atender_dispositivo_io(void* arg){
 
                 // Marcar como libre
                 disp->ocupado = false;
+                log_info(logger, "Dispositivo %s desbloqueado para proximo proceso", datos.dispositivo);
 
                 // Si hay más procesos esperando en cola, atender al siguiente
                 if (!queue_is_empty(disp->cola_bloqueados)) {
@@ -278,7 +279,14 @@ void* atender_dispositivo_io(void* arg){
 
                 // Luego pasás el proceso que terminó su IO a READY o SUSP_READY
                 t_pcb* pcb = buscar_pcb_por_pid(datos.pid);
-                if (!pcb) break;
+
+                
+                if (!pcb) {
+                    log_info(logger, "no encontre la pcb wan wan wannnn");
+                    break;
+                }
+
+                log_info(logger, "encontre la pcb %d", pcb->pid);
 
                 if (pcb->estado == ESTADO_BLOCKED) {
                     pcb->estado = ESTADO_READY;

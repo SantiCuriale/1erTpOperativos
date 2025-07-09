@@ -171,6 +171,7 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             pcb->estado = ESTADO_BLOCKED;
 
             // Enviar PCB a Kernel
+            pcb->program_counter++;
             enviar_pcb(pcb, socket_kernel, logger);
 
             // Enviar la instruccion IO tal cual
@@ -179,7 +180,6 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             log_info(logger, "## PID: %d - Ejecutando: IO - Dispositivo: %s - Tiempo: %d", pcb->pid, instruccion.dispositivo, instruccion.tiempo);
 
             free(instruccion.dispositivo); 
-            pcb->program_counter++;
             break;
         }
         case INIT_PROC:{
@@ -228,7 +228,7 @@ void ejecutar_dump_memory(t_log* logger, int cantidad, t_pcb* pcb, int socket_me
 void ejecutar_exit (t_log* logger,int cantidad, t_pcb* pcb, int socket_kernel, int socket_memoria) {
     log_info(logger, "## PID: %d - Ejecutando: EXIT", pcb->pid );
     
-    pcb.estado = ESTADO_EXIT;
+    pcb->estado = ESTADO_EXIT;
 
     if(cache_activada){
         limpiar_cache_de_proceso(pcb->pid, logger, socket_memoria);

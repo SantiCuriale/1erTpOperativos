@@ -44,13 +44,17 @@ void* thread_dispatch(void* args){
                 log_info(logger, "Se ejecutó EXIT. Finalizando ciclo de instrucciones para PID=%d", pcb.pid);
                 break;
             }
+            
 
             if (interrupcion){
                 log_info(logger, "Interrupcion detectada. FInalizando ejecucion de pid %d", pcb.pid);
                 pcb.estado = ESTADO_READY;
             }             
         
-        
+            if (pcb.estado == ESTADO_BLOCKED){
+                log_info(logger, "Se ejecutó IO. Finalizando ciclo de instrucciones para PID=%d", pcb.pid);
+                break;
+            }
         
         }
 
@@ -62,7 +66,7 @@ void* thread_dispatch(void* args){
             pcb.estado = ESTADO_READY;
         }
         
-        if (pcb.estado != ESTADO_EXIT){
+        if (pcb.estado != ESTADO_EXIT && pcb.estado != ESTADO_BLOCKED){
             limpiar_tlb_de_proceso(pcb.pid, logger);
             limpiar_cache_de_proceso(pcb.pid, logger);
 
