@@ -347,8 +347,6 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
 
     log_info(logger, "## PID: %d - Ejecutando: WRITE - Dirección: %d - Datos: %s", pcb->pid, direccion_logica, datos);
 
-    log_info(logger, "TAM_PAGINA : %d | CANT_NIVELES : %d | ENTRADAS_POR_TABLA : %d", TAM_PAGINA,CANT_NIVELES,ENTRADAS_POR_TABLA);
-
     int nro_pagina = direccion_logica / TAM_PAGINA;
     int desplazamiento = direccion_logica % TAM_PAGINA;
 
@@ -422,8 +420,6 @@ int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_m
             log_info(logger, "PID: %d - TLB HIT - Pagina: %d", pcb->pid, nro_pagina);
             return marco * TAM_PAGINA + desplazamiento;
         }
-
-        log_info(logger, "PID: %d - TLB MISS - Pagina: %d", pcb->pid, nro_pagina);
     }
     
     // Pag. multinivel
@@ -455,9 +451,7 @@ int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_m
         int resultado;
 
         if (cod_op == MARCO_O_TABLA){
-            
             resultado = recibir_instruccion_con_int(socket_memoria);    
-
         }
         
         free(a_enviar);
@@ -476,7 +470,6 @@ int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_m
     log_info(logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pcb->pid, nro_pagina, marco);
 
     return marco * TAM_PAGINA + desplazamiento;
-    
 } 
 
 void handshake_de_cpu_memoria(int socket_memoria, t_log* logger){

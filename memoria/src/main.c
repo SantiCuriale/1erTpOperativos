@@ -109,10 +109,5 @@ void inicializar_estructuras_globales() {
     lista_procesos = list_create();
     lista_scripts = list_create();
     lista_entradas_swap = list_create();
-    //inicializar semaforos mutex 
-    pthread_mutex_init(&mutex_memoria, NULL);
-    pthread_mutex_init(&mutex_swap, NULL);
-    pthread_mutex_init(&mutex_lista_procesos, NULL);
-    pthread_mutex_init(&mutex_lista_scripts, NULL);
 }
 

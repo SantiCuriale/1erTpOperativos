@@ -359,9 +359,9 @@ void* serializar_entrada_paginacion(t_entrada_paginacion* entrada) {
     void* buffer = malloc(sizeof(int) * 2);
     int offset = 0;
 
-    memcpy(buffer + offset, &(entrada->entrada), sizeof(int));
-    offset += sizeof(int);
     memcpy(buffer + offset, &(entrada->entrada_actual), sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, &(entrada->entrada), sizeof(int));
 
     return buffer;
 }

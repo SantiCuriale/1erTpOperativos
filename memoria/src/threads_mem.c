@@ -48,59 +48,61 @@ void* atender_cliente(void* args) {
         switch (cod_op) {
             case HANDSHAKE_CPU: {
                 handshake_memoria(logger, socket_cliente, tam_pagina, entradas_por_tabla, cantidad_niveles);
-            break;
+                break;
             }
 
             case INICIAR_PROCESO: {
                 manejar_iniciar_proceso(socket_cliente, logger);
-            break;
+                break;
             }
 
             case FETCH: {
                 manejar_fetch(socket_cliente, logger);
-            break;
+                break;
             }
 
             case FINALIZAR_PROCESO: {
                 finalizar_proceso(socket_cliente, logger);
-
-            break;
+                break;
             }
 
             case DUMP_MEMORY: {
                 dump_memoria(socket_cliente, logger);
-            break;
+                break;
             }
 
             case SUSPENDER_PROCESO: {
                 suspender_proceso(socket_cliente, logger);
-            break;
+                break;
             }
 
             case WRITE: {
                 manejar_write(socket_cliente, logger);
-            break;
+                break;
             }
 
             case READ: {
                 manejar_read(socket_cliente, logger);
-            break;
+                break;
             }
 
             case LEER_PAGINA_COMPLETA: {
                 manejar_leer_pagina_completa(socket_cliente, logger);
-            break;
+                break;
             }
 
             case OBTENER_TABLA_O_MARCO: {
                 manejar_obtener_tabla_o_marco(socket_cliente, logger);
-            break;
+                break;
             }
-
+            default:{
+                log_warning(logger, "Código no manejado: %d", cod_op);
+                break;
+            }
             case -1: {
                 log_info(logger, "Cliente desconectado");
                 close(socket_cliente);
-            return NULL;
+                return NULL;
             }
         }
 

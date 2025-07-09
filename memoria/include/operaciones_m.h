@@ -56,6 +56,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger);
 t_proceso* buscar_proceso(int pid);
 t_tabla_nivel* crear_tabla(int nivel_actual, int nivel_final, int entradas_por_tabla);
 t_pagina* obtener_pagina(t_proceso* proceso, int nro_pagina);
+int buscar_marco_libre();
 
 // Memoria
 void manejar_read(int socket_cliente, t_log* logger);
