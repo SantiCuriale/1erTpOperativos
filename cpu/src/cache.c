@@ -116,7 +116,7 @@ void limpiar_cache_de_proceso(int pid, t_log* logger, int socket_memoria){
     for (int i = 0; i < size; i++) {
         t_entrada_cache* e = list_get(cache, i);
         if (e->pid == pid && e->modificado) {
-            escribir_en_memoria_fisica(e->pid, e->pagina*TAM_PAGINA, e->contenido, socket_memoria, logger);
+            escribir_en_memoria_fisica(e->pid, e->pagina, e->contenido, socket_memoria, logger);
         }
     }
 
