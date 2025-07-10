@@ -107,14 +107,33 @@ void* atender_cpu_dispatch(void* arg){
                 }
 
                 pcb_en_ejecucion = recibir_pcb(socket_dispatch, logger);
+                t_pcb* pcb_aux = buscar_pcb_por_pid(pcb_en_ejecucion->pid);
+                pcb_en_ejecucion->tiempo_inicio_exec = pcb_aux->tiempo_inicio_exec;
+                
+
+
+                // t_pcb* pcb_finalizado = recibir_pcb(socket_dispatch, logger);
+
+
+
+
+
+
+                // int fin = timestamp_milisegundos();
+                // int rafaga_real = fin - pcb_en_ejecucion->tiempo_inicio_exec;
+                // float alfa_real = alfa;
+
+                // float nueva_estimacion = alfa_real * rafaga_real + (1 - alfa_real) * pcb_en_ejecucion->estimacion_rafaga;
+                // pcb_en_ejecucion->estimacion_rafaga = nueva_estimacion;
+
                 int fin = timestamp_milisegundos();
                 int rafaga_real = fin - pcb_en_ejecucion->tiempo_inicio_exec;
-                float alfa_real = alfa;
-
-                float nueva_estimacion = alfa_real * rafaga_real + (1 - alfa_real) * pcb_en_ejecucion->estimacion_rafaga;
-                pcb_en_ejecucion->estimacion_rafaga = nueva_estimacion;
+                float nueva_estimacion = alfa * rafaga_real + (1 - alfa) * pcb_aux->estimacion_rafaga;
+                pcb_aux->estimacion_rafaga = nueva_estimacion;
 
                 log_info(logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_en_ejecucion->pid, rafaga_real, nueva_estimacion);
+
+                
     
                 break;
             }
