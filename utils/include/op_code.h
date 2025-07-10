@@ -51,7 +51,9 @@ typedef enum {
     
     RESPUESTA_OK,
     RESPUESTA_ERROR,
-    MARCO_O_TABLA
+    MARCO_O_TABLA,
+    OBTENER_MARCO_FINAL,
+    
 } op_code;
 
 typedef struct {
@@ -84,9 +86,9 @@ typedef struct {
 } t_hand_inicial_cpu_mem;
 
 typedef struct {
-    int entrada;
-    int entrada_actual;
-} t_entrada_paginacion;
+    int pid;
+    int direccion_logica;
+} t_mmu_solicitud;
 typedef struct {
     int pid;
     int tamanio;

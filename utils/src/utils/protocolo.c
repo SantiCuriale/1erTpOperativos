@@ -355,19 +355,19 @@ t_hand_inicial_cpu_mem recibir_datos_iniciales_cpu(int socket) {
 }
 
 
-void* serializar_entrada_paginacion(t_entrada_paginacion* entrada) {
+void* serializar_mmu_solicitud(t_mmu_solicitud* entrada) {
     void* buffer = malloc(sizeof(int) * 2);
     int offset = 0;
 
-    memcpy(buffer + offset, &(entrada->entrada_actual), sizeof(int));
+    memcpy(buffer + offset, &(entrada->pid), sizeof(int));
     offset += sizeof(int);
-    memcpy(buffer + offset, &(entrada->entrada), sizeof(int));
+    memcpy(buffer + offset, &(entrada->direccion_logica), sizeof(int));
 
     return buffer;
 }
 
-void enviar_entrada_paginacion(t_entrada_paginacion* entrada, int socket, op_code codigo) {
-    void* serializado = serializar_entrada_paginacion(entrada);
+void enviar_mmu_solicitud_2(t_mmu_solicitud entrada, int socket, op_code codigo) {
+    void* serializado = serializar_mmu_solicitud(&entrada);
 
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = codigo;
@@ -384,16 +384,16 @@ void enviar_entrada_paginacion(t_entrada_paginacion* entrada, int socket, op_cod
     eliminar_paquete(paquete);
 }
 
-t_entrada_paginacion recibir_entrada_paginacion(int socket) {
+t_mmu_solicitud recibir_mmu_solicitud(int socket) {
     int size;
     void* buffer = recibir_buffer(&size, socket);
 
-    t_entrada_paginacion entrada;
+    t_mmu_solicitud entrada;
     int offset = 0;
 
-    memcpy(&(entrada.entrada_actual), buffer + offset, sizeof(int));  // PRIMERO PID o tabla
+    memcpy(&(entrada.pid), buffer + offset, sizeof(int));  // PRIMERO PID o tabla
     offset += sizeof(int);
-    memcpy(&(entrada.entrada), buffer + offset, sizeof(int));         // DESPUÉS la entrada
+    memcpy(&(entrada.direccion_logica), buffer + offset, sizeof(int));         // DESPUÉS la entrada
 
     free(buffer);
     return entrada;

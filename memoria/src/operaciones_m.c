@@ -188,6 +188,49 @@ void manejar_write(int socket_cliente, t_log* logger) {
 }
 
 
+
+
+void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
+
+    t_mmu_solicitud solicitud = recibir_mmu_solicitud(socket_cliente);
+
+    int nro_pagina = solicitud.direccion_logica / tam_pagina;
+
+    log_info(logger, "[OBTENER_MARCO_FINAL] PID=%d, Dirección lógica=%d, Página=%d", solicitud.pid, solicitud.direccion_logica, nro_pagina);
+
+    t_proceso* proceso = buscar_proceso(solicitud.pid);
+    if (!proceso) {
+        log_error(logger, "PID=%d no encontrado", solicitud.pid);
+        int marco_error = -1;
+        enviar_instruccion_con_int(MARCO_O_TABLA, marco_error, socket_cliente);
+        return;
+    }
+
+    t_tabla_nivel* tabla_actual = proceso->tabla_1er_nivel;
+    int nivel = 1;
+
+    while (!tabla_actual->es_nivel_final) {
+        int entrada = (nro_pagina / (int)pow(entradas_por_tabla, cantidad_niveles - nivel -1)) % entradas_por_tabla;
+        log_info(logger, "Navegando nivel %d: entrada = %d", nivel, entrada);
+        tabla_actual = (t_tabla_nivel*) list_get(tabla_actual->entradas, entrada);
+        if (!tabla_actual) {
+            log_error(logger, "Nivel intermedio %d no encontrado", nivel);
+            int marco_error = -1;
+            enviar_instruccion_con_int(MARCO_O_TABLA, marco_error, socket_cliente);
+            return;
+        }
+        nivel++;
+    }
+
+    int entrada_final = nro_pagina % entradas_por_tabla;
+    t_pagina* pagina = list_get(tabla_actual->entradas, entrada_final);
+
+    int marco = (pagina && pagina->presente) ? pagina->marco : -1;
+    log_info(logger, "PID=%d - Página=%d - Marco=%d", solicitud.pid, nro_pagina, marco);
+    enviar_instruccion_con_int(MARCO_O_TABLA, marco, socket_cliente);
+}
+
+
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
@@ -227,79 +270,17 @@ void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
 }
 
 
-void manejar_obtener_tabla_o_marco(int socket_cliente, t_log* logger) {
-    t_entrada_paginacion entrada = recibir_entrada_paginacion(socket_cliente);
 
-    int pid = entrada.entrada_actual;
-    int indice = entrada.entrada;
 
-    // Protejo acceso a lista_procesos
-    t_proceso* proceso = buscar_proceso(pid);
 
-    if (!proceso) {
-        log_error(logger, "No se encontró el proceso con PID %d", pid);
-        return;
-    }
 
-    // Protejo acceso a memoria y a estructuras de paginación
-    t_tabla_nivel* tabla_actual = proceso->tabla_1er_nivel;
-    int nivel = 1;
 
-    while (!tabla_actual->es_nivel_final && nivel < cantidad_niveles) {
-        log_info(logger, "estoy en el nivel %d, de %d", nivel, cantidad_niveles);
-        
-        proceso->metricas->acc_tp++;
 
-        if (indice >= list_size(tabla_actual->entradas)) {;
-            log_error(logger, "Entrada %d inválida en nivel %d para PID %d", indice, nivel, pid);
-            return;
-        }
 
-        tabla_actual = list_get(tabla_actual->entradas, indice);
-        if (!tabla_actual) {
-            log_error(logger, "Entrada %d NULL en nivel %d para PID %d", indice, nivel, pid);
-            return;
-        }
 
-        nivel++;
-    }
 
-    proceso->metricas->acc_tp++;
 
-    if (tabla_actual->es_nivel_final) {
 
-        // Error si el indice supera la tabla
-        if (indice >= list_size(tabla_actual->entradas)) {
-            log_error(logger, "Entrada %d inválida en tabla final de PID %d", indice, pid);
-            return;
-        }
-        
-        t_pagina* pagina = list_get(tabla_actual->entradas, indice);
-        
-        log_info(logger, "la pagina %d, tiene el marco %d, y esta presnete: %d", indice, pagina->marco, pagina->presente);
-
-        //Error si es la ebtrada es NULL
-        if (!pagina) {
-            log_warning(logger, "Página NULL en entrada %d de PID %d", indice, pid);
-            enviar_respuesta_tabla_o_marco(-1, socket_cliente);  // o valor especial
-            return;
-        }
-        
-        int marco = pagina->marco;
-
-        enviar_instruccion_con_int(MARCO_O_TABLA, marco, socket_cliente);
-        log_info(logger, "Marco devuelto para PID %d: %d", pid, marco);
-
-    } 
-    
-    if(!tabla_actual->es_nivel_final) {
-        
-        int id_tabla = (int)(intptr_t)tabla_actual;
-
-        enviar_instruccion_con_int(MARCO_O_TABLA, id_tabla, socket_cliente);
-        log_info(logger, "Subtabla enviada para PID %d", pid);
-    }
-}
 
 
 
@@ -626,7 +607,7 @@ t_pagina* obtener_pagina(t_proceso* proceso, int nro_pagina) {
     int indice_final = nro_pagina % entradas_por_tabla;
 
     t_pagina* pagina = (t_pagina*) list_get(tabla_actual->entradas, indice_final);
-
+    
     return pagina;
 }
 
@@ -738,8 +719,8 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         int indice_final = i % entradas_por_tabla;
         log_info(logger, "Insertando página en tabla final (nivel %d), índice %d", nivel, indice_final);
         list_replace(tabla_actual->entradas, indice_final, pagina);
-
-
+        log_info(logger, "agregando andooo");
+        
     }
 
     // Agregar proceso a la lista protegida
@@ -1027,3 +1008,8 @@ t_instruccion* parsear_linea(char* linea, t_log* logger) {
     }
     return instruccio;
 }
+
+
+
+
+

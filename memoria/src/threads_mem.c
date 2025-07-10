@@ -92,8 +92,12 @@ void* atender_cliente(void* args) {
             }
 
             case OBTENER_TABLA_O_MARCO: {
-                manejar_obtener_tabla_o_marco(socket_cliente, logger);
+                //manejar_obtener_tabla_o_marco(socket_cliente, logger);
                 break;
+            }
+            case OBTENER_MARCO_FINAL:{
+                manejar_obtener_marco_final(socket_cliente, logger);
+            break;
             }
             default:{
                 log_warning(logger, "Código no manejado: %d", cod_op);

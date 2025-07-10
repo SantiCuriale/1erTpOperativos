@@ -86,6 +86,7 @@ t_instruccion* parsear_linea(char* linea, t_log* logger);
 
 // Handlers de operaciones
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger);
+void manejar_obtener_marco_final(int socket_cliente, t_log* logger);
 void manejar_obtener_tabla_o_marco(int socket_cliente, t_log* logger);
 
 #endif

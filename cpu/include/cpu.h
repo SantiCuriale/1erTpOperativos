@@ -36,6 +36,8 @@ void enviar_pcb(t_pcb* pcb, int socket_dispatch, t_log* logger);
 int fetch(int socket_memoria, t_log* logger, t_pcb* pcb);
 void decode_and_execute(int cod_op, int socket_memoria,int socket_kernel , t_log* logger, t_pcb* pcb);
 int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria);
+void enviar_mmu_solicitud(int pid, int direccion_logica, int socket_memoria);
+int recibir_marco(int socket_memoria);
 
 // Handshakes
 void handshake_de_cpu_memoria(int socket_memoria, t_log* logger); 
@@ -52,5 +54,7 @@ void ejecutar_init_proc(t_instruc_init_proc proc, int socket_kernel, t_log* logg
 
 // Funcion en duda
 void escribir_en_memoria_fisica(int pid, int pagina, void* datos, int socket_memoria, t_log* logger);
+
+
 
 #endif

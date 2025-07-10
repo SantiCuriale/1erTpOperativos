@@ -407,70 +407,60 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
     return;
 }
 
-
 int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_memoria) {
     int nro_pagina = floor(direccion_logica / TAM_PAGINA);
     int desplazamiento = direccion_logica % TAM_PAGINA;
 
-    // Buscar en TLB
-    if(tlb_activada){
+    if (tlb_activada) {
         bool hit = false;
         int marco = consultar_tlb(pcb->pid, nro_pagina, logger, &hit);
         if (hit) {
-            log_info(logger, "PID: %d - TLB HIT - Pagina: %d", pcb->pid, nro_pagina);
+            log_info(logger, "PID: %d - TLB HIT - Página: %d", pcb->pid, nro_pagina);
             return marco * TAM_PAGINA + desplazamiento;
         }
     }
-    
-    // Pag. multinivel
-    int entrada = 0;
-    int tabla_actual = pcb->pid;  // Memoria espera el PID como tabla raíz
 
-    for (int nivel = 0; nivel < CANT_NIVELES; nivel++) {
-        entrada = (nro_pagina / (int)pow(ENTRADAS_POR_TABLA, (CANT_NIVELES - nivel - 1))) % ENTRADAS_POR_TABLA; 
+    enviar_mmu_solicitud(pcb->pid, direccion_logica, socket_memoria);
+    int marco = recibir_marco(socket_memoria);
 
-        // Armar paquete
-        t_paquete* paquete = malloc(sizeof(t_paquete));
-        paquete->codigo_operacion = OBTENER_TABLA_O_MARCO;
-        paquete->buffer = malloc(sizeof(t_buffer));
-        paquete->buffer->size = sizeof(int) * 2;
-        void* stream = malloc(paquete->buffer->size);
-
-        memcpy(stream, &tabla_actual, sizeof(int));
-        memcpy(stream + sizeof(int), &entrada, sizeof(int));
-
-        paquete->buffer->stream = stream;
-
-        // Enviar
-        int size_total = sizeof(int) * 2 + paquete->buffer->size;
-        void* a_enviar = serializar_paquete(paquete, size_total);
-        send(socket_memoria, a_enviar, size_total, 0);
-
-        // Recibir respuesta
-        int cod_op = recibir_operacion(socket_memoria, logger);
-        int resultado;
-
-        if (cod_op == MARCO_O_TABLA){
-            resultado = recibir_instruccion_con_int(socket_memoria);    
-        }
-        
-        free(a_enviar);
-        eliminar_paquete(paquete);
-
-        tabla_actual = resultado;
-    }
-
-    int marco = tabla_actual;
-
-    // Agregar a TLB
-    if (tlb_activada){
+    if (tlb_activada && marco != -1) {
         agregar_a_tlb(pcb->pid, nro_pagina, marco, logger);
     }
 
-    log_info(logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pcb->pid, nro_pagina, marco);
-
+    log_info(logger, "PID: %d - MARCO recibido para página %d: %d", pcb->pid, nro_pagina, marco);
     return marco * TAM_PAGINA + desplazamiento;
-} 
+}
+
+void enviar_mmu_solicitud(int pid, int direccion_logica, int socket_memoria) {
+    t_mmu_solicitud solicitud;
+    solicitud.pid = pid;
+    solicitud.direccion_logica = direccion_logica;
+
+    int size = sizeof(int) * 2;
+    void* stream = malloc(size);
+    memcpy(stream, &solicitud.pid, sizeof(int));
+    memcpy(stream + sizeof(int), &solicitud.direccion_logica, sizeof(int));
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = OBTENER_MARCO_FINAL;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = size;
+    paquete->buffer->stream = stream;
+
+    void* a_enviar = serializar_paquete(paquete, size + sizeof(int) * 2);
+    send(socket_memoria, a_enviar, size + sizeof(int) * 2, 0);
+
+    free(a_enviar);
+    eliminar_paquete(paquete);
+}
+
+int recibir_marco(int socket_memoria) {
+    int cod_op = recibir_operacion(socket_memoria, NULL); // puede usar logger
+    if (cod_op != MARCO_O_TABLA) return -1;
+
+    return recibir_instruccion_con_int(socket_memoria);
+}
+
 
 void handshake_de_cpu_memoria(int socket_memoria, t_log* logger){
     int op = HANDSHAKE_CPU;
@@ -548,18 +538,3 @@ void escribir_en_memoria_fisica(int pid, int pagina, void* datos, int socket_mem
     free(a_enviar);
     eliminar_paquete(paquete);
 }
-
-
-// Creo que es la funcion mas AL PEDO que hice jamas
-// void traducir_direccion_logica(int dir_logica, int tam_pagina, int entradas_por_tabla, int niveles, t_log* logger) {
-//     int nro_pagina = dir_logica / tam_pagina;
-//     int desplazamiento = dir_logica % tam_pagina;
-
-//     log_info(logger, "Dirección lógica: %d", dir_logica);
-//     for (int nivel = 1; nivel <= niveles; nivel++) {
-//         int entrada = (nro_pagina / (int)pow(entradas_por_tabla, niveles - nivel)) % entradas_por_tabla;
-//         log_info(logger, "Nivel %d - Entrada: %d", nivel, entrada);
-//     }
-
-//     log_info(logger, "Desplazamiento: %d", desplazamiento);
-// }

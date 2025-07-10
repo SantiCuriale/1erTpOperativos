@@ -78,11 +78,11 @@ void enviar_datos_iniciales_cpu(op_code codigo, t_hand_inicial_cpu_mem datos, in
 
 t_hand_inicial_cpu_mem recibir_datos_iniciales_cpu(int socket);
 
-void* serializar_entrada_paginacion(t_entrada_paginacion* entrada);
+void* serializar_mmu_solicitud(t_mmu_solicitud* entrada);
 
-void enviar_entrada_paginacion(t_entrada_paginacion* entrada, int socket, op_code codigo);
+void enviar_mmu_solicitud_2(t_mmu_solicitud entrada, int socket, op_code codigo);
 
-t_entrada_paginacion recibir_entrada_paginacion(int socket);
+t_mmu_solicitud recibir_mmu_solicitud(int socket);
 
 void* serializar_proceso(t_proceso_arch* proceso, int* bytes_totales);
 
