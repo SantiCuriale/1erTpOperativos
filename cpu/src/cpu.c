@@ -529,12 +529,11 @@ void escribir_en_memoria_fisica(int pid, int pagina, void* datos, int socket_mem
 
     log_info(logger, "CACHE ➜ MEMORIA - Escritura final - PID: %d, Página: %d, Dirección Física: %d", pid, pagina, direccion_fisica);
 
-    // Esperamos el OK de Memoria
-    int size_respuesta;
-    char* respuesta = recibir_buffer(&size_respuesta, socket_memoria);
-    log_info(logger, "Memoria respondió a escritura final: %s", respuesta);
+    int cod_op = recibir_operacion(socket_memoria, logger);
+    if (cod_op == RESPUESTA_OK){
+        log_info(logger, "PID: %d - Respuesta de Memoria: RESPUESTA_OK", pid);
+    }
 
-    free(respuesta);
     free(a_enviar);
     eliminar_paquete(paquete);
 }

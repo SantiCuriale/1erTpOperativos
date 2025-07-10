@@ -126,11 +126,16 @@ void limpiar_cache_de_proceso(int pid, t_log* logger, int socket_memoria){
 
 bool misma_pid_cache(void* elem, void* pid_ptr) {
     t_entrada_cache* e = (t_entrada_cache*)elem;
-    int pid = *(int*)pid_ptr;
+    int pid = *((int*)pid_ptr);
     return e->pid == pid;
 }
 
-void destruir_cache() {
-    list_destroy_and_destroy_elements(cache, free);
+void destruir_entrada_cache(void* entry) {
+    t_entrada_cache* e = (t_entrada_cache*)entry;
+    free(e->contenido);
+    free(e);
 }
 
+void destruir_cache() {
+    list_destroy_and_destroy_elements(cache, destruir_entrada_cache);
+}

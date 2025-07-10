@@ -135,57 +135,37 @@ void manejar_write(int socket_cliente, t_log* logger) {
     void* buffer = recibir_buffer(&size, socket_cliente);
 
     int offset = 0;
-    int pid;
     int direccion_fisica;
-
-    memcpy(&pid, buffer + offset, sizeof(int));
-    offset += sizeof(int);
-
     memcpy(&direccion_fisica, buffer + offset, sizeof(int));
     offset += sizeof(int);
 
-    char* datos = strdup(buffer + offset);  // Lee string null-terminated
+    char* datos = malloc(tam_pagina);
+    memcpy(datos, buffer + offset, tam_pagina);
     free(buffer);
 
-    int tamanio = strlen(datos); // lo que vamos a escribir
+    log_info(logger, "[WRITE] Dirección física: %d | Datos: %.20s", direccion_fisica, datos);
 
-    log_info(logger, "[WRITE] PID=%d | Dirección física: %d | Datos: %s", pid, direccion_fisica, datos);
-    
     usleep(retardo_memoria * 500);
-    
-    t_proceso* proceso = buscar_proceso(pid);
-    if (!proceso) {
-        log_error(logger, "No se encontró el proceso PID=%d en manejar_write", pid);
+
+    if (direccion_fisica + tam_pagina > tam_memoria) {
+        log_error(logger, "Dirección fuera de rango en WRITE");
         free(datos);
         return;
     }
 
-    if (direccion_fisica + tamanio > tam_memoria) {
-        log_error(logger, "Dirección fuera de rango en WRITE: PID=%d", pid);
-        free(datos);
-        return;
-    }
+    memcpy(memoria_usuario + direccion_fisica, datos, tam_pagina);
 
-    // Escribimos los datos en memoria protegido
-    memcpy(memoria_usuario + direccion_fisica, datos, tamanio);
+    // Si querés marcar la página como modificada, debés encontrar el PID de otro modo (no se está mandando)
+    // Esto depende de si querés soportar eso o no en caché final
 
-    // Marcar página como modificada
-    int nro_pagina = direccion_fisica / tam_pagina;
-    t_pagina* pagina = obtener_pagina(proceso, nro_pagina);
-    if (pagina) {
-        pagina->modificada = true;
-    }
+    log_info(logger, "[WRITE] Escritura exitosa en dirección %d", direccion_fisica);
 
-    proceso->metricas->escrituras++;
-
-    log_info(logger, "[WRITE] PID=%d - Escritura exitosa (%d bytes)", pid, tamanio);
-
-    // Confirmación a CPU (puede ser un OK vacío)
     int op = RESPUESTA_OK;
     send(socket_cliente, &op, sizeof(int), 0);
-    
+
     free(datos);
 }
+
 
 
 
