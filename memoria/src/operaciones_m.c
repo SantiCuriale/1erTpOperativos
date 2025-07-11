@@ -135,7 +135,12 @@ void manejar_write(int socket_cliente, t_log* logger) {
     void* buffer = recibir_buffer(&size, socket_cliente);
 
     int offset = 0;
+    int pid;
     int direccion_fisica;
+
+    memcpy(&pid, buffer + offset, sizeof(int));
+    offset += sizeof(int);
+
     memcpy(&direccion_fisica, buffer + offset, sizeof(int));
     offset += sizeof(int);
 
@@ -143,20 +148,29 @@ void manejar_write(int socket_cliente, t_log* logger) {
     memcpy(datos, buffer + offset, tam_pagina);
     free(buffer);
 
-    log_info(logger, "[WRITE] Dirección física: %d | Datos: %.20s", direccion_fisica, datos);
+    log_info(logger, "[WRITE] PID=%d | Dirección física: %d | Datos: %.20s", pid, direccion_fisica, datos);
 
     usleep(retardo_memoria * 500);
 
     if (direccion_fisica + tam_pagina > tam_memoria) {
-        log_error(logger, "Dirección fuera de rango en WRITE");
+        log_error(logger, "Dirección fuera de rango en WRITE: PID=%d", pid);
         free(datos);
         return;
     }
 
     memcpy(memoria_usuario + direccion_fisica, datos, tam_pagina);
 
-    // Si querés marcar la página como modificada, debés encontrar el PID de otro modo (no se está mandando)
-    // Esto depende de si querés soportar eso o no en caché final
+    int nro_pagina = direccion_fisica / tam_pagina;
+    t_proceso* proceso = buscar_proceso(pid);
+    if (proceso) {
+        t_pagina* pagina = obtener_pagina(proceso, nro_pagina);
+        if (pagina) {
+            pagina->modificada = true;
+        }
+        proceso->metricas->escrituras++;
+    } else {
+        log_error(logger, "[WRITE] No se encontró el proceso PID=%d para marcar como modificada", pid);
+    }
 
     log_info(logger, "[WRITE] Escritura exitosa en dirección %d", direccion_fisica);
 
@@ -165,9 +179,6 @@ void manejar_write(int socket_cliente, t_log* logger) {
 
     free(datos);
 }
-
-
-
 
 
 void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
@@ -452,30 +463,95 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
     send(socket_cliente, &respuesta, sizeof(uint8_t), 0);
 }
 
-void finalizar_proceso(int socket_cliente, t_log* logger){
+void finalizar_proceso(int socket_cliente, t_log* logger) {
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
     int pid;
     memcpy(&pid, buffer, sizeof(int));
     free(buffer);
 
-    // Bloqueo mutex_lista_procesos para buscar proceso de forma segura
-    t_proceso* proceso = buscar_proceso(pid);
+    pthread_mutex_lock(&lista_procesos);
+    // Buscamos el índice del proceso con ese PID
+    int index = -1;
+    for (int i = 0; i < list_size(lista_procesos); i++) {
+        t_proceso* p = list_get(lista_procesos, i);
+        if (p->pid == pid) {
+            index = i;
+            break;
+        }
+    }
 
-
-    if (!proceso) {
-        log_error(logger, "PID %d no encontrado en finalizar_proceso", pid);
+    if (index == -1) {
+        pthread_mutex_unlock(&lista_procesos);
+        log_error(logger, "[FINALIZAR] Proceso PID=%d no encontrado", pid);
         return;
     }
 
-    int paginas_liberadas = 0;
+    t_proceso* proceso = list_remove(lista_procesos, index);  // lo sacamos de la lista
 
-    // Liberar tabla multinivel y marcos (bloqueamos mutex_memoria)
-    //liberar_tabla_multinivel(proceso->tabla_1er_nivel, &paginas_liberadas);
-    free(proceso->tabla_1er_nivel);
+    log_info(logger, "[FINALIZAR] Finalizando proceso PID=%d", pid);
 
-    // Eliminar páginas de swap del proceso en lista_entradas_swap (blo
+    loggear_metricas_proceso(proceso, logger);
+    liberar_tabla_multinivel(proceso->tabla_1er_nivel);
+    liberar_marcos_asignados(proceso);
+    destruir_proceso(proceso);  // libera memoria del struct
 
+    pthread_mutex_unlock(&lista_procesos);
+}
+
+
+void loggear_metricas_proceso(t_proceso* proceso, t_log* logger) {
+    t_metricas* m = proceso->metricas;
+
+    log_info(logger, "========== MÉTRICAS DEL PROCESO PID=%d ==========", proceso->pid);
+    log_info(logger, "Accesos a Tablas de Páginas: %d", m->acc_tp);
+    log_info(logger, "Instrucciones solicitadas: %d", m->inst_fetch);
+    log_info(logger, "Lecturas de memoria: %d", m->lecturas);
+    log_info(logger, "Escrituras de memoria: %d", m->escrituras);
+    log_info(logger, "Subidas (swap in): %d", m->swap_in);
+    log_info(logger, "Bajadas (swap out): %d", m->swap_out);
+    log_info(logger, "==================================================");
+}
+
+void liberar_tabla_multinivel(t_tabla_nivel* tabla) {
+    for (int i = 0; i < list_size(tabla->entradas); i++) {
+        void* entrada = list_get(tabla->entradas, i);
+        if (!entrada) continue;
+
+        if (tabla->es_nivel_final) {
+            t_pagina* pagina = (t_pagina*)entrada;
+            free(pagina);
+        } else {
+            t_tabla_nivel* subtabla = (t_tabla_nivel*)entrada;
+            liberar_tabla_multinivel(subtabla);
+        }
+    }
+
+    list_destroy(tabla->entradas);
+    free(tabla);
+}
+
+void liberar_marcos_asignados(t_proceso* proceso) {
+    int paginas = proceso->tamanio / tam_pagina;
+
+    for (int i = 0; i < paginas; i++) {
+        t_pagina* pagina = obtener_pagina(proceso, i);
+        if (pagina && pagina->presente) {
+            bitmap_marcos[pagina->marco] = false;
+        }
+    }
+}
+
+bool proceso_con_pid(void* elem, void* pid_ptr) {
+    t_proceso* p = (t_proceso*)elem;
+    int pid = *(int*)pid_ptr;
+    return p->pid == pid;
+}
+
+void destruir_proceso(void* p) {
+    t_proceso* proceso = (t_proceso*)p;
+    free(proceso->metricas);
+    free(proceso);
 }
 
 void dump_paginas(FILE* dump, t_tabla_nivel* tabla, int nivel_actual) {
@@ -576,23 +652,25 @@ t_pagina* obtener_pagina(t_proceso* proceso, int nro_pagina) {
     t_tabla_nivel* tabla_actual = proceso->tabla_1er_nivel;
     int nivel = 1;
 
-    // Vamos calculando los índices para cada nivel de la jerarquía
+    proceso->metricas->acc_tp++;
+
     while (!tabla_actual->es_nivel_final) {
         int indice = (nro_pagina / (int)pow(entradas_por_tabla, cantidad_niveles - nivel)) % entradas_por_tabla;
+
         tabla_actual = (t_tabla_nivel*) list_get(tabla_actual->entradas, indice);
+        proceso->metricas->acc_tp++;
+
         nivel++;
     }
 
-    // Ya estamos en el nivel final
     int indice_final = nro_pagina % entradas_por_tabla;
+
+    proceso->metricas->acc_tp++;
 
     t_pagina* pagina = (t_pagina*) list_get(tabla_actual->entradas, indice_final);
     
     return pagina;
 }
-
-
-
 
 void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     t_proceso_arch proceso_archivo;

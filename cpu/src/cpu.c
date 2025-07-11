@@ -365,19 +365,17 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
     int direccion_fisica = mmu_traduccion(direccion_logica, logger, pcb, socket_memoria);
 
     // Serialización del paquete
-    int size_datos = strlen(datos) + 1; // Incluye el '\0'
-    int payload_size = sizeof(int) + sizeof(int) + size_datos; // pid + dir física + datos
-
+    int size_datos = strlen(datos) + 1;
+    int payload_size = sizeof(int) * 2 + size_datos; // PID + dirección física + datos
     void* buffer = malloc(payload_size);
+
     int offset = 0;
-
-    memcpy(buffer + offset, &pcb->pid, sizeof(int));
+    memcpy(buffer + offset, &pcb->pid, sizeof(int)); // 💡 Incluir PID
     offset += sizeof(int);
-
     memcpy(buffer + offset, &direccion_fisica, sizeof(int));
     offset += sizeof(int);
-
     memcpy(buffer + offset, datos, size_datos);
+
 
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = WRITE;
@@ -504,23 +502,26 @@ void handshake_de_cpu_kernel(int socket_cliente, t_log* logger, char* identifica
 void escribir_en_memoria_fisica(int pid, int pagina, void* datos, int socket_memoria, t_log* logger) {
     int direccion_logica = pagina * TAM_PAGINA;
 
-    // Usamos la MMU para obtener la dirección física
     int direccion_fisica = mmu_traduccion(direccion_logica, logger, &(t_pcb){ .pid = pid }, socket_memoria);
 
-    // Armar el paquete WRITE
-    t_paquete* paquete = malloc(sizeof(t_paquete));
-    paquete->codigo_operacion = WRITE;
-    paquete->buffer = malloc(sizeof(t_buffer));
+    int size_datos = TAM_PAGINA;
 
-    int size_datos = TAM_PAGINA; // Se asume que 'datos' es el contenido completo de la página
-    int payload_size = sizeof(int) + size_datos;
+    int payload_size = sizeof(int) + sizeof(int) + size_datos;
     void* buffer = malloc(payload_size);
 
     int offset = 0;
+    memcpy(buffer + offset, &pid, sizeof(int));
+    offset += sizeof(int);
+
     memcpy(buffer + offset, &direccion_fisica, sizeof(int));
     offset += sizeof(int);
+
     memcpy(buffer + offset, datos, size_datos);
 
+    // Armar paquete
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = WRITE;
+    paquete->buffer = malloc(sizeof(t_buffer));
     paquete->buffer->stream = buffer;
     paquete->buffer->size = payload_size;
 
@@ -529,8 +530,9 @@ void escribir_en_memoria_fisica(int pid, int pagina, void* datos, int socket_mem
 
     log_info(logger, "CACHE ➜ MEMORIA - Escritura final - PID: %d, Página: %d, Dirección Física: %d", pid, pagina, direccion_fisica);
 
+    // Esperar confirmación
     int cod_op = recibir_operacion(socket_memoria, logger);
-    if (cod_op == RESPUESTA_OK){
+    if (cod_op == RESPUESTA_OK) {
         log_info(logger, "PID: %d - Respuesta de Memoria: RESPUESTA_OK", pid);
     }
 
