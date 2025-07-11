@@ -22,7 +22,7 @@ extern int tiempo_suspension;
 extern int socket_memoria;
 extern char* ingreso_ready;
 extern char* algoritmo_planificacion;
-extern int alfa;
+extern float alfa;
 extern int estimacion_inicial;
 
 // Colas

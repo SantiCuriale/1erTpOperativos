@@ -23,7 +23,7 @@ extern int puerto_memoria;
 extern char* ip_memoria;
 extern char* ingreso_ready;
 extern char* algoritmo_planificacion;
-extern int alfa;
+extern float alfa;
 extern int estimacion_inicial;
 
 // Colas

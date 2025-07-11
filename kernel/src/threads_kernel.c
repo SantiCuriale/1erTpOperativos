@@ -30,7 +30,7 @@ extern t_queue* cola_susp_ready;
 extern t_queue* cola_susp_blocked;
 extern char* ingreso_ready;
 extern char* algoritmo_planificacion;
-extern int alfa;
+extern float alfa;
 extern int estimacion_inicial;
 
 extern t_pcb* pcb_en_ejecucion;
