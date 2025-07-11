@@ -37,19 +37,20 @@ void inicializar_estructuras_globales();
 // === Main ===
 int main(int argc, char* argv[]){
 
-    if (argc < 3) {
-        printf("Uso: ./bin/kernel <archivo_pseudocodigo> <tamanio_proceso>\n");
+    if (argc < 4) {
+        printf("Uso: ./bin/kernel <archivo_pseudocodigo> <tamanio_proceso> <config_path>\n");
         return EXIT_FAILURE;
     }
 
     char* archivo_pseudocodigo = argv[1];
     int tamanio_proceso = atoi(argv[2]);
+    char* config_path = argv[3];
 
     t_log* logger_inicio = iniciar_logger("kernel.log", "KERNEL", LOG_LEVEL_INFO);
 
-    t_config* config = leer_config("configK.cfg", logger_inicio);
+    t_config* config = leer_config(config_path, logger_inicio);
     if (config == NULL) {
-        log_error(logger_inicio, "Error al leer el archivo de configuración.");
+        log_error(logger_inicio, "Error al leer el archivo de configuración en ruta: %s", config_path);
         return EXIT_FAILURE;
     }
     log_destroy(logger_inicio);
@@ -70,7 +71,6 @@ int main(int argc, char* argv[]){
     while (1){
         sleep(1); // o usleep(100000);
     }
-    
 
     config_destroy(config);
     log_destroy(logger);

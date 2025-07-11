@@ -48,21 +48,29 @@ void inicializar_estructuras_globales();
 void cargar_configuracion(t_config* config);
 
 // === Main ===
+// === Main ===
 int main(int argc, char* argv[]) {
+    if (argc < 2) {
+        printf("Uso: ./bin/memoria <archivo_configuracion>\n");
+        return EXIT_FAILURE;
+    }
+
+    char* config_path = argv[1];
+
     logger = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_INFO);
 
-    t_config* config = leer_config("configM.cfg", logger);
+    t_config* config = leer_config(config_path, logger);
+    if (config == NULL) {
+        log_error(logger, "No se pudo leer el archivo de configuración: %s", config_path);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
 
     cargar_configuracion(config);
     inicializar_estructuras_globales();
 
     log_info(logger, "Memoria principal reservada (%d bytes)", tam_memoria);
     log_info(logger, "Cantidad de marcos: %d", cantidad_marcos);
-
-    for (int i = 0; i < cantidad_marcos; i++) {
-        printf("Marco %d está %s\n", i, bitmap_marcos[i] ? "ocupado" : "libre");
-    }
-
     log_info(logger, "Memoria inicializada con éxito");
 
     int puerto_memoria = config_get_int_value(config, "PUERTO_ESCUCHA");
