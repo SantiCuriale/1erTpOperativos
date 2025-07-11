@@ -62,6 +62,7 @@ void crear_proceso_con_pseudocodigo(char* path, int tamanio);
 // Conexión con otro módulo
 void enviar_interrupcion_cpu();
 void avisar_suspension_a_memoria(t_pcb* pcb);
+void avisar_desuspension_a_memoria(t_pcb* pcb, int socket_memoria);
 void finalizar_proceso(t_pcb* pcb);
 void manejar_fin_io(int pid_finalizado);
 

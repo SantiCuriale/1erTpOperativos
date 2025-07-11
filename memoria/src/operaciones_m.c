@@ -261,22 +261,6 @@ void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
 }
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 void suspender_proceso(int socket_cliente, t_log* logger) {
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
@@ -452,15 +436,15 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
 
     log_info(logger, "## PID: %d - Proceso des-suspendido - Páginas restauradas: %d", pid, restauradas);
 
-// Enviar aviso de carga de paginas en memoria
-    uint8_t respuesta;
+    int cod_op;
     if (restauradas > 0) {
-        respuesta = OK;
+        cod_op = OK;
     } else {
         log_warning(logger, "No se restauraron páginas para el PID %d", pid);
-        respuesta = ERROR_SIN_ESPACIO;
+        cod_op = ERROR_SIN_ESPACIO;
     }
-    send(socket_cliente, &respuesta, sizeof(uint8_t), 0);
+
+    send(socket_cliente, &cod_op, sizeof(int), 0);
 }
 
 void finalizar_proceso(int socket_cliente, t_log* logger) {
@@ -470,7 +454,6 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
     memcpy(&pid, buffer, sizeof(int));
     free(buffer);
 
-    pthread_mutex_lock(&lista_procesos);
     // Buscamos el índice del proceso con ese PID
     int index = -1;
     for (int i = 0; i < list_size(lista_procesos); i++) {
@@ -482,7 +465,7 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
     }
 
     if (index == -1) {
-        pthread_mutex_unlock(&lista_procesos);
+        
         log_error(logger, "[FINALIZAR] Proceso PID=%d no encontrado", pid);
         return;
     }
@@ -492,11 +475,12 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
     log_info(logger, "[FINALIZAR] Finalizando proceso PID=%d", pid);
 
     loggear_metricas_proceso(proceso, logger);
+    
     liberar_tabla_multinivel(proceso->tabla_1er_nivel);
     liberar_marcos_asignados(proceso);
+
     destruir_proceso(proceso);  // libera memoria del struct
 
-    pthread_mutex_unlock(&lista_procesos);
 }
 
 

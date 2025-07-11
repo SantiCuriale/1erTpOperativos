@@ -111,6 +111,7 @@ void finalizar_proceso(t_pcb* pcb) {
 
 //Solo uso esta funcion xq la codeaste vos fran sino solo uso lo de if(pcb_encontrado) y listo perobueno, chat dijo q servía asi q fue.
 void manejar_fin_io(int pid_finalizado) {
+
     pthread_mutex_lock(&mutex_susp_blocked);
     t_queue* temporal = queue_create();
     t_pcb* pcb_encontrado = NULL;
@@ -131,9 +132,13 @@ void manejar_fin_io(int pid_finalizado) {
 
     if (pcb_encontrado) {
         pcb_encontrado->estado = ESTADO_SUSP_READY;
+
+        actualizar_pcb_en_lista_global(pcb_encontrado);
+
         pthread_mutex_lock(&mutex_susp_ready);
         queue_push(cola_susp_ready, pcb_encontrado);
         pthread_mutex_unlock(&mutex_susp_ready);
+        sem_post(&sem_procesos_susp_ready);
 
         log_info(logger, "## (%d) finalizó IO y pasa a SUSP_READY", pcb_encontrado->pid);
     } else {
@@ -184,6 +189,8 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     pthread_mutex_lock(&mutex_procesos);
     list_add(lista_global_procesos, pcb);
     pthread_mutex_unlock(&mutex_procesos);
+
+
     sem_post(&sem_procesos_new);
 
 
@@ -301,21 +308,30 @@ bool comparar_estimaciones(void* a, void* b) {
 
 void* temporizador_suspension(void* arg) {
     t_pcb* pcb_temp = (t_pcb*)arg;
-    usleep(tiempo_suspension * 1000); // tiempo viene en milisegundos
+    log_info(logger, "");
+    usleep(tiempo_suspension); // tiempo viene en milisegundos
 
     t_pcb* pcb = buscar_pcb_por_pid(pcb_temp->pid);
+
     if (pcb->estado == ESTADO_BLOCKED) {
+
         pcb->estado = ESTADO_SUSP_BLOCKED;
+
         pthread_mutex_lock(&mutex_susp_blocked);
         queue_push(cola_susp_blocked, pcb);
         pthread_mutex_unlock(&mutex_susp_blocked);
 
         log_info(logger, "## (%d) Pasa de BLOCKED a SUSP_BLOCKED", pcb->pid);
 
+        actualizar_pcb_en_lista_global(pcb);
+
         // FALTA: avisar a Memoria (sacar de RAM y pasar a SWAP)
         avisar_suspension_a_memoria(pcb);
+    
     } else {
+        
         log_debug(logger, "## (%d) No se suspende porque ya cambió de estado", pcb->pid);
+    
     }
 
     return NULL;
@@ -339,6 +355,23 @@ void avisar_suspension_a_memoria(t_pcb* pcb) {
     free(a_enviar);
     eliminar_paquete(paquete);
     liberar_conexion(socket_memoria);
+}
+
+void avisar_desuspension_a_memoria(t_pcb* pcb, int socket_memoria){
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = DESUSPENDER_PROCESO;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = sizeof(int);
+    paquete->buffer->stream = malloc(sizeof(int));
+    memcpy(paquete->buffer->stream, &(pcb->pid), sizeof(int));
+
+    void* a_enviar = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
+    send(socket_memoria, a_enviar, paquete->buffer->size + 2 * sizeof(int), 0);
+
+    log_info(logger, "[KERNEL → MEMORIA] DESUSPENDER_PROCESO PID=%d", pcb->pid);
+
+    free(a_enviar);
+    eliminar_paquete(paquete);
 }
 
 t_cpu_conectada* seleccionar_cpu_libre() {

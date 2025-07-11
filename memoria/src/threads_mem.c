@@ -76,6 +76,10 @@ void* atender_cliente(void* args) {
                 break;
             }
 
+            case DESUSPENDER_PROCESO: {
+                desuspender_proceso(socket_cliente, logger);
+            }
+
             case WRITE: {
                 manejar_write(socket_cliente, logger);
                 break;
@@ -91,18 +95,16 @@ void* atender_cliente(void* args) {
                 break;
             }
 
-            case OBTENER_TABLA_O_MARCO: {
-                //manejar_obtener_tabla_o_marco(socket_cliente, logger);
-                break;
-            }
             case OBTENER_MARCO_FINAL:{
                 manejar_obtener_marco_final(socket_cliente, logger);
             break;
             }
+            
             default:{
                 log_warning(logger, "Código no manejado: %d", cod_op);
                 break;
             }
+            
             case -1: {
                 log_info(logger, "Cliente desconectado");
                 close(socket_cliente);

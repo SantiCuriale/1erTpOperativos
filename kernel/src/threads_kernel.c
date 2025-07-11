@@ -134,7 +134,6 @@ void* atender_cpu_dispatch(void* arg){
 
                 //MARCAR CPU Libre
                 marcar_cpu_libre_por_socket(socket_dispatch);
-                pcb_en_ejecucion = NULL;
                 break;
             }
 
@@ -275,6 +274,7 @@ void* atender_dispositivo_io(void* arg){
 
                 // Si hay más procesos esperando en cola, atender al siguiente
                 if (!queue_is_empty(disp->cola_bloqueados)) {
+                    
                     t_pcb* siguiente = queue_pop(disp->cola_bloqueados);
 
                     t_peticion_io peticion;
@@ -285,30 +285,36 @@ void* atender_dispositivo_io(void* arg){
                     disp->ocupado = true;
 
                     log_info(logger, "IO %s: Atendiendo a PID=%d (%d ms)", datos.dispositivo, peticion.pid, peticion.tiempo_io);
+                
                 }
 
                 pthread_mutex_unlock(&mutex_io);
 
                 // Luego pasás el proceso que terminó su IO a READY o SUSP_READY
                 t_pcb* pcb = buscar_pcb_por_pid(datos.pid);
-
+                pcb->tiempo_io_pendiente = 0;
 
                 if (!pcb) {
                     log_info(logger, "no encontre la pcb wan wan wannnn");
                     break;
                 }
 
-                log_info(logger, "encontre la pcb %d", pcb->pid);
-
                 if (pcb->estado == ESTADO_BLOCKED) {
                     pcb->estado = ESTADO_READY;
+
                     log_info(logger, "## (%d) finalizó IO y pasa a READY", pcb->pid);
+
+                    actualizar_pcb_en_lista_global(pcb);
+
                     pthread_mutex_lock(&mutex_ready);
                     list_add(lista_ready, pcb);
                     pthread_mutex_unlock(&mutex_ready);
                     sem_post(&sem_procesos_ready);
+
                 } else if (pcb->estado == ESTADO_SUSP_BLOCKED) {
+                
                     manejar_fin_io(datos.pid);
+                
                 }
 
                 free(datos.dispositivo);

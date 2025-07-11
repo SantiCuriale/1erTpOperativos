@@ -87,6 +87,7 @@ void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger, int sock
     if (logger) {
         log_info(logger, "CACHE: PID=%d - Página=%d agregada", pid, pagina);
     }
+    
 }
 
 int seleccionar_victima() {

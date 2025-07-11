@@ -44,8 +44,6 @@ extern sem_t sem_procesos_ready;
 extern sem_t sem_procesos_susp_ready;
 
 void* planificador_largo_plazo(void* args) {
-    log_info(logger, "buenas soy el planificador a largo plazo");
-
     // 1. Inicio bloqueado hasta que el usuario presione ENTER
     log_info(logger, "Presione ENTER para iniciar planificación...");
     getchar();
@@ -53,17 +51,34 @@ void* planificador_largo_plazo(void* args) {
     while (1) {
         // 2. Prioridad a procesos en cola SUSP_READY antes que NEW
         if (!queue_is_empty(cola_susp_ready)) {
+            log_info(logger, "wacho hay un proceso en suspended ready WTF");
+
+            sem_wait(&sem_procesos_susp_ready);
             pthread_mutex_lock(&mutex_susp_ready);
             t_pcb* pcb = queue_pop(cola_susp_ready);
             pthread_mutex_unlock(&mutex_susp_ready);
 
-            pcb->estado = ESTADO_READY;
-            log_info(logger, "## (%d) pasa del estado SUSP_READY al estado READY", pcb->pid);
-            pthread_mutex_lock(&mutex_ready);
-            list_add(lista_ready, pcb);
-            pthread_mutex_unlock(&mutex_ready);
+            int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
+            
+            avisar_desuspension_a_memoria(pcb, socket_memoria);
 
-            sem_post(&sem_procesos_ready);
+            int cod_op = recibir_operacion(socket_memoria, logger);
+
+            if (cod_op == RESPUESTA_OK){
+                pcb->estado = ESTADO_READY;
+                log_info(logger, "## (%d) pasa del estado SUSP_READY al estado READY", pcb->pid);
+                
+                pthread_mutex_lock(&mutex_ready);
+                list_add(lista_ready, pcb);
+                pthread_mutex_unlock(&mutex_ready);
+                sem_post(&sem_procesos_ready);
+
+            } else {
+                log_info(logger, "## (%d) No se desuspende el proceso.", pcb->pid);
+            }
+            
+            liberar_conexion(socket_memoria);
+
             continue;
         }
 

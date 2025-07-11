@@ -144,6 +144,7 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
 
     // 3. Buscar el PCB y moverlo a BLOCKED
     pcb->estado = ESTADO_BLOCKED;
+    pcb->tiempo_io_pendiente = instruccion.tiempo;
     queue_push(disp->cola_bloqueados, pcb);
 
     actualizar_pcb_en_lista_global(pcb);
@@ -151,6 +152,7 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
     pthread_t hilo_timer;
     pthread_create(&hilo_timer, NULL, temporizador_suspension, (void*)pcb);
     pthread_detach(hilo_timer);
+
     log_info(logger, "## (%d) - Bloqueado por IO: %s", pcb->pid, instruccion.dispositivo);
 
     // 4. Si el dispositivo está libre, enviar la solicitud al módulo IO
@@ -159,7 +161,7 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
 
         t_peticion_io peticion;
         peticion.pid = siguiente->pid;
-        peticion.tiempo_io = instruccion.tiempo;
+        peticion.tiempo_io = siguiente->tiempo_io_pendiente;
 
         enviar_peticion_IO(&peticion, disp->socket);
         disp->ocupado = true;
