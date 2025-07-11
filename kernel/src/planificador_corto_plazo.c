@@ -72,14 +72,14 @@ void* planificador_corto_plazo(void* args) {
             if (pcb->estimacion_rafaga < pcb_en_ejecucion->estimacion_rafaga) {
                 log_info(logger, "## (%d) - Desalojado por algoritmo SRT", pcb_en_ejecucion->pid);
                 //enviar_interrupcion_cpu(pcb->cpu_asignada->socket_interrupt);
-
+        
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb_en_ejecucion);
                 list_sort(lista_ready, comparar_estimaciones);
                 pthread_mutex_unlock(&mutex_ready);
-
+        
                 pcb_en_ejecucion = pcb;
-
+        
             } else {
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb);
@@ -90,7 +90,7 @@ void* planificador_corto_plazo(void* args) {
         } else {
             pcb_en_ejecucion = pcb;
         }
-
+        
         t_cpu_conectada* cpu_destino = seleccionar_cpu_libre();
         if (cpu_destino == NULL) {
             log_warning(logger, "[PCP] No hay CPUs libres, reintentando...");
@@ -99,19 +99,23 @@ void* planificador_corto_plazo(void* args) {
             pthread_mutex_unlock(&mutex_ready);
             sem_post(&sem_procesos_ready);
             pcb_en_ejecucion = NULL;
+            usleep(15000);
             continue;
         }
 
+        
         pcb_en_ejecucion->estado = ESTADO_EXEC;
         pcb_en_ejecucion->tiempo_inicio_exec = timestamp_milisegundos();
+        
+        actualizar_pcb_en_lista_global(pcb_en_ejecucion);
 
         log_info(logger, "[PCP] Ejecutando proceso PID=%d en CPU=%s", pcb_en_ejecucion->pid, cpu_destino->id_cpu);
 
         // Enviás el PCB al dispatch de la CPU seleccionada
-        //pcb_en_ejecucion->cpu_asignada = cpu_destino;
         enviar_pcb(pcb_en_ejecucion, cpu_destino->socket_dispatch, logger);
 
         pcb_en_ejecucion = NULL;
+    
     }
     return NULL;
 }

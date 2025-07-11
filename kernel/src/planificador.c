@@ -26,7 +26,7 @@ extern t_list* lista_cpus;
 extern t_dictionary* dispositivos_io;
 extern char* ingreso_ready;
 extern char* algoritmo_planificacion;
-extern int alfa;
+extern float alfa;
 extern int estimacion_inicial;
 
 // Colas
@@ -170,10 +170,9 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     pcb->tamanio = tamanio;
     pcb->program_counter = 0;
     pcb->estado = ESTADO_NEW;
-    pcb->estimacion_rafaga = (double)estimacion_inicial;
+    pcb->estimacion_rafaga = estimacion_inicial;
     pcb->tiempo_inicio_exec = 0;
     pcb->path = strdup(ruta_archivo); 
-
 
     memset(pcb->cantidad_veces_en_estado, 0, sizeof(pcb->cantidad_veces_en_estado));
     memset(pcb->tiempo_en_milisegundos, 0, sizeof(pcb->tiempo_en_milisegundos));
@@ -186,6 +185,8 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     list_add(lista_global_procesos, pcb);
     pthread_mutex_unlock(&mutex_procesos);
     sem_post(&sem_procesos_new);
+
+
     log_info(logger, "Nuevo proceso creado: PID=%d TAM=%d", pid, tamanio);
 }
 

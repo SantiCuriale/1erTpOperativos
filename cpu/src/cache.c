@@ -43,7 +43,9 @@ void* leer_de_cache(int pid, int pagina, bool* hit) {
 }
 
 void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger, int socket_memoria) {
+
     t_entrada_cache* entrada = buscar_entrada_cache(pid, pagina);
+    
     if (entrada) {
         memcpy(entrada->contenido, datos, TAM_PAGINA);
         entrada->uso = true;
@@ -61,17 +63,25 @@ void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger, int sock
     nueva->modificado = true;
 
     if (list_size(cache) >= entradas_max_cache) {
+        
         int victima = seleccionar_victima();
+        
         t_entrada_cache* a_reemplazar = list_get(cache, victima);
 
         if (a_reemplazar->modificado) {
+            
             escribir_en_memoria_fisica(a_reemplazar->pid, a_reemplazar->pagina * TAM_PAGINA, a_reemplazar->contenido, socket_memoria, logger);
+        
         }
 
         free(a_reemplazar->contenido);
+        
         list_replace_and_destroy_element(cache, victima, nueva, free);
+    
     } else {
+        
         list_add(cache, nueva);
+    
     }
 
     if (logger) {
@@ -121,6 +131,7 @@ void limpiar_cache_de_proceso(int pid, t_log* logger, int socket_memoria){
     }
 
     list_remove_and_destroy_all_by_condition(cache, misma_pid_cache, &pid);
+
     log_info(logger, "CACHE: entradas de PID %d eliminadas", pid);
 }
 

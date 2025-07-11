@@ -25,7 +25,7 @@ int puerto_interrupt;
 int puerto_dispatch;
 char* ingreso_ready;
 char* algoritmo_planificacion;
-int alfa;
+float alfa;
 int estimacion_inicial;
 char* log_level_str;
 t_log_level info_log;

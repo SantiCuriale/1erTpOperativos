@@ -78,8 +78,7 @@ void syscall_exit(t_pcb* pcb) {
         // podés encolarlo en EXIT o manejarlo como fallo
     }
 
-    log_info(logger, "[METRICAS] PID=%d - Estado final: EXIT - Estimación final: %.2f", 
-             pcb->pid, pcb->estimacion_rafaga);
+    log_info(logger, "[METRICAS] PID=%d - Estado final: EXIT - Estimación final: %.2f", pcb->pid, pcb->estimacion_rafaga);
 
     liberar_conexion(socket_memoria);
     free(stream);
@@ -117,7 +116,9 @@ void syscall_dump_memory(t_pcb* pcb) {
 
         log_info(logger, "## (%d) Dump exitoso, proceso desbloqueado y en READY", pcb->pid);
     } if (cod_op == DUMP_ERROR){
+
         pcb->estado = ESTADO_EXIT;
+        
         destruir_pcb(pcb);
 
         log_error(logger, "## (%d) Dump fallido. Proceso enviado a EXIT", pcb->pid);

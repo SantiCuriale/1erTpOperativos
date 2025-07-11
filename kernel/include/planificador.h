@@ -29,7 +29,7 @@ typedef struct {
     char* path;
     int cantidad_veces_en_estado[7];
     int tiempo_en_milisegundos[7];
-    double estimacion_rafaga;
+    float estimacion_rafaga;
     t_cpu_conectada cpu_asignada;
     int tiempo_inicio_exec;
     int tiempo_io_pendiente;
