@@ -47,7 +47,6 @@ void syscall_exit(t_pcb* pcb) {
     log_info(logger, "## (%d) - Pasa del estado EXEC al estado EXIT", pcb->pid);
     log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
     
-    
     actualizar_pcb_en_lista_global(pcb);
     
     int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);

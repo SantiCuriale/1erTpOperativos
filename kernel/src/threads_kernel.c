@@ -139,8 +139,11 @@ void* atender_cpu_dispatch(void* arg){
 
             case EXIT: {
                 syscall_exit(pcb_en_ejecucion);
+
                 marcar_cpu_libre_por_socket(socket_dispatch);
+                
                 pcb_en_ejecucion = NULL;
+                
                 break;
             }
             
