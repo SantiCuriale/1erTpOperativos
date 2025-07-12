@@ -50,7 +50,7 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 int buscar_marco_libre() {
     int marco = -1;
 
-    pthread_mutex_lock(&mutex_memoria);
+   // //pthread_mutex_lock(&mutex_memoria);
     
     for (int i = 0; i < cantidad_marcos; i++) {
         if (!bitmap_marcos[i]) {
@@ -59,7 +59,7 @@ int buscar_marco_libre() {
         }
     }
     
-    pthread_mutex_unlock(&mutex_memoria);
+   //pthread_mutex_unlock(&mutex_memoria);
 
     return marco; // devuelve el índice o -1 si no encontró
 }
@@ -119,13 +119,13 @@ void manejar_read(int socket_cliente, t_log* logger) {
     }
 
     // Leer datos desde memoria
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
     void* datos = malloc(tamanio + 1);
     memcpy(datos, memoria_usuario + direccion_fisica, tamanio);
     ((char*)datos)[tamanio] = '\0';  // Null-terminate el string
 
     proceso->metricas->lecturas++;
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
 
     // Armar y enviar paquete
     t_paquete *paquete = malloc(sizeof(t_paquete));
@@ -175,9 +175,9 @@ void manejar_write(int socket_cliente, t_log* logger) {
         free(datos);
         return;
     }
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
     memcpy(memoria_usuario + direccion_fisica, datos, tam_pagina);
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
     int nro_pagina = direccion_fisica / tam_pagina;
     t_proceso* proceso = buscar_proceso(pid);
 
@@ -220,7 +220,7 @@ void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
     }
 
     // PROTEGEMOS EL ACCESO A LA MEMORIA / TABLAS DE PÁGINAS
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
 
     t_tabla_nivel* tabla_actual = proceso->tabla_1er_nivel;
     int nivel = 1;
@@ -230,7 +230,7 @@ void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
         log_info(logger, "Navegando nivel %d: entrada = %d", nivel, entrada);
         tabla_actual = (t_tabla_nivel*) list_get(tabla_actual->entradas, entrada);
         if (!tabla_actual) {
-            pthread_mutex_unlock(&mutex_memoria);
+            //pthread_mutex_unlock(&mutex_memoria);
             log_error(logger, "Nivel intermedio %d no encontrado", nivel);
             int marco_error = -1;
             enviar_instruccion_con_int(MARCO_O_TABLA, marco_error, socket_cliente);
@@ -244,7 +244,7 @@ void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
 
     int marco = (pagina && pagina->presente) ? pagina->marco : -1;
 
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
 
     log_info(logger, "PID=%d - Página=%d - Marco=%d", solicitud.pid, nro_pagina, marco);
     enviar_instruccion_con_int(MARCO_O_TABLA, marco, socket_cliente);
@@ -286,9 +286,9 @@ void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
         send(socket_cliente, &error, sizeof(uint8_t), 0);
         return;
     }
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
     void* datos = memoria_usuario + pagina->marco * tam_pagina;
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
 
     enviar_pagina_completa(datos, tam_pagina, socket_cliente);
     log_info(logger, "Página completa enviada: PID=%d, Página=%d, Marco=%d", pid, nro_pagina, pagina->marco);
@@ -308,11 +308,11 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
         return;
     }
 
-    pthread_mutex_lock(&mutex_swap);
+    //pthread_mutex_lock(&mutex_swap);
     FILE* swap = fopen(path_swap, "ab+");  // modo binario append + read
     if (!swap) {
         log_error(logger, "No se puede abrir el archivo SWAP en %s", path_swap);
-        pthread_mutex_unlock(&mutex_swap);
+        //pthread_mutex_unlock(&mutex_swap);
         return;
     }
 
@@ -374,16 +374,16 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
 
     
     fclose(swap);
-    pthread_mutex_unlock(&mutex_swap);
+    //pthread_mutex_unlock(&mutex_swap);
 
     log_info(logger, "## PID: %d - Proceso suspendido - Páginas guardadas: %d", pid, paginas_guardadas);
 }
 
 // proteje de accesos a memoria toda la funicon suspender proceso
 void suspender_proceso_protegido(int socket_cliente, t_log* logger){
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
     suspender_proceso(socket_cliente, logger);
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
 }
 
 
@@ -403,11 +403,11 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
     char ruta_completa[256];
     snprintf(ruta_completa, sizeof(ruta_completa), "%sswapfile.bin", path_swap);
     
-    pthread_mutex_lock(&mutex_swap);
+    //pthread_mutex_lock(&mutex_swap);
     FILE* swap = fopen(ruta_completa, "r+b");
     if (!swap) {
         log_error(logger, "No se pudo abrir swapfile.bin para lectura");
-        pthread_mutex_unlock(&mutex_swap);
+        //pthread_mutex_unlock(&mutex_swap);
         return;
     }
 
@@ -417,7 +417,7 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
     t_list* entradas_a_eliminar = list_create();
 
 
-    pthread_mutex_lock(&mutex_memoria); //No hay llamados a funciones con mutex(memoria) dentro de esta funcion esta ok
+    //pthread_mutex_lock(&mutex_memoria); //No hay llamados a funciones con mutex(memoria) dentro de esta funcion esta ok
     for (int i = 0; i < list_size(lista_entradas_swap); i++) {
         t_entrada_swap* entrada = list_get(lista_entradas_swap, i);
 
@@ -479,13 +479,13 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
         free(entrada);
     }
 
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
 
     list_destroy(entradas_a_eliminar);
     free(pagina_datos);
 
     fclose(swap);
-    pthread_mutex_unlock(&mutex_swap);
+    //pthread_mutex_unlock(&mutex_swap);
 
 
     log_info(logger, "## PID: %d - Proceso des-suspendido - Páginas restauradas: %d", pid, restauradas);
@@ -511,7 +511,7 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
     int index = -1;
 
     // Proteger acceso a lista_procesos para buscar índice
-    pthread_mutex_lock(&mutex_lista_procesos);
+    //pthread_mutex_lock(&mutex_lista_procesos);
     for (int i = 0; i < list_size(lista_procesos); i++) {
         t_proceso* p = list_get(lista_procesos, i);
         if (p->pid == pid) {
@@ -521,14 +521,14 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
     }
 
     if (index == -1) {
-        pthread_mutex_unlock(&mutex_lista_procesos);
+        //pthread_mutex_unlock(&mutex_lista_procesos);
         log_error(logger, "[FINALIZAR] Proceso PID=%d no encontrado", pid);
         return;
     }
 
     // Remover proceso de la lista protegida
     t_proceso* proceso = list_remove(lista_procesos, index);
-    pthread_mutex_unlock(&mutex_lista_procesos);
+    //pthread_mutex_unlock(&mutex_lista_procesos);
 
     log_info(logger, "[FINALIZAR] Finalizando proceso PID=%d", pid);
     
@@ -560,7 +560,7 @@ void loggear_metricas_proceso(t_proceso* proceso, t_log* logger) {
 }
 
 void liberar_tabla_multinivel(t_tabla_nivel* tabla) {
-        pthread_mutex_lock(&mutex_memoria);
+        //pthread_mutex_lock(&mutex_memoria);
 
     for (int i = 0; i < list_size(tabla->entradas); i++) {
         void* entrada = list_get(tabla->entradas, i);
@@ -577,7 +577,7 @@ void liberar_tabla_multinivel(t_tabla_nivel* tabla) {
 
     list_destroy(tabla->entradas);
     free(tabla);
-  pthread_mutex_lock(&mutex_memoria);
+  //pthread_mutex_lock(&mutex_memoria);
 
 }
 
@@ -597,29 +597,29 @@ void liberar_marcos_asignados(t_proceso* proceso) {
 }
 
 bool proceso_con_pid(void* elem, void* pid_ptr) {
-    pthread_mutex_lock(&mutex_lista_procesos);
+    //pthread_mutex_lock(&mutex_lista_procesos);
     t_proceso* p = (t_proceso*)elem;
     int pid = *(int*)pid_ptr;
     return p->pid == pid;
-    pthread_mutex_unlock(&mutex_lista_procesos);
+    //pthread_mutex_unlock(&mutex_lista_procesos);
 }
 
 void destruir_proceso(void* p) {
-    pthread_mutex_lock(&mutex_lista_procesos);
+    //pthread_mutex_lock(&mutex_lista_procesos);
     t_proceso* proceso = (t_proceso*)p;
     free(proceso->metricas);
     free(proceso);
-    pthread_mutex_unlock(&mutex_lista_procesos);
+    //pthread_mutex_unlock(&mutex_lista_procesos);
 }
 
 // USar siempre dump paginas protegido que llama a dump_paginas bloqueando memoria
 
 void dump_paginas_protegido(FILE* dump, t_tabla_nivel* tabla, int nivel_actual) {
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
 
     dump_paginas(dump, tabla, 1);
 
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
 
 }
 
@@ -708,7 +708,7 @@ void dump_memoria(int socket_cliente, t_log* logger) {
 t_proceso* buscar_proceso(int pid) {
 
     t_proceso* resultado = NULL;
- pthread_mutex_lock(&mutex_lista_procesos);
+ //pthread_mutex_lock(&mutex_lista_procesos);
     for (int i = 0; i < list_size(lista_procesos); i++) {
         t_proceso* p = list_get(lista_procesos, i);
         if (p->pid == pid) {
@@ -716,13 +716,13 @@ t_proceso* buscar_proceso(int pid) {
             break;
         }
     }
-    pthread_mutex_unlock(&mutex_lista_procesos);
+    //pthread_mutex_unlock(&mutex_lista_procesos);
     return resultado;
 }
 
 
 t_pagina* obtener_pagina(t_proceso* proceso, int nro_pagina) {
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
     t_tabla_nivel* tabla_actual = proceso->tabla_1er_nivel;
     int nivel = 1;
 
@@ -743,7 +743,7 @@ t_pagina* obtener_pagina(t_proceso* proceso, int nro_pagina) {
 
     t_pagina* pagina = (t_pagina*) list_get(tabla_actual->entradas, indice_final);
 
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
     return pagina;
 }
 
@@ -761,12 +761,12 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     int paginas_necesarias = ceil((double)tamanio / tam_pagina);
     log_info(logger, "el proceso %d, necesita %d paginas", pid, paginas_necesarias);
     
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
     int libres = 0;
     for (int i = 0; i < cantidad_marcos; i++) {
         if (!bitmap_marcos[i]) libres++;
     }
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
 
     log_info(logger, "hay %d marcos libres", libres);
 
@@ -795,7 +795,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     proceso->tabla_1er_nivel = crear_tabla(1, cantidad_niveles, entradas_por_tabla);
     proceso->metricas = calloc(1, sizeof(t_metricas));
 
-    pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
 
     // Asignar páginas y marcos protegido
     for (int i = 0; i < paginas_necesarias; i++) {
@@ -858,7 +858,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         log_info(logger, "agregando andooo");
         
     }
-    pthread_mutex_unlock(&mutex_memoria);
+    //pthread_mutex_unlock(&mutex_memoria);
     
 
     list_add(lista_procesos, proceso);
@@ -947,7 +947,7 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
 
     log_info(logger, "Memoria: Recibí FETCH con PID = %d y PC = %d", pid, pc);
 
-    pthread_mutex_lock(&mutex_lista_scripts);
+    //pthread_mutex_lock(&mutex_lista_scripts);
 
     t_script* script = NULL;
     for (int i = 0; i < list_size(lista_scripts); i++) {
@@ -984,7 +984,7 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
         return;
     }
 
-    pthread_mutex_unlock(&mutex_lista_scripts);
+    //pthread_mutex_unlock(&mutex_lista_scripts);
 
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = inst->codigo;
