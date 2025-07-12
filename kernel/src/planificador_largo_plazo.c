@@ -83,53 +83,55 @@ void* planificador_largo_plazo(void* args) {
         }
 
         // 3. Esperar un proceso nuevo en la cola NEW
-        sem_wait(&sem_procesos_new);
-        pthread_mutex_lock(&mutex_new);
-        t_pcb* pcb = NULL;
-
-        if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
-            pcb = list_remove(lista_new, 0);
-        } 
-        else if (strcmp(algoritmo_planificacion, "PMCP") == 0) {
-            list_sort(lista_new, comparar_por_tamanio);
-            pcb = list_remove(lista_new, 0);
-        }
-
-        pthread_mutex_unlock(&mutex_new);
-
-        // 4. Intentar iniciar el proceso en Memoria
-        log_info(logger, "[PLP] Intentando inicializar proceso PID=%d en Memoria", pcb->pid);
-        t_proceso_arch* proceso = malloc(sizeof(t_proceso_arch));
-        proceso->pid = pcb->pid;
-        proceso->tamanio = pcb->tamanio;
-        proceso->arch = strdup(pcb->path);
-
-        int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
-
-        enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
-        int cod_op = recibir_operacion(socket_memoria, logger);
-
-        if (cod_op == RESPUESTA_OK) {
-            // 5. Memoria aceptó: pasa a READY
-            pcb->estado = ESTADO_READY;
-            pthread_mutex_lock(&mutex_ready);
-            list_add(lista_ready, pcb);
-            pthread_mutex_unlock(&mutex_ready);
-
-            sem_post(&sem_procesos_ready);
-        } else {
-            // 6. Memoria rechazó: vuelve a NEW y se intentará luego
+        if (!list_is_empty(lista_new)){        
+            sem_wait(&sem_procesos_new);
             pthread_mutex_lock(&mutex_new);
-            list_add(lista_new, pcb);  // ANTES: queue_push(cola_new, pcb);
+            t_pcb* pcb = NULL;
+
+            if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
+                pcb = list_remove(lista_new, 0);
+            } 
+            else if (strcmp(algoritmo_planificacion, "PMCP") == 0) {
+                list_sort(lista_new, comparar_por_tamanio);
+                pcb = list_remove(lista_new, 0);
+            }
+
             pthread_mutex_unlock(&mutex_new);
 
-            log_warning(logger, "## (%d) Memoria rechazó INIT_PROC. Se mantiene en NEW", pcb->pid);
-            sleep(1); // Para evitar bucles de CPU alta
-        }
+            // 4. Intentar iniciar el proceso en Memoria
+            log_info(logger, "[PLP] Intentando inicializar proceso PID=%d en Memoria", pcb->pid);
+            t_proceso_arch* proceso = malloc(sizeof(t_proceso_arch));
+            proceso->pid = pcb->pid;
+            proceso->tamanio = pcb->tamanio;
+            proceso->arch = strdup(pcb->path);
 
-        liberar_conexion(socket_memoria);
-        free(proceso->arch);
-        free(proceso);
+            int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
+
+            enviar_proceso(proceso, socket_memoria, INICIAR_PROCESO);
+            int cod_op = recibir_operacion(socket_memoria, logger);
+
+            if (cod_op == RESPUESTA_OK) {
+                // 5. Memoria aceptó: pasa a READY
+                pcb->estado = ESTADO_READY;
+                pthread_mutex_lock(&mutex_ready);
+                list_add(lista_ready, pcb);
+                pthread_mutex_unlock(&mutex_ready);
+
+                sem_post(&sem_procesos_ready);
+            } else {
+                // 6. Memoria rechazó: vuelve a NEW y se intentará luego
+                pthread_mutex_lock(&mutex_new);
+                list_add(lista_new, pcb);  // ANTES: queue_push(cola_new, pcb);
+                pthread_mutex_unlock(&mutex_new);
+
+                log_warning(logger, "## (%d) Memoria rechazó INIT_PROC. Se mantiene en NEW", pcb->pid);
+                sleep(1); // Para evitar bucles de CPU alta
+            }
+
+            liberar_conexion(socket_memoria);
+            free(proceso->arch);
+            free(proceso);
+        }
     }
     return NULL;
 }

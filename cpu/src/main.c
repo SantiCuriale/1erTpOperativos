@@ -33,13 +33,17 @@ int main(int argc, char* argv[]) {
     char* identificador = argv[1];
     char* path_config = argv[2];
 
+    char* DEFAULT_CONFIG_DIR  = "./configsCPU/";
+    char ruta_completa[256];
+    snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", DEFAULT_CONFIG_DIR, path_config);
+
     // Crear logger
     char log_filename[256];
     sprintf(log_filename, "cpu_%s.log", identificador);
     logger = iniciar_logger(log_filename, "CPU", LOG_LEVEL_INFO);
 
     // Leer config desde archivo pasado por argumento
-    t_config* config = leer_config(path_config, logger);
+    t_config* config = leer_config(ruta_completa, logger);
     if (!config) {
         log_error(logger, "No se pudo abrir el archivo de configuración %s", path_config);
         return EXIT_FAILURE;

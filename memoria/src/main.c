@@ -57,9 +57,14 @@ int main(int argc, char* argv[]) {
 
     char* config_path = argv[1];
 
+    char* DEFAULT_CONFIG_DIR  = "./configsMEMORIA/";
+    char ruta_completa[256];
+    snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", DEFAULT_CONFIG_DIR, config_path);
+
+
     logger = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_INFO);
 
-    t_config* config = leer_config(config_path, logger);
+    t_config* config = leer_config(ruta_completa, logger);
     if (config == NULL) {
         log_error(logger, "No se pudo leer el archivo de configuración: %s", config_path);
         log_destroy(logger);

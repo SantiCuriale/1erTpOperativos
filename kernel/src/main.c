@@ -45,10 +45,15 @@ int main(int argc, char* argv[]){
     char* archivo_pseudocodigo = argv[1];
     int tamanio_proceso = atoi(argv[2]);
     char* config_path = argv[3];
+    
 
     t_log* logger_inicio = iniciar_logger("kernel.log", "KERNEL", LOG_LEVEL_INFO);
 
-    t_config* config = leer_config(config_path, logger_inicio);
+    char* DEFAULT_CONFIG_DIR  = "./configsKERNEL/";
+    char ruta_completa[256];
+    snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", DEFAULT_CONFIG_DIR, config_path);
+
+    t_config* config = leer_config(ruta_completa, logger_inicio);
     if (config == NULL) {
         log_error(logger_inicio, "Error al leer el archivo de configuración en ruta: %s", config_path);
         return EXIT_FAILURE;
