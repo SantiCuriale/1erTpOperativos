@@ -399,7 +399,6 @@ t_mmu_solicitud recibir_mmu_solicitud(int socket) {
     return entrada;
 }
 
-
 void* serializar_proceso(t_proceso_arch* proceso, int* bytes_totales){
     int longitud_arch = strlen(proceso->arch) + 1;
     *bytes_totales = sizeof(int) * 2 + sizeof(int) + longitud_arch;

@@ -57,7 +57,6 @@ int next_pid = 0;
 // Proceso actualmente en ejecución
 extern t_pcb* pcb_en_ejecucion;
 
-
 void finalizar_proceso(t_pcb* pcb) {
     log_info(logger, "## (%d) Finalizando proceso...", pcb->pid);
 
@@ -308,7 +307,6 @@ bool comparar_estimaciones(void* a, void* b) {
 
 void* temporizador_suspension(void* arg) {
     t_pcb* pcb_temp = (t_pcb*)arg;
-    log_info(logger, "");
     usleep(tiempo_suspension); // tiempo viene en milisegundos
 
     t_pcb* pcb = buscar_pcb_por_pid(pcb_temp->pid);

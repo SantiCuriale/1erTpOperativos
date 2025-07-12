@@ -891,15 +891,21 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
 
     char* linea = NULL;
     size_t len = 0;
-    ssize_t read;
 
-    while ((read = getline(&linea, &len, archivo_pseudo)) != -1) {
-        string_trim_right(&linea);
-        t_instruccion* instruccion = parsear_linea(linea, logger);
-        if (instruccion != NULL) {
-            list_add(script->instrucciones, instruccion);
-        } else {
-            log_warning(logger, "Instrucción inválida o línea vacía: '%s'", linea);
+    while (getline(&linea, &len, archivo_pseudo) != -1) {
+
+        char* linea_procesada = strdup(linea);
+        if (!linea_procesada) continue;
+        
+        string_trim_right(&linea_procesada);
+
+        t_instruccion* instr = parsear_linea(linea_procesada, logger);
+  
+
+        if (instr){
+            list_add(script->instrucciones, instr);
+        }else{
+            log_warning(logger, "Línea inválida: '%s'", linea);
         }
     }
 
@@ -1069,14 +1075,38 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
 
 t_instruccion* parsear_linea(char* linea, t_log* logger) {
     
+    char* linea_trabajo = strdup(linea);
+    if (!linea_trabajo) return NULL;
+
     t_instruccion* instruccio = malloc(sizeof(t_instruccion));
+    if (!instruccio) {
+        log_error(logger, "Error al asignar memoria para instrucción");
+        return NULL;
+    }
     
-    char* codigo_str = strtok(linea, " \n");
+    // Hacer una copia de la línea antes de usar strtok
+    char* linea_copia = strdup(linea);
+    if (!linea_copia) {
+        free(instruccio);
+        return NULL;
+    }
+    
+    char* codigo_str = strtok(linea_copia, " \n\r");
+    if (!codigo_str) {
+        free(linea_copia);
+        free(instruccio);
+        return NULL;
+    }
     
     if (strcmp(codigo_str, "NOOP") == 0) {
         log_info(logger, "INSTRUCCION NOOP");
         instruccio->codigo = NOOP;
         int* pc = malloc(sizeof(int));
+        if (!pc) {
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
         *pc = 1;
         instruccio->instruccion = pc;
     }
@@ -1084,58 +1114,145 @@ t_instruccion* parsear_linea(char* linea, t_log* logger) {
         log_info(logger, "INSTRUCCION READ");
         instruccio->codigo = READ;
         t_instruc_read* r = malloc(sizeof(t_instruc_read));
-        r->direccion = atoi(strtok(NULL, " \n"));
-        r->tamanio = atoi(strtok(NULL, " \n"));
+        if (!r) {
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
+        char* dir_str = strtok(NULL, " \n\r");
+        char* tam_str = strtok(NULL, " \n\r");
+        if (!dir_str || !tam_str) {
+            free(r);
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
+        r->direccion = atoi(dir_str);
+        r->tamanio = atoi(tam_str);
         instruccio->instruccion = r;
     }
     else if (strcmp(codigo_str, "WRITE") == 0) {
         log_info(logger, "INSTRUCCION WRITE");
         instruccio->codigo = WRITE;
         t_instruc_write* w = malloc(sizeof(t_instruc_write));
-        w->direccion = atoi(strtok(NULL, " \n"));
-        char* texto = strtok(NULL, "\n");  // todo el resto es el string
+        if (!w) {
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
+        char* dir_str = strtok(NULL, " \n\r");
+        char* texto = strtok(NULL, "\n\r");  // resto de la línea
+        if (!dir_str || !texto) {
+            free(w);
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
+        w->direccion = atoi(dir_str);
         w->datos = strdup(texto);
+        if (!w->datos) {
+            free(w);
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
         instruccio->instruccion = w;
     }
     else if (strcmp(codigo_str, "GOTO") == 0) {
         log_info(logger, "INSTRUCCION GOTO");
         instruccio->codigo = GOTO;
-        char* numero_str = strtok(NULL, " \n");
+        char* numero_str = strtok(NULL, " \n\r");
         if (!numero_str) {
             log_error(logger, "GOTO mal definido, no tiene número");
-            instruccio->instruccion = NULL;
-        } else {
-            int* pc = malloc(sizeof(int));
-            *pc = atoi(numero_str);
-            instruccio->instruccion = pc;
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
         }
+        int* pc = malloc(sizeof(int));
+        if (!pc) {
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
+        *pc = atoi(numero_str);
+        instruccio->instruccion = pc;
     }
     else if (strcmp(codigo_str, "IO") == 0) {
         log_info(logger, "INSTRUCCION IO");
         instruccio->codigo = IO;
 
         t_instruc_io* io = malloc(sizeof(t_instruc_io));
-        char* dispositivo = strtok(NULL, " \n");
-        char* tiempo_str = strtok(NULL, " \n"); // CORREGIDO
+        if (!io) {
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
+        
+        char* dispositivo = strtok(NULL, " \n\r");
+        char* tiempo_str = strtok(NULL, " \n\r");
+        
+        if (!dispositivo || !tiempo_str) {
+            free(io);
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
+        
         log_info(logger, "Buenas soy el tiempo de la IO, %s", tiempo_str);
 
         io->dispositivo = strdup(dispositivo);
-        io->tiempo = atoi(tiempo_str);          // CONVERSIÓN CORRECTA
+        if (!io->dispositivo) {
+            free(io);
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
+        io->tiempo = atoi(tiempo_str);
 
         instruccio->instruccion = io;
     }
     else if (strcmp(codigo_str, "INIT_PROC") == 0) {
         log_info(logger, "INSTRUCCION INIT_PROC");
-        instruccio->codigo = INIT_PROC;
+        instruccio->codigo = INIT_PROC;  // FALTABA ESTA LÍNEA!
+        
+        char* arch = strtok(NULL, " \n\r");
+        char* tamanio_str = strtok(NULL, " \n\r");
+
+        if (!arch || !tamanio_str) {
+            log_error(logger, "INIT_PROC mal definida. Línea: '%s'", linea);
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
+
+        log_info(logger, "→ Archivo: %s | Tamaño: %s", arch, tamanio_str);
+
         t_instruc_init_proc* init = malloc(sizeof(t_instruc_init_proc));
-        init->archivo_pseudo = strdup(strtok(NULL, " \n"));
-        init->tamanio = atoi(strtok(NULL, " \n"));
+        if (!init) {
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
+        
+        init->archivo_pseudo = strdup(arch);
+        if (!init->archivo_pseudo) {
+            free(init);
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
+        init->tamanio = atoi(tamanio_str);
         instruccio->instruccion = init;
     }
     else if (strcmp(codigo_str, "EXIT") == 0) {
         log_info(logger, "INSTRUCCION EXIT");
         instruccio->codigo = EXIT;
         int* pc = malloc(sizeof(int));
+        if (!pc) {
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
         *pc = 1;
         instruccio->instruccion = pc;
     }
@@ -1143,13 +1260,22 @@ t_instruccion* parsear_linea(char* linea, t_log* logger) {
         log_info(logger, "INSTRUCCION DUMP MEMORY");
         instruccio->codigo = DUMP_MEMORY;
         int* pc = malloc(sizeof(int));
+        if (!pc) {
+            free(linea_copia);
+            free(instruccio);
+            return NULL;
+        }
         *pc = 1;
         instruccio->instruccion = pc;
     }
+    else {
+        log_error(logger, "Código de instrucción desconocido: %s", codigo_str);
+        free(linea_copia);
+        free(instruccio);
+        return NULL;
+    }
+    
+    free(linea_copia);
     return instruccio;
 }
-
-
-
-
 

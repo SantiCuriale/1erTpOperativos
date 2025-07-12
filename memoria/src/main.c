@@ -48,7 +48,6 @@ void inicializar_estructuras_globales();
 void cargar_configuracion(t_config* config);
 
 // === Main ===
-// === Main ===
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         printf("Uso: ./bin/memoria <archivo_configuracion>\n");
