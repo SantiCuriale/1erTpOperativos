@@ -69,6 +69,7 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 void manejar_fetch(int socket_cliente, t_log* logger);
 
 void suspender_proceso(int socket_cliente, t_log* logger);
+void suspender_proceso_protegido(int socket_cliente, t_log* logger);
 void desuspender_proceso(int socket_cliente, t_log* logger);
 void loggear_metricas_proceso(t_proceso* proceso, t_log* logger);
 void finalizar_proceso(int socket_cliente, t_log* logger);
@@ -77,6 +78,7 @@ void destruir_proceso(void* p);
 
 // Gestion de tablas de pagina mulitinivel 
 void dump_paginas(FILE* dump, t_tabla_nivel* tabla, int nivel_actual);
+void dump_paginas_protegido(FILE* dump, t_tabla_nivel* tabla, int nivel_actual);
 void liberar_tabla_multinivel(t_tabla_nivel* tabla); 
 void liberar_marcos_asignados(t_proceso* proceso);
 

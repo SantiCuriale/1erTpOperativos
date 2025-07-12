@@ -72,7 +72,7 @@ void* atender_cliente(void* args) {
             }
 
             case SUSPENDER_PROCESO: {
-                suspender_proceso(socket_cliente, logger);
+                suspender_proceso_protegido(socket_cliente, logger);
                 break;
             }
 
