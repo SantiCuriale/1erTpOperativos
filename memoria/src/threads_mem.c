@@ -52,6 +52,7 @@ void* atender_cliente(void* args) {
             }
 
             case INICIAR_PROCESO: {
+                log_info(logger, " ## Kernel Conectado - FD del socket: %d", socket_cliente);
                 manejar_iniciar_proceso(socket_cliente, logger);
                 break;
             }
@@ -62,21 +63,25 @@ void* atender_cliente(void* args) {
             }
 
             case FINALIZAR_PROCESO: {
+                log_info(logger, " ## Kernel Conectado - FD del socket: %d", socket_cliente);
                 finalizar_proceso(socket_cliente, logger);
                 break;
             }
 
             case DUMP_MEMORY: {
+                log_info(logger, " ## Kernel Conectado - FD del socket: %d", socket_cliente);
                 dump_memoria(socket_cliente, logger);
                 break;
             }
 
             case SUSPENDER_PROCESO: {
+                log_info(logger, " ## Kernel Conectado - FD del socket: %d", socket_cliente);
                 suspender_proceso_protegido(socket_cliente, logger);
                 break;
             }
 
             case DESUSPENDER_PROCESO: {
+                log_info(logger, " ## Kernel Conectado - FD del socket: %d", socket_cliente);
                 desuspender_proceso(socket_cliente, logger);
             }
 

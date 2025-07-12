@@ -65,7 +65,6 @@ int buscar_marco_libre() {
     return marco; // devuelve el índice o -1 si no encontró
 }
 
-
 t_tabla_nivel* crear_tabla(int nivel_actual, int nivel_final, int entradas_por_tabla) {
     t_tabla_nivel* tabla = malloc(sizeof(t_tabla_nivel));
     tabla->es_nivel_final = (nivel_actual == nivel_final);
@@ -86,7 +85,6 @@ t_tabla_nivel* crear_tabla(int nivel_actual, int nivel_final, int entradas_por_t
 
     return tabla;
 }
-
 
 void manejar_read(int socket_cliente, t_log* logger) {
     int size;
@@ -209,7 +207,6 @@ void manejar_write(int socket_cliente, t_log* logger) {
     free(datos);
 }
 
-
 void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
 
     t_mmu_solicitud solicitud = recibir_mmu_solicitud(socket_cliente);
@@ -258,8 +255,6 @@ void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
     log_info(logger, "PID=%d - Página=%d - Marco=%d", solicitud.pid, nro_pagina, marco);
     enviar_instruccion_con_int(MARCO_O_TABLA, marco, socket_cliente);
 }
-
-
 
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
     int size;
@@ -394,7 +389,6 @@ void suspender_proceso_protegido(int socket_cliente, t_log* logger){
     suspender_proceso(socket_cliente, logger);
     //pthread_mutex_unlock(&mutex_memoria);
 }
-
 
 void desuspender_proceso(int socket_cliente, t_log* logger) {
     int size;
@@ -548,12 +542,12 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
     liberar_tabla_multinivel(proceso->tabla_1er_nivel);
     liberar_marcos_asignados(proceso);
 
-   
-
     destruir_proceso(proceso);  // libera memoria del struct
+
+    int cod_op = RESPUESTA_OK;
+    send(socket_cliente, &cod_op, sizeof(int), 0);
+
 }
-
-
 
 void loggear_metricas_proceso(t_proceso* proceso, t_log* logger) {
     t_metricas* m = proceso->metricas;
@@ -621,8 +615,6 @@ void destruir_proceso(void* p) {
     //pthread_mutex_unlock(&mutex_lista_procesos);
 }
 
-// USar siempre dump paginas protegido que llama a dump_paginas bloqueando memoria
-
 void dump_paginas_protegido(FILE* dump, t_tabla_nivel* tabla, int nivel_actual) {
     //pthread_mutex_lock(&mutex_memoria);
 
@@ -676,7 +668,7 @@ void dump_memoria(int socket_cliente, t_log* logger) {
     memcpy(&pid, buffer, sizeof(int));
     free(buffer);
     
-   
+    log_info(logger, "## PID: %d - Memory Dump solicitado", pid);
     t_proceso* proceso = buscar_proceso(pid);
    
 
@@ -704,15 +696,9 @@ void dump_memoria(int socket_cliente, t_log* logger) {
     fclose(dump);
     log_info(logger, "## PID: %d - Memory Dump generado en: %s", pid, nombre_archivo);
 
-
-
     int op = DUMP_FINALIZADO_OK;
     send(socket_cliente, &op, sizeof(int), 0);
 }
-
-
-
-
 
 t_proceso* buscar_proceso(int pid) {
 
@@ -768,7 +754,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     int tamanio = proceso_archivo.tamanio;
     char* archivo = strdup(proceso_archivo.arch);
 
-    usleep(retardo_memoria * 1000); // Retardo simulado
+    usleep(retardo_memoria); // Retardo simulado
 
     int paginas_necesarias = ceil((double)tamanio / tam_pagina);
     log_info(logger, "el proceso %d, necesita %d paginas", pid, paginas_necesarias);
@@ -957,7 +943,6 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     eliminar_paquete(paquete);
 }
 
-
 void manejar_fetch(int socket_cliente, t_log* logger) {
     int pid;
     int pc;
@@ -972,7 +957,7 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     memcpy(&pc, buffer + desplazamiento, sizeof(int));
     free(buffer);
 
-    usleep(retardo_memoria * 500);
+    usleep(retardo_memoria);
 
     log_info(logger, "Memoria: Recibí FETCH con PID = %d y PC = %d", pid, pc);
 
@@ -1025,6 +1010,7 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     switch (inst->codigo) {
         case NOOP:{
             log_info(logger, "NOOP");
+            log_info(logger, "## PID: %d - Obtener Instruccion: %d - Instruccion: NOOP", pid, pc);
             buffer_size = sizeof(int);
             buffer_serializado = malloc(buffer_size);
             memcpy(buffer_serializado, inst->instruccion, buffer_size);
@@ -1032,6 +1018,7 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
         }
         case GOTO:{
             log_info(logger, "GOTO");
+            log_info(logger, "## PID: %d - Obtener Instruccion: %d - Instruccion: GOTO - FALTA ESTO", pid, pc);
             buffer_size = sizeof(int);
             buffer_serializado = malloc(buffer_size);
             memcpy(buffer_serializado, inst->instruccion, buffer_size);
@@ -1039,13 +1026,16 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
         }
         case READ: {
             log_info(logger, "READ");
-            buffer_serializado = serializar_instruct_read((t_instruc_read*)inst->instruccion);
+            t_instruc_read* r = (t_instruc_read*)inst->instruccion;
+            log_info(logger, "## PID: %d - Obtener Instruccion: %d - Instruccion: READ - %d - %d", pid, pc, r->direccion, r->tamanio);
+            buffer_serializado = serializar_instruct_read(r);
             buffer_size = sizeof(int) * 2;
             break;
         }            
         case WRITE: {
             log_info(logger, "WRITE");
             t_instruc_write* w = (t_instruc_write*)inst->instruccion;
+            log_info(logger, "## PID: %d - Obtener Instruccion: %d - Instruccion: WRITE - %s - %d", pid, pc, w->datos, w->direccion);
             buffer_size = sizeof(int) + strlen(w->datos) + 1;
             buffer_serializado = serializar_instruct_write(w);
             break;
@@ -1053,17 +1043,20 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
         case IO: {
             log_info(logger, "IO");
             t_instruc_io* io = (t_instruc_io*)inst->instruccion;
+            log_info(logger, "## PID: %d - Obtener Instruccion: %d - Instruccion: IO - %s - %d ", pid, pc, io->dispositivo, io->tiempo);
             buffer_serializado = serializar_instruct_io(io, &buffer_size);
             break;
         }
         case INIT_PROC: {
             log_info(logger, "INIT_PROC");
             t_instruc_init_proc* init = (t_instruc_init_proc*)inst->instruccion;
+            log_info(logger, "## PID: %d - Obtener Instruccion: %d - Instruccion: INIT_PROC - %s - %d", pid, pc, init->archivo_pseudo, init->tamanio);
             buffer_serializado = serializar_instruc_init_proc(init, &buffer_size);
             break;
         }
         case EXIT:{
             log_info(logger, "EXIT");
+            log_info(logger, "## PID: %d - Obtener Instruccion: %d - Instruccion: EXIT", pid, pc);
             buffer_size = sizeof(int);
             buffer_serializado = malloc(buffer_size);
             memcpy(buffer_serializado, inst->instruccion, buffer_size);
@@ -1071,6 +1064,7 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
         }
         case DUMP_MEMORY:{
             log_info(logger, "DUMP_MEMORY");
+            log_info(logger, "## PID: %d - Obtener Instruccion: %d - Instruccion: DUMP_MEMORY", pid, pc);
             buffer_size = sizeof(int);
             buffer_serializado = malloc(buffer_size);
             memcpy(buffer_serializado, inst->instruccion, buffer_size);
@@ -1094,7 +1088,6 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     free(a_enviar);
     eliminar_paquete(paquete);
 }
-
 
 t_instruccion* parsear_linea(char* linea, t_log* logger) {
     
