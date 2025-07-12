@@ -29,10 +29,11 @@ extern int retardo_memoria;
 extern t_dictionary* metricas_por_pid;
 extern t_dictionary* swap_map;
 
-extern pthread_mutex_t mutex_memoria;
-extern pthread_mutex_t mutex_swap;
-extern pthread_mutex_t mutex_lista_procesos;
-extern pthread_mutex_t mutex_lista_scripts;
+pthread_mutex_t mutex_lista_procesos = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_bitmap_marcos = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_memoria_usuario = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_swap = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_scripts = PTHREAD_MUTEX_INITIALIZER;
 
 void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int entradas_por_tabla, int cant_niveles) {
 	log_info(logger, "Recibi handshake desde CPU");
@@ -50,7 +51,7 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 int buscar_marco_libre() {
     int marco = -1;
 
-   // //pthread_mutex_lock(&mutex_memoria);
+    pthread_mutex_lock(&mutex_bitmap_marcos);
     
     for (int i = 0; i < cantidad_marcos; i++) {
         if (!bitmap_marcos[i]) {
@@ -59,7 +60,7 @@ int buscar_marco_libre() {
         }
     }
     
-   //pthread_mutex_unlock(&mutex_memoria);
+    pthread_mutex_unlock(&mutex_bitmap_marcos);
 
     return marco; // devuelve el índice o -1 si no encontró
 }
@@ -119,13 +120,17 @@ void manejar_read(int socket_cliente, t_log* logger) {
     }
 
     // Leer datos desde memoria
-    //pthread_mutex_lock(&mutex_memoria);
+    pthread_mutex_lock(&mutex_memoria_usuario);
+    
     void* datos = malloc(tamanio + 1);
     memcpy(datos, memoria_usuario + direccion_fisica, tamanio);
     ((char*)datos)[tamanio] = '\0';  // Null-terminate el string
 
+    pthread_mutex_unlock(&mutex_memoria_usuario);
+
+    pthread_mutex_lock(&mutex_lista_procesos);
     proceso->metricas->lecturas++;
-    //pthread_mutex_lock(&mutex_memoria);
+    pthread_mutex_unlock(&mutex_lista_procesos);
 
     // Armar y enviar paquete
     t_paquete *paquete = malloc(sizeof(t_paquete));
@@ -175,9 +180,13 @@ void manejar_write(int socket_cliente, t_log* logger) {
         free(datos);
         return;
     }
-    //pthread_mutex_lock(&mutex_memoria);
+
+    pthread_mutex_lock(&mutex_memoria_usuario);
+    
     memcpy(memoria_usuario + direccion_fisica, datos, tam_pagina);
-    //pthread_mutex_unlock(&mutex_memoria);
+    
+    pthread_mutex_unlock(&mutex_memoria_usuario);
+
     int nro_pagina = direccion_fisica / tam_pagina;
     t_proceso* proceso = buscar_proceso(pid);
 
@@ -707,8 +716,10 @@ void dump_memoria(int socket_cliente, t_log* logger) {
 
 t_proceso* buscar_proceso(int pid) {
 
+    pthread_mutex_lock(&mutex_lista_procesos);
+    
     t_proceso* resultado = NULL;
- //pthread_mutex_lock(&mutex_lista_procesos);
+
     for (int i = 0; i < list_size(lista_procesos); i++) {
         t_proceso* p = list_get(lista_procesos, i);
         if (p->pid == pid) {
@@ -716,7 +727,8 @@ t_proceso* buscar_proceso(int pid) {
             break;
         }
     }
-    //pthread_mutex_unlock(&mutex_lista_procesos);
+
+    pthread_mutex_unlock(&mutex_lista_procesos);
     return resultado;
 }
 
@@ -761,16 +773,17 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     int paginas_necesarias = ceil((double)tamanio / tam_pagina);
     log_info(logger, "el proceso %d, necesita %d paginas", pid, paginas_necesarias);
     
-    //pthread_mutex_lock(&mutex_memoria);
+    pthread_mutex_lock(&mutex_bitmap_marcos);
+
     int libres = 0;
     for (int i = 0; i < cantidad_marcos; i++) {
         if (!bitmap_marcos[i]) libres++;
     }
-    //pthread_mutex_lock(&mutex_memoria);
-
+    
     log_info(logger, "hay %d marcos libres", libres);
 
     if (libres < paginas_necesarias) {
+        pthread_mutex_unlock(&mutex_bitmap_marcos);
         log_warning(logger, "No hay marcos suficientes para PID %d", pid);
 
         t_paquete* paquete = malloc(sizeof(t_paquete));
@@ -788,6 +801,8 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         return;
     }
 
+    pthread_mutex_unlock(&mutex_bitmap_marcos);
+
     // Crear proceso
     t_proceso* proceso = malloc(sizeof(t_proceso));
     proceso->pid = pid;
@@ -795,9 +810,10 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
     proceso->tabla_1er_nivel = crear_tabla(1, cantidad_niveles, entradas_por_tabla);
     proceso->metricas = calloc(1, sizeof(t_metricas));
 
-    //pthread_mutex_lock(&mutex_memoria);
-
-    // Asignar páginas y marcos protegido
+    
+    pthread_mutex_lock(&mutex_memoria_usuario);
+    
+    
     for (int i = 0; i < paginas_necesarias; i++) {
 
         int marco = -1;
@@ -858,11 +874,16 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         log_info(logger, "agregando andooo");
         
     }
-    //pthread_mutex_unlock(&mutex_memoria);
     
+    
+    pthread_mutex_unlock(&mutex_memoria_usuario);
 
+    pthread_mutex_lock(&mutex_lista_procesos);
     list_add(lista_procesos, proceso);
+    pthread_mutex_unlock(&mutex_lista_procesos);
 
+
+    pthread_mutex_lock(&mutex_lista_scripts);
     char ruta_completa[256];
     snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", ruta_base_scripts, archivo);
 
@@ -918,6 +939,8 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         lista_scripts = list_create();
     }
     list_add(lista_scripts, script);
+
+    pthread_mutex_unlock(&mutex_lista_scripts);
 
     log_info(logger, "## PID: %d - Proceso Creado - Tamaño: %d", pid, tamanio);
 
@@ -1213,7 +1236,7 @@ t_instruccion* parsear_linea(char* linea, t_log* logger) {
     }
     else if (strcmp(codigo_str, "INIT_PROC") == 0) {
         log_info(logger, "INSTRUCCION INIT_PROC");
-        instruccio->codigo = INIT_PROC;  // FALTABA ESTA LÍNEA!
+        instruccio->codigo = INIT_PROC;  
         
         char* arch = strtok(NULL, " \n\r");
         char* tamanio_str = strtok(NULL, " \n\r");
@@ -1224,8 +1247,6 @@ t_instruccion* parsear_linea(char* linea, t_log* logger) {
             free(instruccio);
             return NULL;
         }
-
-        log_info(logger, "→ Archivo: %s | Tamaño: %s", arch, tamanio_str);
 
         t_instruc_init_proc* init = malloc(sizeof(t_instruc_init_proc));
         if (!init) {

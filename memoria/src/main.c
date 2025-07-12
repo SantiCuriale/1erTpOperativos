@@ -37,11 +37,6 @@ t_list* lista_procesos;
 t_list* lista_scripts;
 t_list* lista_entradas_swap;
 
-// Semaforos de memoria 
-pthread_mutex_t mutex_memoria; //Para accesos a memoria, tabla de paginas de memoria y bitmap
-pthread_mutex_t mutex_swap; // Para accesos a swap.bin y a tabla de paginas de swap
-pthread_mutex_t mutex_lista_procesos; //Para acceso a lista_procesos
-pthread_mutex_t mutex_lista_scripts; // Para accesos a lista_scripts
 
 // === Prototipos ===
 void inicializar_estructuras_globales();
@@ -88,9 +83,6 @@ int main(int argc, char* argv[]) {
     dictionary_destroy(paginas_por_pid);
     free(bitmap_marcos);
     log_destroy(logger);
-    pthread_mutex_destroy(&mutex_memoria);
-    pthread_mutex_destroy(&mutex_swap);
-    pthread_mutex_destroy(&mutex_lista_procesos);
 
     return EXIT_SUCCESS;
 }
@@ -121,10 +113,6 @@ void inicializar_estructuras_globales() {
     lista_procesos = list_create();
     lista_scripts = list_create();
     lista_entradas_swap = list_create();
-    pthread_mutex_init(&mutex_memoria, NULL);
-    pthread_mutex_init(&mutex_swap, NULL);
-    pthread_mutex_init(&mutex_lista_procesos, NULL);
-    pthread_mutex_init(&mutex_lista_scripts, NULL);
 
 }
 
