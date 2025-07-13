@@ -97,12 +97,11 @@ void finalizar_proceso(t_pcb* pcb) {
     free(stream);
 
     // 3. Loguear métricas (simplificado)
-    log_info(logger, "[METRICAS] PID=%d - Estado final: EXIT - Estimación final: %.2f", 
-             pcb->pid, pcb->estimacion_rafaga); // Agregá más métricas si querés
+    log_info(logger, "[METRICAS] PID=%d - Estado final: EXIT - Estimación final: %.2f", pcb->pid, pcb->estimacion_rafaga); // Agregá más métricas si querés
 
    //Aca estaba lo de cola exit y lo reemplace por destruir pcb
 
-   destruir_pcb(pcb);
+   //destruir_pcb(pcb);
 
     // 5. Llamar al planificador largo plazo (señalar que puede intentar otro proceso)
     sem_post(&sem_procesos_new); // importante que esté en algún lado el PLP esperando esto
@@ -192,7 +191,7 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
 
     sem_post(&sem_procesos_new);
 
-
+    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
     log_info(logger, "Nuevo proceso creado: PID=%d TAM=%d", pid, tamanio);
 }
 

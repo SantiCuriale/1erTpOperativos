@@ -340,7 +340,6 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
     eliminar_paquete(paquete);
 } // Memoria tiene que devolver el valor y lo leemos en el ultimno log_info
 
-
 void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket_memoria) {
     int direccion_logica = writin->direccion;
     char* datos = writin->datos;
@@ -413,7 +412,6 @@ int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_m
         bool hit = false;
         int marco = consultar_tlb(pcb->pid, nro_pagina, logger, &hit);
         if (hit) {
-            log_info(logger, "PID: %d - TLB HIT - Página: %d", pcb->pid, nro_pagina);
             return marco * TAM_PAGINA + desplazamiento;
         }
     }
@@ -425,7 +423,7 @@ int mmu_traduccion(int direccion_logica, t_log* logger, t_pcb* pcb, int socket_m
         agregar_a_tlb(pcb->pid, nro_pagina, marco, logger);
     }
 
-    log_info(logger, "PID: %d - MARCO recibido para página %d: %d", pcb->pid, nro_pagina, marco);
+    log_info(logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pcb->pid, nro_pagina, marco);
     return marco * TAM_PAGINA + desplazamiento;
 }
 

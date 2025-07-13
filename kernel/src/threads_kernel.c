@@ -97,6 +97,7 @@ void* atender_cpu_dispatch(void* arg){
                 free(id);
                 break;
             }
+
             case DEVOLVER_CONTEXTO: {
                 log_info(logger, "[DISPATCH] Recibí DEVOLVER_CONTEXTO");
                 
@@ -122,6 +123,24 @@ void* atender_cpu_dispatch(void* arg){
                 
                 break;
             }
+
+            case DESALOJO:{
+                if(pcb_en_ejecucion == NULL){
+                    log_error(logger, "[DISPATCH] Como que hay desalojo pero no hay pcb???");
+                    break;
+                }
+
+                log_info(logger, "## (%d) - Desalajo por algoritmo SJF/SRT", pcb_en_ejecucion->pid);
+
+                pthread_mutex_lock(&mutex_ready);
+                list_add(lista_ready, pcb_en_ejecucion);
+                pthread_mutex_unlock(&mutex_ready);
+                sem_post(sem_procesos_ready);
+                
+                marcar_cpu_libre_por_socket(socket_dispatch);
+                pcb_en_ejecucion = NULL;
+                break;
+            }
             
             case IO: {
                 if(pcb_en_ejecucion == NULL){
@@ -134,6 +153,7 @@ void* atender_cpu_dispatch(void* arg){
 
                 //MARCAR CPU Libre
                 marcar_cpu_libre_por_socket(socket_dispatch);
+                pcb_en_ejecucion = NULL;
                 break;
             }
 

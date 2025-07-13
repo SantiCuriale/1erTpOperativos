@@ -30,7 +30,9 @@ int consultar_tlb(int pid, int pagina, t_log* logger, bool* hit) {
     }
 
     *hit = false;
+
     log_info(logger, "PID: %d - TLB MISS - Pagina: %d", pid, pagina);
+    
     return -1;
 }
 

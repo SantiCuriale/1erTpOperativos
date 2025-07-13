@@ -40,19 +40,19 @@ void* thread_dispatch(void* args){
 
             decode_and_execute(cod_op, socket_memoria, socket_dispatch, logger, &pcb);
 
-            if (cod_op == EXIT || pcb.estado == ESTADO_EXIT) {
-                log_info(logger, "Se ejecutó EXIT. Finalizando ciclo de instrucciones para PID=%d", pcb.pid);
-                break;
-            }
-            
-
             if (interrupcion){
-                log_info(logger, "Interrupcion detectada. FInalizando ejecucion de pid %d", pcb.pid);
+                log_info(logger, "Interrupcion detectada. Finalizando ejecucion de pid %d", pcb.pid);
                 pcb.estado = ESTADO_READY;
+                break;
             }             
         
             if (pcb.estado == ESTADO_BLOCKED){
                 log_info(logger, "Se ejecutó IO. Finalizando ciclo de instrucciones para PID=%d", pcb.pid);
+                break;
+            }
+
+            if (cod_op == EXIT || pcb.estado == ESTADO_EXIT) {
+                log_info(logger, "Se ejecutó EXIT. Finalizando ciclo de instrucciones para PID=%d", pcb.pid);
                 break;
             }
         
@@ -60,6 +60,7 @@ void* thread_dispatch(void* args){
 
         if(interrupcion == true){
             log_info(logger, "Dispatch: se terminó el ciclo por interrupción");
+            
         }
 
         if(pcb.estado != ESTADO_EXIT && pcb.estado != ESTADO_BLOCKED){
@@ -72,6 +73,9 @@ void* thread_dispatch(void* args){
 
             log_info(logger, "Devolviendo PCB a Kernel...");
             enviar_pcb(&pcb, socket_dispatch, logger);
+            
+            int cod_op = DESALOJO;
+            send(socket_dispatch,&cod_op, sizeof(int),0);
 
             interrupcion = false;
         }

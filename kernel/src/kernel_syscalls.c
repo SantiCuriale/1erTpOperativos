@@ -34,13 +34,13 @@ extern sem_t sem_procesos_new;
 extern t_pcb* pcb_en_ejecucion;
 
 void syscall_init_proc(char* path, int tamanio) {
+
     int pid = next_pid++;
     log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", pid);
     crear_proceso(pid, tamanio, path);
     log_info(logger, "## (%d) Creado y encolado en NEW. Esperando espacio en Memoria.", pid);
 }
 
-//REVISAR SYSCALL EXIT X LAS DUDAS QUE CREO QUE ESTA MAL
 void syscall_exit(t_pcb* pcb) {
     log_info(logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
     pcb->estado = ESTADO_EXIT;
@@ -67,10 +67,12 @@ void syscall_exit(t_pcb* pcb) {
     int respuesta = recibir_operacion(socket_memoria, logger);
     if (respuesta == RESPUESTA_OK) {
         log_info(logger, "[MEMORIA → KERNEL] Confirmación de finalización PID=%d", pcb->pid);
+        
+        log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
     
         //BASTA DE PONER FUNCIONES Y NI DECLARAR EL PROTOTIPO NI EL CODIGO
         //log_metrica_proceso(pcb);  // debe formatear bien el log de métricas
-        destruir_pcb(pcb);         // liberar path, estructuras, y el struct
+        //destruir_pcb(pcb);         // liberar path, estructuras, y el struct
         sem_post(&sem_procesos_new); // avisar al PLP que hay espacio
     } else {
         log_error(logger, "Error al finalizar PID=%d en Memoria", pcb->pid);
@@ -126,18 +128,19 @@ void syscall_dump_memory(t_pcb* pcb) {
 } 
 
 void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
-    
+    log_info(logger, "## (%d) - Solicitó syscall: IO ", pcb->pid);
     log_info(logger, "Kernel: Recibí syscall IO - Dispositivo: %s, Tiempo: %d", instruccion.dispositivo, instruccion.tiempo);
 
     pthread_mutex_lock(&mutex_io);
     t_dispositivo_io* disp = dictionary_get(dispositivos_io, instruccion.dispositivo);
 
     if (disp == NULL) {
+        
         pthread_mutex_unlock(&mutex_io);
+
         log_error(logger, "Dispositivo %s no encontrado. PID %d → EXIT", instruccion.dispositivo, pcb->pid);
         
         finalizar_proceso(pcb);
-
         return;
     }
 

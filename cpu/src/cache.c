@@ -11,6 +11,7 @@ static int entradas_max_cache;
 static char* algoritmo_cache;
 static int puntero_clock = 0;
 extern bool cache_activada;
+extern t_log* logger;
 
 
 extern int TAM_PAGINA;
@@ -24,9 +25,14 @@ void iniciar_cache(int cantidad_entradas, char* algoritmo){
 t_entrada_cache* buscar_entrada_cache(int pid, int pagina) {
     for (int i = 0; i < list_size(cache); i++) {
         t_entrada_cache* e = list_get(cache, i);
-        if (e->pid == pid && e->pagina == pagina)
+        if (e->pid == pid && e->pagina == pagina){
+            log_info(logger, "PID: %d - Cache Hit - Pagina: %d", pid, pagina);
             return e;
+        }
     }
+
+    log_info(logger, "PID: %d - Cache Miss - Pagina: %d", pid, pagina);
+    
     return NULL;
 }
 
@@ -85,7 +91,7 @@ void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger, int sock
     }
 
     if (logger) {
-        log_info(logger, "CACHE: PID=%d - Página=%d agregada", pid, pagina);
+        log_info(logger, "PID: %d - Cache Add - Pagina: %d", pid, pagina);
     }
     
 }
