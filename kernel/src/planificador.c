@@ -163,7 +163,7 @@ void iniciar_planificadores() {
     sem_init(&sem_procesos_ready, 0, 0);
     sem_init(&sem_procesos_susp_ready, 0, 0);
 
-    log_info(logger, "voy a iniciar los planificadores");
+    log_info(logger, "Voy a iniciar los planificadores");
 
     pthread_t hilo_plp, hilo_pcp;
     pthread_create(&hilo_plp, NULL, planificador_largo_plazo, NULL);
@@ -183,6 +183,8 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     pcb->estimacion_rafaga = estimacion_inicial;
     pcb->tiempo_inicio_exec = 0;
     pcb->path = strdup(ruta_archivo); 
+
+     inicializar_metricas_pcb(pcb);
 
     memset(pcb->cantidad_veces_en_estado, 0, sizeof(pcb->cantidad_veces_en_estado));
     memset(pcb->tiempo_en_milisegundos, 0, sizeof(pcb->tiempo_en_milisegundos));
@@ -285,7 +287,7 @@ t_pcb* buscar_pcb_por_pid(int pid_buscado) {
         }
     }
     pthread_mutex_unlock(&mutex_procesos);
-    log_info(logger, "no encontre pcb");
+    log_info(logger, "No encontre PCB");
     return NULL; // no encontrado
 }
 
@@ -525,14 +527,20 @@ void actualizar_tiempo_estado(t_pcb* pcb, estado_proceso_t estado_actual) {
     
     int timestamp_actual = timestamp_milisegundos();
     
-    // Si ya tenía un timestamp de inicio para este estado, calculamos el tiempo transcurrido
-    if (pcb->tiempo_inicio_exec != 0 && estado_actual == ESTADO_EXEC) {
-        int tiempo_transcurrido = timestamp_actual - pcb->tiempo_inicio_exec;
+    // Si tenemos un timestamp de entrada para este estado, calculamos el tiempo transcurrido
+    if (pcb->timestamp_entrada_estado[estado_actual] != 0) {
+        int tiempo_transcurrido = timestamp_actual - pcb->timestamp_entrada_estado[estado_actual];
         pcb->tiempo_en_milisegundos[estado_actual] += tiempo_transcurrido;
+        
+        // Resetear el timestamp de entrada ya que terminó este período
+        pcb->timestamp_entrada_estado[estado_actual] = 0;
+        
+        log_debug(logger, "## (%d) Tiempo en estado %d: +%d ms (total: %d ms)", 
+                 pcb->pid, estado_actual, tiempo_transcurrido, 
+                 pcb->tiempo_en_milisegundos[estado_actual]);
     }
     
-    // Para otros estados, tendriamos que mantener un timestamp de inicio para cada estado
-    
+    pcb->timestamp_ultima_actualizacion = timestamp_actual;
 }
 
 // Función para cambiar de estado y registrar métricas
@@ -542,20 +550,36 @@ void cambiar_estado_con_metricas(t_pcb* pcb, estado_proceso_t nuevo_estado) {
     estado_proceso_t estado_anterior = pcb->estado;
     int timestamp_actual = timestamp_milisegundos();
     
-    // Actualizar tiempo en el estado anterior
+    // Actualizar tiempo en el estado anterior (finalizar el período)
     actualizar_tiempo_estado(pcb, estado_anterior);
     
     // Cambiar al nuevo estado
     pcb->estado = nuevo_estado;
     pcb->cantidad_veces_en_estado[nuevo_estado]++;
     
-    // Si es EXEC, guardar el timestamp de inicio
-    if (nuevo_estado == ESTADO_EXEC) {
-        pcb->tiempo_inicio_exec = timestamp_actual;
-    }
+    // Marcar el timestamp de entrada al nuevo estado
+    pcb->timestamp_entrada_estado[nuevo_estado] = timestamp_actual;
     
     // Actualizar en la lista global
     actualizar_pcb_en_lista_global(pcb);
     
     log_info(logger, "## (%d) cambió de estado %d a %d", pcb->pid, estado_anterior, nuevo_estado);
+}
+
+// Función para inicializar métricas cuando creas un PCB
+void inicializar_metricas_pcb(t_pcb* pcb) {
+    if (pcb == NULL) return;
+    
+    // Limpiar arrays
+    memset(pcb->cantidad_veces_en_estado, 0, sizeof(pcb->cantidad_veces_en_estado));
+    memset(pcb->tiempo_en_milisegundos, 0, sizeof(pcb->tiempo_en_milisegundos));
+    memset(pcb->timestamp_entrada_estado, 0, sizeof(pcb->timestamp_entrada_estado));
+    
+    // Inicializar timestamps
+    int timestamp_actual = timestamp_milisegundos();
+    pcb->timestamp_ultima_actualizacion = timestamp_actual;
+    
+    // Marcar entrada al estado NEW
+    pcb->timestamp_entrada_estado[ESTADO_NEW] = timestamp_actual;
+    pcb->cantidad_veces_en_estado[ESTADO_NEW] = 1;
 }

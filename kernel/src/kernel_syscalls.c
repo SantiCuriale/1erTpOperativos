@@ -44,17 +44,27 @@ void syscall_init_proc(char* path, int tamanio) {
 void syscall_exit(t_pcb* pcb) {
     log_info(logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
     
-    pcb->estado = ESTADO_EXIT;
-    pcb->cantidad_veces_en_estado[ESTADO_EXIT]++;
-
+    // 1. El PCB debe estar en EXEC cuando llega aca
+    // Si viene con otro estado, corregirlo
+    if (pcb->estado != ESTADO_EXEC) {
+        log_warning(logger, "## (%d) PCB vino con estado %d, debería ser EXEC (2)", pcb->pid, pcb->estado);
+        pcb->estado = ESTADO_EXEC; // Corregir el estado
+    }
+    
+    // 2. Usar cambiar_estado_con_metricas para pasar a EXIT
+    // Esto se encarga de actualizar el tiempo en EXEC y cambiar correctamente
+    cambiar_estado_con_metricas(pcb, ESTADO_EXIT);
+    
     log_info(logger, "## (%d) - Pasa del estado EXEC al estado EXIT", pcb->pid);
+    
+    // 3. Mostrar métricas finales
+    loggear_metricas_estado(pcb);
+    
     log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
     
-    actualizar_pcb_en_lista_global(pcb);
-    
+    // 4. Comunicación con memoria
     int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
     
-    // Enviar a Memoria solicitud de FINALIZAR_PROCESO
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = FINALIZAR_PROCESO;
     paquete->buffer = malloc(sizeof(t_buffer));
@@ -70,16 +80,11 @@ void syscall_exit(t_pcb* pcb) {
     int respuesta = recibir_operacion(socket_memoria, logger);
     if (respuesta == RESPUESTA_OK) {
         log_info(logger, "[MEMORIA → KERNEL] Confirmación de finalización PID=%d", pcb->pid);
-        
         log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
-    
-        //BASTA DE PONER FUNCIONES Y NI DECLARAR EL PROTOTIPO NI EL CODIGO
-        //log_metrica_proceso(pcb);  // debe formatear bien el log de métricas
-        //destruir_pcb(pcb);         // liberar path, estructuras, y el struct
+        
         sem_post(&sem_procesos_new); // avisar al PLP que hay espacio
     } else {
         log_error(logger, "Error al finalizar PID=%d en Memoria", pcb->pid);
-        // podés encolarlo en EXIT o manejarlo como fallo
     }
 
     log_info(logger, "[METRICAS] PID=%d - Estado final: EXIT - Estimación final: %.2f", pcb->pid, pcb->estimacion_rafaga);
@@ -90,8 +95,7 @@ void syscall_exit(t_pcb* pcb) {
 }
 
 void syscall_dump_memory(t_pcb* pcb) {
-    pcb->estado = ESTADO_BLOCKED;
-    pcb->cantidad_veces_en_estado[ESTADO_BLOCKED]++;
+    cambiar_estado_con_metricas(pcb, ESTADO_BLOCKED);
 
     log_info(logger, "## (%d) - Solicitó syscall: DUMP_MEMORY", pcb->pid);
     log_info(logger, "## (%d) Pasa del estado EXEC al estado BLOCKED", pcb->pid);
@@ -115,8 +119,7 @@ void syscall_dump_memory(t_pcb* pcb) {
     int cod_op = recibir_operacion(socket_memoria, logger);
     if(cod_op == DUMP_FINALIZADO_OK){
         
-        pcb->estado = ESTADO_READY;
-        pcb->cantidad_veces_en_estado[ESTADO_READY]++;
+        cambiar_estado_con_metricas(pcb, ESTADO_READY);
 
         pthread_mutex_lock(&mutex_ready);
         list_add(lista_ready, pcb);
@@ -126,8 +129,7 @@ void syscall_dump_memory(t_pcb* pcb) {
         log_info(logger, "## (%d) Dump exitoso, proceso desbloqueado y en READY", pcb->pid);
     } if (cod_op == DUMP_ERROR){
 
-        pcb->estado = ESTADO_EXIT;
-        pcb->cantidad_veces_en_estado[ESTADO_EXIT]++;
+        cambiar_estado_con_metricas(pcb, ESTADO_EXIT);
 
         destruir_pcb(pcb);
 
@@ -155,8 +157,7 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
     }
 
     // 3. Buscar el PCB y moverlo a BLOCKED
-    pcb->estado = ESTADO_BLOCKED;
-    pcb->cantidad_veces_en_estado[ESTADO_BLOCKED]++;
+    cambiar_estado_con_metricas(pcb, ESTADO_BLOCKED);
     pcb->tiempo_io_pendiente = instruccion.tiempo;
     queue_push(disp->cola_bloqueados, pcb);
 

@@ -126,11 +126,11 @@ void* atender_cpu_dispatch(void* arg){
 
             case DESALOJO:{
                 if(pcb_en_ejecucion == NULL){
-                    log_error(logger, "[DISPATCH] Como que hay desalojo pero no hay pcb???");
+                    log_error(logger, "[DISPATCH] No hay PCB para desalojar");
                     break;
                 }
 
-                log_info(logger, "## (%d) - Desalajo por algoritmo SJF/SRT", pcb_en_ejecucion->pid);
+                log_info(logger, "## (%d) - Desalojo por algoritmo SJF/SRT", pcb_en_ejecucion->pid);
 
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb_en_ejecucion);
@@ -318,7 +318,7 @@ void* atender_dispositivo_io(void* arg){
                 pcb->tiempo_io_pendiente = 0;
 
                 if (!pcb) {
-                    log_info(logger, "no encontre la pcb wan wan wannnn");
+                    log_info(logger, "No se encontro PCB");
                     break;
                 }
 

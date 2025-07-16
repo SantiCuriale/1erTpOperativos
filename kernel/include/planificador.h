@@ -29,6 +29,8 @@ typedef struct {
     char* path;
     int cantidad_veces_en_estado[7];
     int tiempo_en_milisegundos[7];
+    int timestamp_entrada_estado[7];  // Cuando entró a cada estado
+    int timestamp_ultima_actualizacion; // Última vez que se actualizó
     float estimacion_rafaga;
     t_cpu_conectada cpu_asignada;
     int tiempo_inicio_exec;
@@ -48,6 +50,7 @@ void destruir_pcb(t_pcb* pcb);
 void loggear_metricas_estado(t_pcb* pcb);
 void actualizar_tiempo_estado(t_pcb* pcb, estado_proceso_t estado_actual);
 void cambiar_estado_con_metricas(t_pcb* pcb, estado_proceso_t nuevo_estado);
+void inicializar_metricas_pcb(t_pcb* pcb);
 
 // Iniciar Planificadores
 void iniciar_planificadores();
