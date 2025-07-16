@@ -43,7 +43,10 @@ void syscall_init_proc(char* path, int tamanio) {
 
 void syscall_exit(t_pcb* pcb) {
     log_info(logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
+    
     pcb->estado = ESTADO_EXIT;
+    pcb->cantidad_veces_en_estado[ESTADO_EXIT]++;
+
     log_info(logger, "## (%d) - Pasa del estado EXEC al estado EXIT", pcb->pid);
     log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
     
@@ -88,6 +91,8 @@ void syscall_exit(t_pcb* pcb) {
 
 void syscall_dump_memory(t_pcb* pcb) {
     pcb->estado = ESTADO_BLOCKED;
+    pcb->cantidad_veces_en_estado[ESTADO_BLOCKED]++;
+
     log_info(logger, "## (%d) - Solicitó syscall: DUMP_MEMORY", pcb->pid);
     log_info(logger, "## (%d) Pasa del estado EXEC al estado BLOCKED", pcb->pid);
 
@@ -109,7 +114,10 @@ void syscall_dump_memory(t_pcb* pcb) {
 
     int cod_op = recibir_operacion(socket_memoria, logger);
     if(cod_op == DUMP_FINALIZADO_OK){
+        
         pcb->estado = ESTADO_READY;
+        pcb->cantidad_veces_en_estado[ESTADO_READY]++;
+
         pthread_mutex_lock(&mutex_ready);
         list_add(lista_ready, pcb);
         pthread_mutex_unlock(&mutex_ready);
@@ -119,10 +127,12 @@ void syscall_dump_memory(t_pcb* pcb) {
     } if (cod_op == DUMP_ERROR){
 
         pcb->estado = ESTADO_EXIT;
-        
+        pcb->cantidad_veces_en_estado[ESTADO_EXIT]++;
+
         destruir_pcb(pcb);
 
         log_error(logger, "## (%d) Dump fallido. Proceso enviado a EXIT", pcb->pid);
+    
     }
     
 } 
@@ -146,6 +156,7 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
 
     // 3. Buscar el PCB y moverlo a BLOCKED
     pcb->estado = ESTADO_BLOCKED;
+    pcb->cantidad_veces_en_estado[ESTADO_BLOCKED]++;
     pcb->tiempo_io_pendiente = instruccion.tiempo;
     queue_push(disp->cola_bloqueados, pcb);
 

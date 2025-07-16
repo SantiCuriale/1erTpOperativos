@@ -130,6 +130,7 @@ void manejar_fin_io(int pid_finalizado) {
 
     if (pcb_encontrado) {
         pcb_encontrado->estado = ESTADO_SUSP_READY;
+        pcb_encontrado->cantidad_veces_en_estado[ESTADO_SUSP_READY]++;
 
         actualizar_pcb_en_lista_global(pcb_encontrado);
 
@@ -179,6 +180,8 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
 
     memset(pcb->cantidad_veces_en_estado, 0, sizeof(pcb->cantidad_veces_en_estado));
     memset(pcb->tiempo_en_milisegundos, 0, sizeof(pcb->tiempo_en_milisegundos));
+
+    pcb->cantidad_veces_en_estado[ESTADO_NEW]++;
     
     pthread_mutex_lock(&mutex_new);
     list_add(lista_new, pcb);
@@ -313,6 +316,7 @@ void* temporizador_suspension(void* arg) {
     if (pcb->estado == ESTADO_BLOCKED) {
 
         pcb->estado = ESTADO_SUSP_BLOCKED;
+        pcb->cantidad_veces_en_estado[ESTADO_SUSP_BLOCKED]++;
 
         pthread_mutex_lock(&mutex_susp_blocked);
         queue_push(cola_susp_blocked, pcb);
@@ -448,5 +452,19 @@ void actualizar_pcb_en_lista_global(t_pcb* pcb_actualizado) {
     // Si llegamos acá, no se encontró el PCB
     log_warning(logger, "No se encontró el PCB con pid=%d para actualizarlo.", pcb_actualizado->pid);
 }
+
+
+//FUNCION PARA PROBAR SI SIRVE QUE ES CAMBIAR DE ESTADO (VEAMOS QUE ONDA)
+/*
+void cambiar_estado(t_pcb* pcb, estado_proceso_t estado_viejo, estado_proceso_t estado_nuevo) {
+    int ahora = obtener_timestamp_actual_ms();
+    int duracion = ahora - pcb->timestamp_entrada_estado[estado_viejo];
+
+    registrar_tiempo_en_estado(pcb, estado_viejo, duracion);
+    registrar_transicion_estado(pcb, estado_nuevo);
+    pcb->timestamp_entrada_estado[estado_nuevo] = ahora;
+    pcb->estado = estado_nuevo;
+}
+*/
 
 

@@ -324,6 +324,7 @@ void* atender_dispositivo_io(void* arg){
 
                 if (pcb->estado == ESTADO_BLOCKED) {
                     pcb->estado = ESTADO_READY;
+                    pcb->cantidad_veces_en_estado[ESTADO_READY]++;
 
                     log_info(logger, "## (%d) finalizó IO y pasa a READY", pcb->pid);
 

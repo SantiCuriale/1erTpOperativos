@@ -66,6 +66,8 @@ void* planificador_largo_plazo(void* args) {
 
             if (cod_op == RESPUESTA_OK){
                 pcb->estado = ESTADO_READY;
+                pcb->cantidad_veces_en_estado[ESTADO_READY]++;
+
                 log_info(logger, "## (%d) pasa del estado SUSP_READY al estado READY", pcb->pid);
                 
                 pthread_mutex_lock(&mutex_ready);
@@ -113,6 +115,8 @@ void* planificador_largo_plazo(void* args) {
             if (cod_op == RESPUESTA_OK) {
                 // 5. Memoria aceptó: pasa a READY
                 pcb->estado = ESTADO_READY;
+                pcb->cantidad_veces_en_estado[ESTADO_READY]++;
+                
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb);
                 pthread_mutex_unlock(&mutex_ready);
