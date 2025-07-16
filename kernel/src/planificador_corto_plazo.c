@@ -104,11 +104,13 @@ void* planificador_corto_plazo(void* args) {
         }
 
         
-        pcb_en_ejecucion->estado = ESTADO_EXEC;
+        // pcb_en_ejecucion->estado = ESTADO_EXEC;
         
-        pcb_en_ejecucion->cantidad_veces_en_estado[ESTADO_EXEC]++;
+        // pcb_en_ejecucion->cantidad_veces_en_estado[ESTADO_EXEC]++;
 
-        pcb_en_ejecucion->tiempo_inicio_exec = timestamp_milisegundos();
+        // pcb_en_ejecucion->tiempo_inicio_exec = timestamp_milisegundos();
+
+        cambiar_estado_con_metricas(pcb_en_ejecucion, ESTADO_EXEC);
         
         actualizar_pcb_en_lista_global(pcb_en_ejecucion);
 

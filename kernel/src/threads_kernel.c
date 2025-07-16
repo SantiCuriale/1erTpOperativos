@@ -135,7 +135,7 @@ void* atender_cpu_dispatch(void* arg){
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb_en_ejecucion);
                 pthread_mutex_unlock(&mutex_ready);
-                sem_post(sem_procesos_ready);
+                sem_post(&sem_procesos_ready);
                 
                 marcar_cpu_libre_por_socket(socket_dispatch);
                 pcb_en_ejecucion = NULL;

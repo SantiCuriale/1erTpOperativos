@@ -65,8 +65,9 @@ void* planificador_largo_plazo(void* args) {
             int cod_op = recibir_operacion(socket_memoria, logger);
 
             if (cod_op == RESPUESTA_OK){
-                pcb->estado = ESTADO_READY;
-                pcb->cantidad_veces_en_estado[ESTADO_READY]++;
+                // pcb->estado = ESTADO_READY;
+                // pcb->cantidad_veces_en_estado[ESTADO_READY]++;
+                cambiar_estado_con_metricas(pcb, ESTADO_READY);
 
                 log_info(logger, "## (%d) pasa del estado SUSP_READY al estado READY", pcb->pid);
                 
@@ -114,8 +115,9 @@ void* planificador_largo_plazo(void* args) {
 
             if (cod_op == RESPUESTA_OK) {
                 // 5. Memoria aceptó: pasa a READY
-                pcb->estado = ESTADO_READY;
-                pcb->cantidad_veces_en_estado[ESTADO_READY]++;
+                // pcb->estado = ESTADO_READY;
+                // pcb->cantidad_veces_en_estado[ESTADO_READY]++;
+                cambiar_estado_con_metricas(pcb, ESTADO_READY);
                 
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb);

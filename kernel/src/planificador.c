@@ -58,10 +58,23 @@ int next_pid = 0;
 extern t_pcb* pcb_en_ejecucion;
 
 void finalizar_proceso(t_pcb* pcb) {
+     if (pcb == NULL) return;
+    
     log_info(logger, "## (%d) Finalizando proceso...", pcb->pid);
 
+    // Actualizar tiempo final del estado actual
+    actualizar_tiempo_estado(pcb, pcb->estado);
+    
+    // Cambiar a EXIT
     pcb->estado = ESTADO_EXIT;
-
+    pcb->cantidad_veces_en_estado[ESTADO_EXIT]++;
+    
+    // Mostrar métricas finales
+    loggear_metricas_estado(pcb);
+    
+    // Continuar con la lógica original de finalización...
+    // (comunicación con memoria, etc.)
+    
     // 1. Avisar a memoria
     int socket_mem = crear_conexion(ip_memoria, puerto_memoria);
     if (socket_mem == -1) {
@@ -96,15 +109,8 @@ void finalizar_proceso(t_pcb* pcb) {
     eliminar_paquete(paquete);
     free(stream);
 
-    // 3. Loguear métricas (simplificado)
-    log_info(logger, "[METRICAS] PID=%d - Estado final: EXIT - Estimación final: %.2f", pcb->pid, pcb->estimacion_rafaga); // Agregá más métricas si querés
-
-   //Aca estaba lo de cola exit y lo reemplace por destruir pcb
-
-   //destruir_pcb(pcb);
-
-    // 5. Llamar al planificador largo plazo (señalar que puede intentar otro proceso)
-    sem_post(&sem_procesos_new); // importante que esté en algún lado el PLP esperando esto
+    // 3. Llamar al planificador largo plazo
+    sem_post(&sem_procesos_new);
 }
 
 //Solo uso esta funcion xq la codeaste vos fran sino solo uso lo de if(pcb_encontrado) y listo perobueno, chat dijo q servía asi q fue.
@@ -467,4 +473,89 @@ void cambiar_estado(t_pcb* pcb, estado_proceso_t estado_viejo, estado_proceso_t 
 }
 */
 
+// Función para loggear las métricas de estado de un proceso
+void loggear_metricas_estado(t_pcb* pcb) {
+    if (pcb == NULL) {
+        log_error(logger, "PCB es NULL, no se pueden mostrar métricas");
+        return;
+    }
 
+    // Nombres de los estados para el log
+    char* nombres_estados[] = {
+        "NEW",           // 0
+        "READY",         // 1
+        "EXEC",          // 2
+        "BLOCKED",       // 3
+        "SUSP_READY",    // 4
+        "SUSP_BLOCKED",  // 5
+        "EXIT"           // 6
+    };
+
+    // Buffer para construir el mensaje
+    char mensaje[1024];
+    char temp[128];
+    
+    // Empezar el mensaje
+    snprintf(mensaje, sizeof(mensaje), "## (%d) - Métricas de estado: ", pcb->pid);
+    
+    // Recorrer todos los estados y agregar solo los que tienen datos
+    bool primero = true;
+    for (int i = 0; i < 7; i++) {
+        if (pcb->cantidad_veces_en_estado[i] > 0) {
+            if (!primero) {
+                strcat(mensaje, ", ");
+            }
+            
+            snprintf(temp, sizeof(temp), "%s (%d) (%d)", 
+                     nombres_estados[i], 
+                     pcb->cantidad_veces_en_estado[i], 
+                     pcb->tiempo_en_milisegundos[i]);
+            
+            strcat(mensaje, temp);
+            primero = false;
+        }
+    }
+    
+    log_info(logger, "%s", mensaje);
+}
+
+// Función auxiliar para actualizar el tiempo en un estado cuando cambia
+void actualizar_tiempo_estado(t_pcb* pcb, estado_proceso_t estado_actual) {
+    if (pcb == NULL) return;
+    
+    int timestamp_actual = timestamp_milisegundos();
+    
+    // Si ya tenía un timestamp de inicio para este estado, calculamos el tiempo transcurrido
+    if (pcb->tiempo_inicio_exec != 0 && estado_actual == ESTADO_EXEC) {
+        int tiempo_transcurrido = timestamp_actual - pcb->tiempo_inicio_exec;
+        pcb->tiempo_en_milisegundos[estado_actual] += tiempo_transcurrido;
+    }
+    
+    // Para otros estados, tendriamos que mantener un timestamp de inicio para cada estado
+    
+}
+
+// Función para cambiar de estado y registrar métricas
+void cambiar_estado_con_metricas(t_pcb* pcb, estado_proceso_t nuevo_estado) {
+    if (pcb == NULL) return;
+    
+    estado_proceso_t estado_anterior = pcb->estado;
+    int timestamp_actual = timestamp_milisegundos();
+    
+    // Actualizar tiempo en el estado anterior
+    actualizar_tiempo_estado(pcb, estado_anterior);
+    
+    // Cambiar al nuevo estado
+    pcb->estado = nuevo_estado;
+    pcb->cantidad_veces_en_estado[nuevo_estado]++;
+    
+    // Si es EXEC, guardar el timestamp de inicio
+    if (nuevo_estado == ESTADO_EXEC) {
+        pcb->tiempo_inicio_exec = timestamp_actual;
+    }
+    
+    // Actualizar en la lista global
+    actualizar_pcb_en_lista_global(pcb);
+    
+    log_info(logger, "## (%d) cambió de estado %d a %d", pcb->pid, estado_anterior, nuevo_estado);
+}

@@ -45,6 +45,9 @@ t_pcb* recibir_pcb(int socket, t_log* logger);
 t_pcb* buscar_pcb_por_pid(int pid_buscado);
 void actualizar_pcb_en_lista_global(t_pcb* pcb_actualizado);
 void destruir_pcb(t_pcb* pcb);
+void loggear_metricas_estado(t_pcb* pcb);
+void actualizar_tiempo_estado(t_pcb* pcb, estado_proceso_t estado_actual);
+void cambiar_estado_con_metricas(t_pcb* pcb, estado_proceso_t nuevo_estado);
 
 // Iniciar Planificadores
 void iniciar_planificadores();
