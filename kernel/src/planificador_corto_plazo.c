@@ -111,8 +111,6 @@ void* planificador_corto_plazo(void* args) {
         // pcb_en_ejecucion->tiempo_inicio_exec = timestamp_milisegundos();
 
         cambiar_estado_con_metricas(pcb_en_ejecucion, ESTADO_EXEC);
-        
-        actualizar_pcb_en_lista_global(pcb_en_ejecucion);
 
         log_info(logger, "[PCP] Ejecutando proceso PID=%d en CPU=%s", pcb_en_ejecucion->pid, cpu_destino->id_cpu);
 

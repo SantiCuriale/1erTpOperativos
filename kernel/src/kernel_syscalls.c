@@ -156,6 +156,12 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
         return;
     }
 
+        // Si viene con otro estado, corregirlo
+    if (pcb->estado != ESTADO_EXEC) {
+        log_warning(logger, "## (%d) PCB vino con estado %d, debería ser EXEC (2)", pcb->pid, pcb->estado);
+        pcb->estado = ESTADO_EXEC; // Corregir el estado
+    }
+
     // 3. Buscar el PCB y moverlo a BLOCKED
     cambiar_estado_con_metricas(pcb, ESTADO_BLOCKED);
     pcb->tiempo_io_pendiente = instruccion.tiempo;

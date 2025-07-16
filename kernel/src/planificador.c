@@ -482,6 +482,11 @@ void loggear_metricas_estado(t_pcb* pcb) {
         return;
     }
 
+        // Actualizar tiempo del estado actual antes de mostrar métricas
+    if (pcb->estado != ESTADO_EXIT) {
+        actualizar_tiempo_estado(pcb, pcb->estado);
+    }
+
     // Nombres de los estados para el log
     char* nombres_estados[] = {
         "NEW",           // 0
@@ -530,7 +535,10 @@ void actualizar_tiempo_estado(t_pcb* pcb, estado_proceso_t estado_actual) {
     // Si tenemos un timestamp de entrada para este estado, calculamos el tiempo transcurrido
     if (pcb->timestamp_entrada_estado[estado_actual] != 0) {
         int tiempo_transcurrido = timestamp_actual - pcb->timestamp_entrada_estado[estado_actual];
-        pcb->tiempo_en_milisegundos[estado_actual] += tiempo_transcurrido;
+         
+         if (tiempo_transcurrido > 0) {
+            pcb->tiempo_en_milisegundos[estado_actual] += tiempo_transcurrido;
+        }
         
         // Resetear el timestamp de entrada ya que terminó este período
         pcb->timestamp_entrada_estado[estado_actual] = 0;
@@ -551,7 +559,9 @@ void cambiar_estado_con_metricas(t_pcb* pcb, estado_proceso_t nuevo_estado) {
     int timestamp_actual = timestamp_milisegundos();
     
     // Actualizar tiempo en el estado anterior (finalizar el período)
-    actualizar_tiempo_estado(pcb, estado_anterior);
+        if (estado_anterior >= 0 && estado_anterior < 7) {
+        actualizar_tiempo_estado(pcb, estado_anterior);
+    }
     
     // Cambiar al nuevo estado
     pcb->estado = nuevo_estado;
