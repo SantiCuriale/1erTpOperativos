@@ -53,7 +53,7 @@ void ejecutar_dump_memory(t_log* logger, int cantidad, t_pcb* pcb, int socket_ke
 void ejecutar_init_proc(t_instruc_init_proc proc, int socket_kernel, t_log* logger, t_pcb* pcb);
 
 // Funcion en duda
-void escribir_en_memoria_fisica(int pid, int pagina, void* datos, int socket_memoria, t_log* logger);
+void escribir_pagina_completa(int pid, int pagina, void* datos, int socket_memoria, t_log* logger);
 
 
 

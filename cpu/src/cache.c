@@ -40,7 +40,6 @@ void* leer_de_cache(int pid, int pagina, bool* hit) {
     t_entrada_cache* entrada = buscar_entrada_cache(pid, pagina);
     if (entrada) {
         entrada->uso = true;
-        entrada->modificado = true;
         *hit = true;
         return entrada->contenido;
     }
@@ -76,7 +75,7 @@ void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger, int sock
 
         if (a_reemplazar->modificado) {
             
-            escribir_en_memoria_fisica(a_reemplazar->pid, a_reemplazar->pagina * TAM_PAGINA, a_reemplazar->contenido, socket_memoria, logger);
+            escribir_pagina_completa(a_reemplazar->pid, a_reemplazar->pagina * TAM_PAGINA, a_reemplazar->contenido, socket_memoria, logger);
         
         }
 
@@ -133,7 +132,7 @@ void limpiar_cache_de_proceso(int pid, t_log* logger, int socket_memoria){
     for (int i = 0; i < size; i++) {
         t_entrada_cache* e = list_get(cache, i);
         if (e->pid == pid && e->modificado) {
-            escribir_en_memoria_fisica(e->pid, e->pagina, e->contenido, socket_memoria, logger);
+            escribir_pagina_completa(e->pid, e->pagina, e->contenido, socket_memoria, logger);
         }
     }
 

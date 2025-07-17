@@ -457,7 +457,6 @@ int recibir_marco(int socket_memoria) {
     return recibir_instruccion_con_int(socket_memoria);
 }
 
-
 void handshake_de_cpu_memoria(int socket_memoria, t_log* logger){
     int op = HANDSHAKE_CPU;
     send(socket_memoria, &op, sizeof(int), 0);
@@ -497,7 +496,7 @@ void handshake_de_cpu_kernel(int socket_cliente, t_log* logger, char* identifica
 	eliminar_paquete(paquete);
 }
 
-void escribir_en_memoria_fisica(int pid, int pagina, void* datos, int socket_memoria, t_log* logger) {
+void escribir_pagina_completa(int pid, int pagina, void* datos, int socket_memoria, t_log* logger) {
     int direccion_logica = pagina * TAM_PAGINA;
 
     int direccion_fisica = mmu_traduccion(direccion_logica, logger, &(t_pcb){ .pid = pid }, socket_memoria);
@@ -510,15 +509,13 @@ void escribir_en_memoria_fisica(int pid, int pagina, void* datos, int socket_mem
     int offset = 0;
     memcpy(buffer + offset, &pid, sizeof(int));
     offset += sizeof(int);
-
     memcpy(buffer + offset, &direccion_fisica, sizeof(int));
     offset += sizeof(int);
-
     memcpy(buffer + offset, datos, size_datos);
 
     // Armar paquete
     t_paquete* paquete = malloc(sizeof(t_paquete));
-    paquete->codigo_operacion = WRITE;
+    paquete->codigo_operacion = ESCRIBIR_PAGINA_COMPLETA;
     paquete->buffer = malloc(sizeof(t_buffer));
     paquete->buffer->stream = buffer;
     paquete->buffer->size = payload_size;

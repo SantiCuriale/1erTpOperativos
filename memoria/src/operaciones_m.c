@@ -298,6 +298,35 @@ void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
     log_info(logger, "Página completa enviada: PID=%d, Página=%d, Marco=%d", pid, nro_pagina, pagina->marco);
 }
 
+void manejar_escribir_pagina_completa(int socket_cliente, t_log* logger) {
+    int size;
+    void* buffer = recibir_buffer(&size, socket_cliente);
+
+    int direccion_fisica;
+    int pid;
+    memcpy(&pid, buffer, sizeof(int));
+    memcpy(&direccion_fisica, buffer + sizeof(int), sizeof(int));
+    void* datos = buffer + sizeof(int) * 2;
+
+    if (direccion_fisica + tam_pagina > tam_memoria) {
+        log_error(logger, "WRITE página completa fuera de rango");
+        free(buffer);
+        return;
+    }
+
+    pthread_mutex_lock(&mutex_memoria_usuario);
+    memcpy(memoria_usuario + direccion_fisica, datos, tam_pagina);
+    pthread_mutex_unlock(&mutex_memoria_usuario);
+
+    log_info(logger, "[WRITE_PAGINA] Dirección: %d", direccion_fisica);
+
+    int op = RESPUESTA_OK;
+    send(socket_cliente, &op, sizeof(int), 0);
+
+    free(buffer);
+}
+
+
 // Solo sincronizado swap mutex(memoria) definido en suspender_proceso_protegido
 void suspender_proceso(int socket_cliente, t_log* logger) {
     int size;
@@ -312,8 +341,10 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
         return;
     }
 
-    //pthread_mutex_lock(&mutex_swap);
-    FILE* swap = fopen(path_swap, "ab+");  // modo binario append + read
+    char ruta_completa[256];
+    snprintf(ruta_completa, sizeof(ruta_completa), "%sswapfile.bin", path_swap);
+
+    FILE* swap = fopen(ruta_completa, "ab+");   // modo binario append + read
     if (!swap) {
         log_error(logger, "No se puede abrir el archivo SWAP en %s", path_swap);
         //pthread_mutex_unlock(&mutex_swap);
@@ -486,7 +517,6 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
 
     list_destroy(entradas_a_eliminar);
     free(pagina_datos);
-
     fclose(swap);
     //pthread_mutex_unlock(&mutex_swap);
 
@@ -495,7 +525,7 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
 
     int cod_op;
     if (restauradas > 0) {
-        cod_op = OK;
+        cod_op = RESPUESTA_OK;
     } else {
         log_warning(logger, "No se restauraron páginas para el PID %d", pid);
         cod_op = ERROR_SIN_ESPACIO;
@@ -717,7 +747,6 @@ t_proceso* buscar_proceso(int pid) {
     pthread_mutex_unlock(&mutex_lista_procesos);
     return resultado;
 }
-
 
 t_pagina* obtener_pagina(t_proceso* proceso, int nro_pagina) {
     //pthread_mutex_lock(&mutex_memoria);

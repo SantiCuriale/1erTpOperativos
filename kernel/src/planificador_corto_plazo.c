@@ -45,7 +45,6 @@ extern sem_t sem_procesos_susp_ready;
 // Proceso actualmente en ejecución
 t_pcb* pcb_en_ejecucion = NULL;
 
-
 void* planificador_corto_plazo(void* args) {
     log_info(logger, "buenas soy el planificador a corto plazo");
     while (1) {
