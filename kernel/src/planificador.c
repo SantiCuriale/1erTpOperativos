@@ -186,8 +186,8 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
 
      inicializar_metricas_pcb(pcb);
 
-    memset(pcb->cantidad_veces_en_estado, 0, sizeof(pcb->cantidad_veces_en_estado));
-    memset(pcb->tiempo_en_milisegundos, 0, sizeof(pcb->tiempo_en_milisegundos));
+    // memset(pcb->cantidad_veces_en_estado, 0, sizeof(pcb->cantidad_veces_en_estado));
+    // memset(pcb->tiempo_en_milisegundos, 0, sizeof(pcb->tiempo_en_milisegundos));
 
     pcb->cantidad_veces_en_estado[ESTADO_NEW]++;
     
@@ -462,18 +462,7 @@ void actualizar_pcb_en_lista_global(t_pcb* pcb_actualizado) {
 }
 
 
-//FUNCION PARA PROBAR SI SIRVE QUE ES CAMBIAR DE ESTADO (VEAMOS QUE ONDA)
-/*
-void cambiar_estado(t_pcb* pcb, estado_proceso_t estado_viejo, estado_proceso_t estado_nuevo) {
-    int ahora = obtener_timestamp_actual_ms();
-    int duracion = ahora - pcb->timestamp_entrada_estado[estado_viejo];
 
-    registrar_tiempo_en_estado(pcb, estado_viejo, duracion);
-    registrar_transicion_estado(pcb, estado_nuevo);
-    pcb->timestamp_entrada_estado[estado_nuevo] = ahora;
-    pcb->estado = estado_nuevo;
-}
-*/
 
 // Función para loggear las métricas de estado de un proceso
 void loggear_metricas_estado(t_pcb* pcb) {
@@ -547,6 +536,9 @@ void actualizar_tiempo_estado(t_pcb* pcb, estado_proceso_t estado_actual) {
                  pcb->pid, estado_actual, tiempo_transcurrido, 
                  pcb->tiempo_en_milisegundos[estado_actual]);
     }
+
+        // Resetear el timestamp de entrada ya que terminó este período
+        pcb->timestamp_entrada_estado[estado_actual] = 0;
     
     pcb->timestamp_ultima_actualizacion = timestamp_actual;
 }

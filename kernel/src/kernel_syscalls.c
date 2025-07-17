@@ -144,30 +144,24 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
     log_info(logger, "Kernel: Recibí syscall IO - Dispositivo: %s, Tiempo: %d", instruccion.dispositivo, instruccion.tiempo);
 
     pthread_mutex_lock(&mutex_io);
-    t_dispositivo_io* disp = dictionary_get(dispositivos_io, instruccion.dispositivo);
 
-    if (disp == NULL) {
-        
+    t_list* lista_instancias = dictionary_get(dispositivos_io, instruccion.dispositivo);
+    if (lista_instancias == NULL) {
         pthread_mutex_unlock(&mutex_io);
-
         log_error(logger, "Dispositivo %s no encontrado. PID %d → EXIT", instruccion.dispositivo, pcb->pid);
-        
         finalizar_proceso(pcb);
         return;
     }
 
-        // Si viene con otro estado, corregirlo
-    if (pcb->estado != ESTADO_EXEC) {
-        log_warning(logger, "## (%d) PCB vino con estado %d, debería ser EXEC (2)", pcb->pid, pcb->estado);
-        pcb->estado = ESTADO_EXEC; // Corregir el estado
-    }
-
-    // 3. Buscar el PCB y moverlo a BLOCKED
-    cambiar_estado_con_metricas(pcb, ESTADO_BLOCKED);
+    // Bloquear proceso y agregar a cola de bloqueados de todas las instancias (elegiremos luego)
+    pcb->estado = ESTADO_BLOCKED;
+    pcb->cantidad_veces_en_estado[ESTADO_BLOCKED]++;
     pcb->tiempo_io_pendiente = instruccion.tiempo;
-    queue_push(disp->cola_bloqueados, pcb);
-
     actualizar_pcb_en_lista_global(pcb);
+
+    // Agregar a la cola de bloqueados de una instancia cualquiera (todas comparten la misma)
+    t_dispositivo_io* primera = list_get(lista_instancias, 0);
+    queue_push(primera->cola_bloqueados, pcb);
 
     pthread_t hilo_timer;
     pthread_create(&hilo_timer, NULL, temporizador_suspension, (void*)pcb);
@@ -175,18 +169,22 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
 
     log_info(logger, "## (%d) - Bloqueado por IO: %s", pcb->pid, instruccion.dispositivo);
 
-    // 4. Si el dispositivo está libre, enviar la solicitud al módulo IO
-    if (!disp->ocupado) {
-        t_pcb* siguiente = queue_pop(disp->cola_bloqueados);
+    // Buscar instancia libre
+    for (int i = 0; i < list_size(lista_instancias); i++) {
+        t_dispositivo_io* instancia = list_get(lista_instancias, i);
 
-        t_peticion_io peticion;
-        peticion.pid = siguiente->pid;
-        peticion.tiempo_io = siguiente->tiempo_io_pendiente;
+        if (!instancia->ocupado && !queue_is_empty(instancia->cola_bloqueados)) {
+            t_pcb* siguiente = queue_pop(instancia->cola_bloqueados);
 
-        enviar_peticion_IO(&peticion, disp->socket);
-        disp->ocupado = true;
+            t_peticion_io peticion;
+            peticion.pid = siguiente->pid;
+            peticion.tiempo_io = siguiente->tiempo_io_pendiente;
 
-        log_info(logger, "Kernel → IO %s: PID %d ejecutando IO (%d ms)", instruccion.dispositivo, peticion.pid, peticion.tiempo_io);
+            enviar_peticion_IO(&peticion, instancia->socket);
+            instancia->ocupado = true;
+
+            log_info(logger, "Kernel → IO %s (instancia %d): PID %d ejecutando IO (%d ms)",instruccion.dispositivo, i, peticion.pid, peticion.tiempo_io);
+        }
     }
 
     pthread_mutex_unlock(&mutex_io);

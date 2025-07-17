@@ -51,7 +51,7 @@ void* planificador_largo_plazo(void* args) {
     while (1) {
         // 2. Prioridad a procesos en cola SUSP_READY antes que NEW
         if (!queue_is_empty(cola_susp_ready)) {
-            log_info(logger, "wacho hay un proceso en suspended ready WTF");
+            log_info(logger, "Se prioriza antes el que esta en SUSP READY");
 
             sem_wait(&sem_procesos_susp_ready);
             pthread_mutex_lock(&mutex_susp_ready);
