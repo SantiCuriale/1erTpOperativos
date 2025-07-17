@@ -36,6 +36,8 @@ t_queue* cola_susp_ready;
 t_queue* cola_susp_blocked;
 
 t_list* lista_global_procesos;
+extern t_list* procesos_en_ejecucion; // clave: string con el pid
+
 
 // Mutex
 pthread_mutex_t mutex_new = PTHREAD_MUTEX_INITIALIZER;
@@ -49,13 +51,12 @@ pthread_mutex_t mutex_procesos = PTHREAD_MUTEX_INITIALIZER;
 sem_t sem_procesos_new;
 sem_t sem_procesos_ready;
 sem_t sem_procesos_susp_ready;
+sem_t sem_desalojo;
 
 extern pthread_mutex_t mutex_cpus;
 
 int next_pid = 0;
 
-// Proceso actualmente en ejecución
-extern t_pcb* pcb_en_ejecucion;
 
 void finalizar_proceso(t_pcb* pcb) {
      if (pcb == NULL) return;
@@ -289,12 +290,6 @@ t_pcb* buscar_pcb_por_pid(int pid_buscado) {
     pthread_mutex_unlock(&mutex_procesos);
     log_info(logger, "No encontre PCB");
     return NULL; // no encontrado
-}
-
-void enviar_interrupcion_cpu(int socket_interrupt) {
-    int op = DESALOJO;
-    send(socket_interrupt, &op, sizeof(int), 0);
-    log_info(logger, "[KERNEL → CPU] Interrupción enviada por SRT");
 }
 
 int timestamp_milisegundos(){
@@ -585,3 +580,81 @@ void inicializar_metricas_pcb(t_pcb* pcb) {
     pcb->timestamp_entrada_estado[ESTADO_NEW] = timestamp_actual;
     pcb->cantidad_veces_en_estado[ESTADO_NEW] = 1;
 }
+
+void registrar_ejecucion(t_pcb* pcb, int socket_dispatch, int socket_interrupt) {
+    t_ejecucion* ejecucion = malloc(sizeof(t_ejecucion));
+    ejecucion->pcb = pcb;
+    ejecucion->socket_dispatch = socket_dispatch;
+    ejecucion->socket_interrupt = socket_interrupt;
+
+    list_add(procesos_en_ejecucion, ejecucion);
+}
+
+t_ejecucion* obtener_ejecucion_por_pid(int pid) {
+    bool _match(void* elem) {
+        t_ejecucion* ejec = (t_ejecucion*)elem;
+        return ejec->pcb->pid == pid;
+    }
+    return list_find(procesos_en_ejecucion, _match);
+}
+
+void finalizar_ejecucion(int pid) {
+    bool _match(void* elem) {
+        t_ejecucion* ejec = (t_ejecucion*)elem;
+        return ejec->pcb->pid == pid;
+    }
+
+    t_ejecucion* ejec = list_remove_by_condition(procesos_en_ejecucion, _match);
+    if (ejec != NULL) {
+        // OJO: no liberar la PCB si se sigue usando
+        free(ejec);
+    }
+}
+
+void destruir_procesos_en_ejecucion() {
+    void _destroy(void* elem) {
+        t_ejecucion* ejec = (t_ejecucion*)elem;
+        free(ejec);
+    }
+    list_destroy_and_destroy_elements(procesos_en_ejecucion, _destroy);
+}
+
+t_ejecucion* obtener_ejecucion_por_socket_dispatch(int socket_dispatch) {
+    bool _match(void* elem) {
+        t_ejecucion* ejec = (t_ejecucion*)elem;
+        return ejec->socket_dispatch == socket_dispatch;
+    }
+    return list_find(procesos_en_ejecucion, _match);
+}
+
+t_pcb* obtener_pcb_con_mayor_estimacion() {
+    if (list_is_empty(procesos_en_ejecucion)) return NULL;
+
+    t_ejecucion* max = list_get(procesos_en_ejecucion, 0);
+
+    for (int i = 1; i < list_size(procesos_en_ejecucion); i++) {
+        t_ejecucion* actual = list_get(procesos_en_ejecucion, i);
+        if (actual->pcb->estimacion_rafaga > max->pcb->estimacion_rafaga) {
+            max = actual;
+        }
+    }
+
+    return max->pcb;
+}
+
+
+void enviar_interrupcion_a_cpu_de_pid(int pid) {
+    t_ejecucion* ejec = obtener_ejecucion_por_pid(pid);
+
+    if (ejec == NULL) {
+        log_error(logger, "[INTERRUPT] No se encontró ejecución activa para el PID=%d", pid);
+        return;
+    }
+
+    int op = DESALOJO;
+    int socket_interrupt = ejec->socket_interrupt;
+
+    log_info(logger, "[INTERRUPT] Enviando señal de interrupción al PID=%d (socket_interrupt=%d)", pid, socket_interrupt);
+    send(socket_interrupt, &op, sizeof(int), 0);
+}
+

@@ -24,6 +24,7 @@ extern pthread_mutex_t mutex_susp_blocked;
 extern pthread_mutex_t mutex_exit;
 extern sem_t sem_procesos_ready;
 extern sem_t sem_procesos_susp_ready;
+extern sem_t sem_desalojo;
 extern t_list* cola_new;
 extern t_list* lista_ready;
 extern t_queue* cola_susp_ready;
@@ -33,7 +34,6 @@ extern char* algoritmo_planificacion;
 extern float alfa;
 extern int estimacion_inicial;
 
-extern t_pcb* pcb_en_ejecucion;
 
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt){
     pthread_t hilo_io, hilo_dispatch, hilo_interrupt;
@@ -101,76 +101,103 @@ void* atender_cpu_dispatch(void* arg){
             case DEVOLVER_CONTEXTO: {
                 log_info(logger, "[DISPATCH] Recibí DEVOLVER_CONTEXTO");
                 
-                if (pcb_en_ejecucion != NULL) {
-                    log_warning(logger, "Ya hay una PCB en ejecución. ¿No se liberó antes?");
-                    free(pcb_en_ejecucion);
+                t_pcb* pcb_recibida = recibir_pcb(socket_dispatch, logger);
+
+                t_ejecucion* ejec = obtener_ejecucion_por_pid(pcb_recibida->pid);
+
+                if (ejec != NULL) {
+                    log_warning(logger, "[DISPATCH] No encontré la ejecución del PID=%d", pcb_recibida->pid);
+                    break;
                 }
-                
-                pcb_en_ejecucion = recibir_pcb(socket_dispatch, logger);    
-                t_pcb* pcb_aux = buscar_pcb_por_pid(pcb_en_ejecucion->pid);
-                
-                pcb_en_ejecucion->tiempo_inicio_exec = pcb_aux->tiempo_inicio_exec;
+
+                t_pcb* pcb_aux = buscar_pcb_por_pid(pcb_recibida->pid);
+                pcb_recibida->tiempo_inicio_exec = pcb_aux->tiempo_inicio_exec;
                 
                 int fin = timestamp_milisegundos();
-                int rafaga_real = fin - pcb_en_ejecucion->tiempo_inicio_exec;
+                int rafaga_real = fin - pcb_recibida->tiempo_inicio_exec;
                 float nueva_estimacion = alfa * rafaga_real + (1 - alfa) * pcb_aux->estimacion_rafaga;
                 
-                pcb_en_ejecucion->estimacion_rafaga = nueva_estimacion;
+                pcb_recibida->estimacion_rafaga = nueva_estimacion;
                 
-                log_info(logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_en_ejecucion->pid, rafaga_real, nueva_estimacion);
+                log_info(logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_recibida->pid, rafaga_real, nueva_estimacion);
 
-                actualizar_pcb_en_lista_global(pcb_en_ejecucion);
+                actualizar_pcb_en_lista_global(pcb_recibida);
                 
                 break;
             }
 
             case DESALOJO:{
-                if(pcb_en_ejecucion == NULL){
+                t_ejecucion* ejec = obtener_ejecucion_por_socket_dispatch(socket_dispatch);
+                
+                if(ejec == NULL){
                     log_error(logger, "[DISPATCH] No hay PCB para desalojar");
                     break;
                 }
 
+                t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
+
+                
                 log_info(logger, "## (%d) - Desalojo por algoritmo SJF/SRT", pcb_en_ejecucion->pid);
 
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb_en_ejecucion);
                 pthread_mutex_unlock(&mutex_ready);
+                sem_post(&sem_desalojo);
                 sem_post(&sem_procesos_ready);
                 
                 marcar_cpu_libre_por_socket(socket_dispatch);
-                pcb_en_ejecucion = NULL;
                 break;
             }
             
             case IO: {
-                if(pcb_en_ejecucion == NULL){
+                t_ejecucion* ejec = obtener_ejecucion_por_socket_dispatch(socket_dispatch);
+
+                if(ejec == NULL){
                     log_error(logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
                     break;
                 }
 
+                t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
+
                 t_instruc_io inst = recibir_instruct_io(socket_dispatch);
                 syscall_io(inst, logger, pcb_en_ejecucion); 
 
-                //MARCAR CPU Libre
+                finalizar_ejecucion(pcb_en_ejecucion->pid);
                 marcar_cpu_libre_por_socket(socket_dispatch);
-                pcb_en_ejecucion = NULL;
                 break;
             }
 
             case EXIT: {
+                t_ejecucion* ejec = obtener_ejecucion_por_socket_dispatch(socket_dispatch);
+
+                if(ejec == NULL){
+                    log_error(logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
+                    break;
+                }
+
+                t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
+                
                 syscall_exit(pcb_en_ejecucion);
 
+                finalizar_ejecucion(pcb_en_ejecucion->pid);
                 marcar_cpu_libre_por_socket(socket_dispatch);
-                
-                pcb_en_ejecucion = NULL;
-                
                 break;
             }
             
             case DUMP_MEMORY: {
+                t_ejecucion* ejec = obtener_ejecucion_por_socket_dispatch(socket_dispatch);
+
+                if(ejec == NULL){
+                    log_error(logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
+                    break;
+                }
+
+                t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
+
                 syscall_dump_memory(pcb_en_ejecucion);
+                
+                finalizar_ejecucion(pcb_en_ejecucion->pid);
                 marcar_cpu_libre_por_socket(socket_dispatch);
-                pcb_en_ejecucion = NULL;
                 break;
             }
             
@@ -178,7 +205,6 @@ void* atender_cpu_dispatch(void* arg){
                 t_instruc_init_proc init_proces = recibir_instruc_init_proc(socket_dispatch);
                 
                 syscall_init_proc(init_proces.archivo_pseudo, init_proces.tamanio);
-                
 
                 break;
             }

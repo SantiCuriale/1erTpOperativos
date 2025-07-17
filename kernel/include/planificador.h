@@ -37,6 +37,12 @@ typedef struct {
     int tiempo_io_pendiente;
 } t_pcb;
 
+typedef struct {
+    t_pcb* pcb;
+    int socket_dispatch;
+    int socket_interrupt;
+} t_ejecucion;
+
 
 // === FUNCIONES ===
 // Funciones PCB
@@ -66,7 +72,6 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo);
 void crear_proceso_con_pseudocodigo(char* path, int tamanio);
 
 // Conexión con otro módulo
-void enviar_interrupcion_cpu();
 void avisar_suspension_a_memoria(t_pcb* pcb);
 void avisar_desuspension_a_memoria(t_pcb* pcb, int socket_memoria);
 void finalizar_proceso(t_pcb* pcb);
@@ -77,6 +82,13 @@ t_cpu_conectada* seleccionar_cpu_libre();
 void marcar_cpu_libre(char* id_cpu);
 void marcar_cpu_libre_por_socket(int socket_dispatch);
 
-
+// Que grande Fran
+void destruir_procesos_en_ejecucion();
+void finalizar_ejecucion(int pid);
+t_ejecucion* obtener_ejecucion_por_pid(int pid);
+void registrar_ejecucion(t_pcb* pcb, int socket_dispatch, int socket_interrupt);
+t_ejecucion* obtener_ejecucion_por_socket_dispatch(int socket_dispatch);
+void enviar_interrupcion_a_cpu_de_pid(int pid);
+t_pcb* obtener_pcb_con_mayor_estimacion();
 
 #endif // PLANIFICADOR_H

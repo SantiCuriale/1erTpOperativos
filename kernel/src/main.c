@@ -18,6 +18,7 @@ int tiempo_suspension;
 int puerto_memoria;
 char* ip_memoria;
 t_list* lista_cpus = NULL;
+t_list* procesos_en_ejecucion; // clave: string con el pid
 extern t_dictionary* dispositivos_io;
 extern t_list* lista_global_procesos;
 int puerto_io;
@@ -104,5 +105,6 @@ void cargar_configuracion(t_config* config){
 void inicializar_estructuras_globales(){
     lista_cpus = list_create();
     dispositivos_io = dictionary_create();
+    procesos_en_ejecucion = list_create();
     lista_global_procesos = list_create();
 }

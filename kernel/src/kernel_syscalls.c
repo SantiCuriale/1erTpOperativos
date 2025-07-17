@@ -22,6 +22,7 @@ extern char* ip_memoria;
 
 extern int next_pid;
 
+extern t_list* procesos_en_ejecucion; 
 extern t_dictionary* dispositivos_io;
 extern pthread_mutex_t mutex_io;
 extern pthread_mutex_t mutex_exit;
@@ -154,10 +155,8 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
     }
 
     // Bloquear proceso y agregar a cola de bloqueados de todas las instancias (elegiremos luego)
-    pcb->estado = ESTADO_BLOCKED;
-    pcb->cantidad_veces_en_estado[ESTADO_BLOCKED]++;
+    cambiar_estado_con_metricas(pcb, ESTADO_BLOCKED);
     pcb->tiempo_io_pendiente = instruccion.tiempo;
-    actualizar_pcb_en_lista_global(pcb);
 
     // Agregar a la cola de bloqueados de una instancia cualquiera (todas comparten la misma)
     t_dispositivo_io* primera = list_get(lista_instancias, 0);
