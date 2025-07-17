@@ -318,9 +318,13 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
         t_paquete* pedir_pagina = malloc(sizeof(t_paquete));
         pedir_pagina->codigo_operacion = LEER_PAGINA_COMPLETA;
         pedir_pagina->buffer = malloc(sizeof(t_buffer));
-        pedir_pagina->buffer->size = sizeof(int); // dirección física base
-        pedir_pagina->buffer->stream = malloc(sizeof(int));
-        memcpy(pedir_pagina->buffer->stream, &direccion_fisica_base, sizeof(int));
+        pedir_pagina->buffer->size = sizeof(int) * 2;
+        pedir_pagina->buffer->stream = malloc(sizeof(int) * 2);
+        int offset = 0;
+        memcpy(pedir_pagina->buffer->stream + offset, &pcb->pid, sizeof(int));
+        offset += sizeof(int);
+        memcpy(pedir_pagina->buffer->stream + offset, &direccion_fisica_base, sizeof(int));
+
 
         void* serializado = serializar_paquete(pedir_pagina, sizeof(int)*3);
         send(socket_memoria, serializado, sizeof(int)*3, 0);
@@ -328,12 +332,21 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
         free(serializado);
         eliminar_paquete(pedir_pagina);
 
-        int size_pagina;
-        void* pagina_completa = recibir_buffer(&size_pagina, socket_memoria);
+        int cod_op;
+        cod_op = recibir_operacion(socket_memoria, logger);
+        if(cod_op == LEER_PAGINA_COMPLETA){
+            int size_pagina;
+            void* pagina_completa = recibir_buffer(&size_pagina, socket_memoria);
+            
+            escribir_en_cache(pcb->pid, numero_pagina, pagina_completa, logger, socket_memoria);
+            
+            log_info(logger, "leí la pagina y la escribi en cache (para que no se pero bueno)");
 
-        escribir_en_cache(pcb->pid, numero_pagina, pagina_completa, logger, socket_memoria);
+            free(pagina_completa);
+            
+        }
+        
 
-        free(pagina_completa);
     }
     
     free(a_enviar);

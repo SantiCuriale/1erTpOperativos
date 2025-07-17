@@ -260,17 +260,14 @@ void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
 
-    int pid, nro_pagina;
+    int pid, direccion_fisica;
     memcpy(&pid, buffer, sizeof(int));
-    memcpy(&nro_pagina, buffer + sizeof(int), sizeof(int));
+    memcpy(&direccion_fisica, buffer + sizeof(int), sizeof(int));
     free(buffer);
 
-    log_info(logger, "## PID: %d - Leer página completa %d", pid, nro_pagina);
+    log_info(logger, "## PID: %d - Leer página completa desde dirección física: %d", pid, direccion_fisica);
 
-    
-    
     t_proceso* proceso = buscar_proceso(pid);
-    
 
     if (!proceso) {
         log_error(logger, "PID %d no encontrado en manejar_leer_pagina_completa", pid);
@@ -278,24 +275,23 @@ void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
         send(socket_cliente, &error, sizeof(uint8_t), 0);
         return;
     }
-
     
-    
-    t_pagina* pagina = obtener_pagina(proceso, nro_pagina);
+    // t_pagina* pagina = obtener_pagina(proceso, nro_pagina);
 
-    // Validación si página existe y está presente
-    if (!pagina || !pagina->presente) {
-        log_warning(logger, "Página %d del PID %d no está en memoria", nro_pagina, pid);
-        uint8_t error = ERROR_DIRECCION_INVALIDA;
-        send(socket_cliente, &error, sizeof(uint8_t), 0);
-        return;
-    }
+    // // Validación si página existe y está presente
+    // if (!pagina || !pagina->presente) {
+    //     log_warning(logger, "Página %d del PID %d no está en memoria", nro_pagina, pid);
+    //     uint8_t error = ERROR_DIRECCION_INVALIDA;
+    //     send(socket_cliente, &error, sizeof(uint8_t), 0);
+    //     return;
+    // }
+    
     //pthread_mutex_lock(&mutex_memoria);
-    void* datos = memoria_usuario + pagina->marco * tam_pagina;
+    void* datos = memoria_usuario + direccion_fisica;
     //pthread_mutex_unlock(&mutex_memoria);
 
     enviar_pagina_completa(datos, tam_pagina, socket_cliente);
-    log_info(logger, "Página completa enviada: PID=%d, Página=%d, Marco=%d", pid, nro_pagina, pagina->marco);
+    log_info(logger, "Página completa enviada - PID: %d - Dirección Física: %d", pid, direccion_fisica);
 }
 
 void manejar_escribir_pagina_completa(int socket_cliente, t_log* logger) {

@@ -659,18 +659,20 @@ t_fin_io recibir_fin_io(int socket) {
 void enviar_pagina_completa(void* pagina, int tam_pagina, int socket_destino) {
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = LEER_PAGINA_COMPLETA;
+
     paquete->buffer = malloc(sizeof(t_buffer));
     paquete->buffer->size = tam_pagina;
     paquete->buffer->stream = malloc(tam_pagina);
     memcpy(paquete->buffer->stream, pagina, tam_pagina);
 
-    int total = sizeof(int) * 2 + tam_pagina;
+    int total = sizeof(int) + sizeof(int) + tam_pagina; // op_code + size + stream
     void* serializado = serializar_paquete(paquete, total);
     send(socket_destino, serializado, total, 0);
 
     free(serializado);
     eliminar_paquete(paquete);
 }
+
 
 
 void enviar_respuesta_tabla_o_marco(int id, int socket) {

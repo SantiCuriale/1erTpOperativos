@@ -102,6 +102,7 @@ void* atender_cliente(void* args) {
 
             case ESCRIBIR_PAGINA_COMPLETA: {
                 manejar_escribir_pagina_completa(socket_cliente, logger);
+                break;
             }
 
             case OBTENER_MARCO_FINAL:{
