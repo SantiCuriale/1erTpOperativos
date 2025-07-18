@@ -520,7 +520,7 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
     log_info(logger, "## PID: %d - Proceso des-suspendido - Páginas restauradas: %d", pid, restauradas);
 
     int cod_op;
-    if (restauradas > 0) {
+    if (restauradas >= 0) {
         cod_op = RESPUESTA_OK;
     } else {
         log_warning(logger, "No se restauraron páginas para el PID %d", pid);

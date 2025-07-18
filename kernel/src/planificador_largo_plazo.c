@@ -53,8 +53,6 @@ void* planificador_largo_plazo(void* args) {
         if (!queue_is_empty(cola_susp_ready)) {
             log_info(logger, "Se prioriza antes el que esta en SUSP READY");
 
-            sleep(1);
-
             sem_wait(&sem_procesos_susp_ready);
             pthread_mutex_lock(&mutex_susp_ready);
             t_pcb* pcb = queue_pop(cola_susp_ready);

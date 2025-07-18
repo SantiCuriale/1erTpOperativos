@@ -32,6 +32,7 @@ extern t_list* lista_ready;
 extern sem_t sem_procesos_ready;
 extern sem_t sem_procesos_new;
 
+
 extern t_pcb* pcb_en_ejecucion;
 
 void syscall_init_proc(char* path, int tamanio) {

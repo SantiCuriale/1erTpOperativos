@@ -154,7 +154,9 @@ void* atender_cpu_dispatch(void* arg){
             
             case IO: {
                 t_ejecucion* ejec = obtener_ejecucion_por_socket_dispatch(socket_dispatch);
-
+                
+                
+                
                 if(ejec == NULL){
                     log_error(logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
                     break;
@@ -164,10 +166,14 @@ void* atender_cpu_dispatch(void* arg){
                 log_info(logger, "PCB en ejecucion es %d, el PC %d" ,pcb_en_ejecucion->pid, pcb_en_ejecucion->program_counter);
 
                 t_instruc_io inst = recibir_instruct_io(socket_dispatch);
+
+                marcar_cpu_libre_por_socket(socket_dispatch);
+
                 syscall_io(inst, logger, pcb_en_ejecucion); 
 
                 finalizar_ejecucion(pcb_en_ejecucion->pid);
-                marcar_cpu_libre_por_socket(socket_dispatch);
+
+                
                 break;
             }
 
@@ -179,12 +185,12 @@ void* atender_cpu_dispatch(void* arg){
                     break;
                 }
 
-                t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
-                
-                syscall_exit(pcb_en_ejecucion);
-
-                finalizar_ejecucion(pcb_en_ejecucion->pid);
                 marcar_cpu_libre_por_socket(socket_dispatch);
+                
+                t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
+    
+                syscall_exit(pcb_en_ejecucion);
+                finalizar_ejecucion(pcb_en_ejecucion->pid);          
                 break;
             }
             
@@ -195,21 +201,19 @@ void* atender_cpu_dispatch(void* arg){
                     log_error(logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
                     break;
                 }
-
+                
+                marcar_cpu_libre_por_socket(socket_dispatch);
+                
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
 
                 syscall_dump_memory(pcb_en_ejecucion);
-                
                 finalizar_ejecucion(pcb_en_ejecucion->pid);
-                marcar_cpu_libre_por_socket(socket_dispatch);
                 break;
             }
             
             case INIT_PROC:{
                 t_instruc_init_proc init_proces = recibir_instruc_init_proc(socket_dispatch);
-                
                 syscall_init_proc(init_proces.archivo_pseudo, init_proces.tamanio);
-
                 break;
             }
         }
@@ -318,6 +322,8 @@ void* atender_dispositivo_io(void* arg){
             case FIN_IO: {
                 t_fin_io datos = recibir_fin_io(cliente);
 
+                
+
                 log_info(logger, "[IO] Fin de IO para PID=%d en dispositivo %s", datos.pid, datos.dispositivo);
 
                 pthread_mutex_lock(&mutex_io);
@@ -377,7 +383,7 @@ void* atender_dispositivo_io(void* arg){
 
                 if (pcb->estado == ESTADO_BLOCKED) {
                     cambiar_estado_con_metricas(pcb, ESTADO_READY);
-
+                    
                     log_info(logger, "## (%d) finalizó IO y pasa a READY", pcb->pid);
 
                     actualizar_pcb_en_lista_global(pcb);

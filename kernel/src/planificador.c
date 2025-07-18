@@ -318,11 +318,9 @@ bool comparar_estimaciones(void* a, void* b) {
 void* temporizador_suspension(void* arg) {
     t_pcb* pcb_temp = (t_pcb*)arg;
 
-
-
     log_info(logger, "Tengo sueño y me voy a mimir %d", tiempo_suspension);
 
-    usleep(tiempo_suspension*1000); // tiempo viene en nanosegundos 
+    usleep(tiempo_suspension); // tiempo viene en nanosegundos 
 
     t_pcb* pcb = buscar_pcb_por_pid(pcb_temp->pid);
 
