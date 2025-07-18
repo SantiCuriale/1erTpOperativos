@@ -55,6 +55,7 @@ void ejecutar_init_proc(t_instruc_init_proc proc, int socket_kernel, t_log* logg
 // Funcion en duda
 void escribir_pagina_completa(int pid, int pagina, void* datos, int socket_memoria, t_log* logger);
 
+void* solicitar_pagina_completa(int pid,int dirreccion_fisica_base,int socket_memoria,t_log* logger);
 
 
 #endif

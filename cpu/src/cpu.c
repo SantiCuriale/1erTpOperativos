@@ -315,36 +315,14 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
         int direccion_fisica_base = direccion_fisica - desplazamiento;
         log_info(logger,"La direccion fisica base es %d",direccion_fisica_base);
         // Enviar solicitud especial tipo "DAME_PAGINA"
-        t_paquete* pedir_pagina = malloc(sizeof(t_paquete));
-        pedir_pagina->codigo_operacion = LEER_PAGINA_COMPLETA;
-        pedir_pagina->buffer = malloc(sizeof(t_buffer));
-        pedir_pagina->buffer->size = sizeof(int) * 2;
-        pedir_pagina->buffer->stream = malloc(sizeof(int) * 2);
-        int offset = 0;
-        memcpy(pedir_pagina->buffer->stream + offset, &pcb->pid, sizeof(int));
-        offset += sizeof(int);
-        memcpy(pedir_pagina->buffer->stream + offset, &direccion_fisica_base, sizeof(int));
+        void* pag = solicitar_pagina_completa(pcb->pid,direccion_fisica_base,socket_memoria,logger);
 
 
-        void* serializado = serializar_paquete(pedir_pagina, sizeof(int)*3);
-        send(socket_memoria, serializado, sizeof(int)*3, 0);
+        escribir_en_cache(pcb->pid, numero_pagina, pag, logger, socket_memoria);
 
-        free(serializado);
-        eliminar_paquete(pedir_pagina);
+        log_info(logger, "leí la página completa desde Memoria y la escribí en Caché");
 
-        int cod_op = recibir_operacion(socket_memoria, logger);
-        if (cod_op == LEER_PAGINA_COMPLETA) {
-            int size_pagina;
-            void* pagina_completa = recibir_buffer(&size_pagina, socket_memoria);
-
-            escribir_en_cache(pcb->pid, numero_pagina, pagina_completa, logger, socket_memoria);
-
-            log_info(logger, "leí la página completa desde Memoria y la escribí en Caché");
-
-            free(pagina_completa);
-        } else {
-            log_error(logger, "Error: Se esperaba LEER_PAGINA_COMPLETA pero se recibió otra cosa");
-        }
+        free(pag);
     }
     
     free(a_enviar);
@@ -544,4 +522,44 @@ void escribir_pagina_completa(int pid, int pagina, void* datos, int socket_memor
 
     free(a_enviar);
     eliminar_paquete(paquete);
+}
+
+
+void* solicitar_pagina_completa(int pid, int direccion_fisica_base, int socket_memoria, t_log* logger) {
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = LEER_PAGINA_COMPLETA;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    
+    int payload_size = sizeof(int) * 2;
+    void* buffer = malloc(payload_size);
+    
+    int offset = 0;
+    memcpy(buffer + offset, &pid, sizeof(int));
+    offset += sizeof(int);
+    memcpy(buffer + offset, &direccion_fisica_base, sizeof(int));
+    
+    paquete->buffer->stream = buffer;
+    paquete->buffer->size = payload_size;
+    
+    void* a_enviar = serializar_paquete(paquete, payload_size + sizeof(int) * 2);
+    send(socket_memoria, a_enviar, payload_size + sizeof(int) * 2, 0);
+    
+    log_info(logger, "Solicitando página completa - PID: %d - Dir. Física Base: %d", pid, direccion_fisica_base);
+    
+    // Recibir página completa
+    int cod_op = recibir_operacion(socket_memoria, logger);
+    void* contenido_pagina = NULL;
+    
+    if (cod_op == LEER_PAGINA_COMPLETA) {
+        int size_pagina;
+        contenido_pagina = recibir_buffer(&size_pagina, socket_memoria);
+        log_info(logger, "Página completa recibida desde Memoria");
+    } else {
+        log_error(logger, "Error: Se esperaba LEER_PAGINA_COMPLETA");
+    }
+    
+    free(a_enviar);
+    eliminar_paquete(paquete);
+    
+    return contenido_pagina;
 }
