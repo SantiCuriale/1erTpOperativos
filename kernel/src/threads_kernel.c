@@ -376,8 +376,12 @@ void* atender_dispositivo_io(void* arg){
                 pcb->tiempo_io_pendiente = 0;
 
                 if (pcb->estado == ESTADO_BLOCKED) {
-                    pcb->estado = ESTADO_READY;
-                    pcb->cantidad_veces_en_estado[ESTADO_READY]++;
+                    
+                    log_info(logger,"SE CANCELO EL HILO_SUSPENCION!!!!!");
+                    pthread_cancel(pcb->hilo_suspension);
+                    pthread_join(pcb->hilo_suspension,NULL);
+                    
+                    cambiar_estado_con_metricas(pcb,ESTADO_READY);
                     actualizar_pcb_en_lista_global(pcb);
 
                     pthread_mutex_lock(&mutex_ready);

@@ -257,6 +257,7 @@ void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
 }
 
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
+    log_info(logger,"ACA ESTOY!!!");
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
 
@@ -268,29 +269,16 @@ void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
     log_info(logger, "## PID: %d - Leer página completa desde dirección física: %d", pid, direccion_fisica);
 
     t_proceso* proceso = buscar_proceso(pid);
-
     if (!proceso) {
         log_error(logger, "PID %d no encontrado en manejar_leer_pagina_completa", pid);
         uint8_t error = ERROR_PROCESO_NO_ENCONTRADO;
         send(socket_cliente, &error, sizeof(uint8_t), 0);
         return;
     }
-    
-    // t_pagina* pagina = obtener_pagina(proceso, nro_pagina);
 
-    // // Validación si página existe y está presente
-    // if (!pagina || !pagina->presente) {
-    //     log_warning(logger, "Página %d del PID %d no está en memoria", nro_pagina, pid);
-    //     uint8_t error = ERROR_DIRECCION_INVALIDA;
-    //     send(socket_cliente, &error, sizeof(uint8_t), 0);
-    //     return;
-    // }
-    
-    //pthread_mutex_lock(&mutex_memoria);
     void* datos = memoria_usuario + direccion_fisica;
-    //pthread_mutex_unlock(&mutex_memoria);
-
     enviar_pagina_completa(datos, tam_pagina, socket_cliente);
+
     log_info(logger, "Página completa enviada - PID: %d - Dirección Física: %d", pid, direccion_fisica);
 }
 

@@ -313,7 +313,7 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
         // Entonces pedimos explícitamente a memoria el contenido completo de la página
 
         int direccion_fisica_base = direccion_fisica - desplazamiento;
-
+        log_info(logger,"La direccion fisica base es %d",direccion_fisica_base);
         // Enviar solicitud especial tipo "DAME_PAGINA"
         t_paquete* pedir_pagina = malloc(sizeof(t_paquete));
         pedir_pagina->codigo_operacion = LEER_PAGINA_COMPLETA;
@@ -332,21 +332,19 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
         free(serializado);
         eliminar_paquete(pedir_pagina);
 
-        int cod_op;
-        cod_op = recibir_operacion(socket_memoria, logger);
-        if(cod_op == LEER_PAGINA_COMPLETA){
+        int cod_op = recibir_operacion(socket_memoria, logger);
+        if (cod_op == LEER_PAGINA_COMPLETA) {
             int size_pagina;
             void* pagina_completa = recibir_buffer(&size_pagina, socket_memoria);
-            
+
             escribir_en_cache(pcb->pid, numero_pagina, pagina_completa, logger, socket_memoria);
-            
-            log_info(logger, "leí la pagina y la escribi en cache (para que no se pero bueno)");
+
+            log_info(logger, "leí la página completa desde Memoria y la escribí en Caché");
 
             free(pagina_completa);
-            
+        } else {
+            log_error(logger, "Error: Se esperaba LEER_PAGINA_COMPLETA pero se recibió otra cosa");
         }
-        
-
     }
     
     free(a_enviar);

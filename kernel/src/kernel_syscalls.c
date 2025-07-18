@@ -156,15 +156,12 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
     }
 
     // Bloquear proceso
-    pcb->estado = ESTADO_BLOCKED;
-    pcb->cantidad_veces_en_estado[ESTADO_BLOCKED]++;
+    cambiar_estado_con_metricas(pcb,ESTADO_BLOCKED);
     pcb->tiempo_io_pendiente = instruccion.tiempo;
-    actualizar_pcb_en_lista_global(pcb);
     queue_push(disp->cola_bloqueados, pcb);
 
-    pthread_t hilo_timer;
-    pthread_create(&hilo_timer, NULL, temporizador_suspension, (void*)pcb);
-    pthread_detach(hilo_timer);
+    pthread_create(&pcb->hilo_suspension, NULL, temporizador_suspension, (void*)pcb);
+    pthread_detach(&pcb->hilo_suspension);
 
     log_info(logger, "## (%d) - Bloqueado por IO: %s", pcb->pid, instruccion.dispositivo);
 

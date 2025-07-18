@@ -50,7 +50,7 @@ int main(int argc, char* argv[]) {
 
                 log_info(logger, "## PID: %d - Inicio de IO - Tiempo: %d", peticion.pid, peticion.tiempo_io);
                 
-                usleep(peticion.tiempo_io);  
+                usleep(peticion.tiempo_io*10);  
                 
                 log_info(logger, "## PID: %d - Fin de IO", peticion.pid);
 

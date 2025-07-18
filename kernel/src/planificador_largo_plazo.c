@@ -89,10 +89,10 @@ void* planificador_largo_plazo(void* args) {
             pthread_mutex_lock(&mutex_new);
             t_pcb* pcb = NULL;
 
-            if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
+            if (strcmp(ingreso_ready, "FIFO") == 0) {
                 pcb = list_remove(lista_new, 0);
             } 
-            else if (strcmp(algoritmo_planificacion, "PMCP") == 0) {
+            else if (strcmp(ingreso_ready, "PMCP") == 0) {
                 list_sort(lista_new, comparar_por_tamanio);
                 pcb = list_remove(lista_new, 0);
             }

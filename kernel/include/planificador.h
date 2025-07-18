@@ -32,7 +32,7 @@ typedef struct {
     int timestamp_entrada_estado[7];  // Cuando entró a cada estado
     int timestamp_ultima_actualizacion; // Última vez que se actualizó
     float estimacion_rafaga;
-    t_cpu_conectada cpu_asignada;
+    pthread_t hilo_suspension;
     int tiempo_inicio_exec;
     int tiempo_io_pendiente;
 } t_pcb;

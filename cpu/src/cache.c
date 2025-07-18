@@ -75,7 +75,7 @@ void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger, int sock
 
         if (a_reemplazar->modificado) {
             
-            escribir_pagina_completa(a_reemplazar->pid, a_reemplazar->pagina * TAM_PAGINA, a_reemplazar->contenido, socket_memoria, logger);
+            escribir_pagina_completa(a_reemplazar->pid, a_reemplazar->pagina, a_reemplazar->contenido, socket_memoria, logger);
         
         }
 

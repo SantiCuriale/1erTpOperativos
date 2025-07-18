@@ -320,7 +320,7 @@ void* temporizador_suspension(void* arg) {
 
     log_info(logger, "Tengo sueño y me voy a mimir %d", tiempo_suspension);
 
-    usleep(tiempo_suspension); // tiempo viene en nanosegundos 
+    usleep(tiempo_suspension*10); // tiempo viene en nanosegundos 
 
     t_pcb* pcb = buscar_pcb_por_pid(pcb_temp->pid);
 
@@ -449,7 +449,6 @@ void actualizar_pcb_en_lista_global(t_pcb* pcb_actualizado) {
             }
 
             pcb_original->estimacion_rafaga = pcb_actualizado->estimacion_rafaga;
-            pcb_original->cpu_asignada = pcb_actualizado->cpu_asignada;
             pcb_original->tiempo_inicio_exec = pcb_actualizado->tiempo_inicio_exec;
             pcb_original->tiempo_io_pendiente = pcb_actualizado->tiempo_io_pendiente;
 

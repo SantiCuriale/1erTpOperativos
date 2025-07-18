@@ -50,13 +50,13 @@ void* planificador_corto_plazo(void* args) {
 
         pthread_mutex_lock(&mutex_ready);
         
-        if (strcmp(ingreso_ready, "SJF") == 0) {
+        if (strcmp(algoritmo_planificacion, "SJF") == 0) {
             list_sort(lista_ready, comparar_estimaciones);
             log_debug(logger, "READY ordenado por estimación (SJF)");
-        } else if (strcmp(ingreso_ready, "SRT") == 0) {
+        } else if (strcmp(algoritmo_planificacion, "SRT") == 0) {
             list_sort(lista_ready, comparar_estimaciones);
             log_debug(logger, "READY ordenado por estimación (SRT)");
-        } else if (strcmp(ingreso_ready, "FIFO") == 0) {
+        } else if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
             log_debug(logger, "READY sin ordenar (FIFO)");
             // No se ordena la lista
         }
@@ -64,7 +64,7 @@ void* planificador_corto_plazo(void* args) {
         t_pcb* pcb = list_remove(lista_ready, 0);
         pthread_mutex_unlock(&mutex_ready);
 
-        if (strcmp(ingreso_ready, "SRT") == 0) {
+        if (strcmp(algoritmo_planificacion, "SRT") == 0) {
 
             t_pcb* pcb_en_cpu_mas_lenta = obtener_pcb_con_mayor_estimacion();
 
