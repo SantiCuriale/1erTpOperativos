@@ -49,7 +49,7 @@ int main(int argc, char* argv[]) {
                 t_peticion_io peticion = recibir_peticion_IO(socket_kernel);
 
                 log_info(logger, "## PID: %d - Inicio de IO - Tiempo: %d", peticion.pid, peticion.tiempo_io);
-                usleep(peticion.tiempo_io);  
+                usleep(peticion.tiempo_io*1000);  
                 log_info(logger, "## PID: %d - Fin de IO", peticion.pid);
 
                 t_fin_io fin_io;

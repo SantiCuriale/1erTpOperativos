@@ -105,23 +105,24 @@ void* atender_cpu_dispatch(void* arg){
 
                 t_ejecucion* ejec = obtener_ejecucion_por_pid(pcb_recibida->pid);
 
-                if (ejec != NULL) {
+                if (ejec == NULL) {
                     log_warning(logger, "[DISPATCH] No encontré la ejecución del PID=%d", pcb_recibida->pid);
                     break;
                 }
 
                 t_pcb* pcb_aux = buscar_pcb_por_pid(pcb_recibida->pid);
-                pcb_recibida->tiempo_inicio_exec = pcb_aux->tiempo_inicio_exec;
                 
                 int fin = timestamp_milisegundos();
-                int rafaga_real = fin - pcb_recibida->tiempo_inicio_exec;
+                int rafaga_real = fin - pcb_aux->tiempo_inicio_exec;
                 float nueva_estimacion = alfa * rafaga_real + (1 - alfa) * pcb_aux->estimacion_rafaga;
                 
-                pcb_recibida->estimacion_rafaga = nueva_estimacion;
-                
-                log_info(logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_recibida->pid, rafaga_real, nueva_estimacion);
+                pcb_aux->estimacion_rafaga = nueva_estimacion;
 
-                actualizar_pcb_en_lista_global(pcb_recibida);
+                pcb_aux->program_counter = pcb_recibida->program_counter;
+                
+                log_info(logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_aux->pid, rafaga_real, nueva_estimacion);
+
+                actualizar_pcb_en_lista_global(pcb_aux);
                 
                 break;
             }
@@ -138,6 +139,8 @@ void* atender_cpu_dispatch(void* arg){
 
                 
                 log_info(logger, "## (%d) - Desalojo por algoritmo SJF/SRT", pcb_en_ejecucion->pid);
+
+                cambiar_estado_con_metricas(pcb_en_ejecucion, ESTADO_READY);
 
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb_en_ejecucion);
@@ -158,6 +161,7 @@ void* atender_cpu_dispatch(void* arg){
                 }
 
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
+                log_info(logger, "PCB en ejecucion es %d, el PC %d" ,pcb_en_ejecucion->pid, pcb_en_ejecucion->program_counter);
 
                 t_instruc_io inst = recibir_instruct_io(socket_dispatch);
                 syscall_io(inst, logger, pcb_en_ejecucion); 
@@ -372,8 +376,7 @@ void* atender_dispositivo_io(void* arg){
                 pcb->tiempo_io_pendiente = 0;
 
                 if (pcb->estado == ESTADO_BLOCKED) {
-                    pcb->estado = ESTADO_READY;
-                    pcb->cantidad_veces_en_estado[ESTADO_READY]++;
+                    cambiar_estado_con_metricas(pcb, ESTADO_READY);
 
                     log_info(logger, "## (%d) finalizó IO y pasa a READY", pcb->pid);
 

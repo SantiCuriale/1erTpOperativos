@@ -42,7 +42,7 @@ void* thread_dispatch(void* args){
 
             if (interrupcion){
                 log_info(logger, "Interrupcion detectada. Finalizando ejecucion de pid %d", pcb.pid);
-                pcb.estado = ESTADO_READY;
+                pcb.estado = ESTADO_EXEC;
                 break;
             }             
         
@@ -63,7 +63,7 @@ void* thread_dispatch(void* args){
             
         }
 
-        if(pcb.estado != ESTADO_EXIT && pcb.estado != ESTADO_BLOCKED){
+        if(pcb.estado != ESTADO_EXIT && pcb.estado != ESTADO_BLOCKED && pcb.estado != ESTADO_EXEC){
             pcb.estado = ESTADO_READY;
         }
         

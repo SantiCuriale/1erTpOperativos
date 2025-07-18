@@ -83,6 +83,7 @@ void* atender_cliente(void* args) {
             case DESUSPENDER_PROCESO: {
                 log_info(logger, " ## Kernel Conectado - FD del socket: %d", socket_cliente);
                 desuspender_proceso(socket_cliente, logger);
+                break;
             }
 
             case WRITE: {

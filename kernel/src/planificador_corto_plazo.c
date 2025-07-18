@@ -48,6 +48,8 @@ void* planificador_corto_plazo(void* args) {
     while (1) {
         sem_wait(&sem_procesos_ready);
 
+        sleep(1);
+
         pthread_mutex_lock(&mutex_ready);
         
         if (strcmp(ingreso_ready, "SJF") == 0) {

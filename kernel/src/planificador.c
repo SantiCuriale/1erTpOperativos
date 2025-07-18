@@ -67,8 +67,8 @@ void finalizar_proceso(t_pcb* pcb) {
     actualizar_tiempo_estado(pcb, pcb->estado);
     
     // Cambiar a EXIT
-    pcb->estado = ESTADO_EXIT;
-    pcb->cantidad_veces_en_estado[ESTADO_EXIT]++;
+
+    cambiar_estado_con_metricas(pcb,ESTADO_EXIT);
     
     // Mostrar métricas finales
     loggear_metricas_estado(pcb);
@@ -136,10 +136,13 @@ void manejar_fin_io(int pid_finalizado) {
     pthread_mutex_unlock(&mutex_susp_blocked);
 
     if (pcb_encontrado) {
-        pcb_encontrado->estado = ESTADO_SUSP_READY;
-        pcb_encontrado->cantidad_veces_en_estado[ESTADO_SUSP_READY]++;
+        
+        log_info(logger, "PID es %d",pcb_encontrado->pid);
 
-        actualizar_pcb_en_lista_global(pcb_encontrado);
+        log_info(logger, "PC es %d",pcb_encontrado->program_counter);
+
+        cambiar_estado_con_metricas(pcb_encontrado, ESTADO_SUSP_READY);
+
 
         pthread_mutex_lock(&mutex_susp_ready);
         queue_push(cola_susp_ready, pcb_encontrado);
@@ -180,7 +183,7 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     pcb->pid = pid;
     pcb->tamanio = tamanio;
     pcb->program_counter = 0;
-    pcb->estado = ESTADO_NEW;
+    //pcb->estado = ESTADO_NEW;
     pcb->estimacion_rafaga = estimacion_inicial;
     pcb->tiempo_inicio_exec = 0;
     pcb->path = strdup(ruta_archivo); 
@@ -190,7 +193,9 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     // memset(pcb->cantidad_veces_en_estado, 0, sizeof(pcb->cantidad_veces_en_estado));
     // memset(pcb->tiempo_en_milisegundos, 0, sizeof(pcb->tiempo_en_milisegundos));
 
-    pcb->cantidad_veces_en_estado[ESTADO_NEW]++;
+    // pcb->cantidad_veces_en_estado[ESTADO_NEW]++;
+
+    cambiar_estado_con_metricas(pcb,ESTADO_NEW);
     
     pthread_mutex_lock(&mutex_new);
     list_add(lista_new, pcb);
@@ -312,14 +317,18 @@ bool comparar_estimaciones(void* a, void* b) {
 
 void* temporizador_suspension(void* arg) {
     t_pcb* pcb_temp = (t_pcb*)arg;
-    usleep(tiempo_suspension); // tiempo viene en milisegundos
+
+
+
+    log_info(logger, "Tengo sueño y me voy a mimir %d", tiempo_suspension);
+
+    usleep(tiempo_suspension*1000); // tiempo viene en nanosegundos 
 
     t_pcb* pcb = buscar_pcb_por_pid(pcb_temp->pid);
 
     if (pcb->estado == ESTADO_BLOCKED) {
 
-        pcb->estado = ESTADO_SUSP_BLOCKED;
-        pcb->cantidad_veces_en_estado[ESTADO_SUSP_BLOCKED]++;
+       cambiar_estado_con_metricas(pcb,ESTADO_SUSP_BLOCKED);
 
         pthread_mutex_lock(&mutex_susp_blocked);
         queue_push(cola_susp_blocked, pcb);
@@ -327,14 +336,12 @@ void* temporizador_suspension(void* arg) {
 
         log_info(logger, "## (%d) Pasa de BLOCKED a SUSP_BLOCKED", pcb->pid);
 
-        actualizar_pcb_en_lista_global(pcb);
-
         // FALTA: avisar a Memoria (sacar de RAM y pasar a SWAP)
         avisar_suspension_a_memoria(pcb);
     
     } else {
         
-        log_debug(logger, "## (%d) No se suspende porque ya cambió de estado", pcb->pid);
+        log_info(logger, "## (%d) No se suspende porque ya cambió de estado", pcb->pid);
     
     }
 
@@ -475,9 +482,9 @@ void loggear_metricas_estado(t_pcb* pcb) {
     char* nombres_estados[] = {
         "NEW",           // 0
         "READY",         // 1
-        "EXEC",          // 2
-        "BLOCKED",       // 3
-        "SUSP_READY",    // 4
+        "SUSP_READY",    // 2
+        "EXEC",          // 3
+        "BLOCKED",       // 4
         "SUSP_BLOCKED",  // 5
         "EXIT"           // 6
     };
