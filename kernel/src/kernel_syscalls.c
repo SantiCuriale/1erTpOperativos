@@ -147,21 +147,20 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
 
     pthread_mutex_lock(&mutex_io);
 
-    t_list* lista_instancias = dictionary_get(dispositivos_io, instruccion.dispositivo);
-    if (lista_instancias == NULL) {
+    t_dispositivo_io* disp = dictionary_get(dispositivos_io, instruccion.dispositivo);
+    if (disp == NULL) {
         pthread_mutex_unlock(&mutex_io);
         log_error(logger, "Dispositivo %s no encontrado. PID %d → EXIT", instruccion.dispositivo, pcb->pid);
         finalizar_proceso(pcb);
         return;
     }
 
-    // Bloquear proceso y agregar a cola de bloqueados de todas las instancias (elegiremos luego)
-    cambiar_estado_con_metricas(pcb, ESTADO_BLOCKED);
+    // Bloquear proceso
+    pcb->estado = ESTADO_BLOCKED;
+    pcb->cantidad_veces_en_estado[ESTADO_BLOCKED]++;
     pcb->tiempo_io_pendiente = instruccion.tiempo;
-
-    // Agregar a la cola de bloqueados de una instancia cualquiera (todas comparten la misma)
-    t_dispositivo_io* primera = list_get(lista_instancias, 0);
-    queue_push(primera->cola_bloqueados, pcb);
+    actualizar_pcb_en_lista_global(pcb);
+    queue_push(disp->cola_bloqueados, pcb);
 
     pthread_t hilo_timer;
     pthread_create(&hilo_timer, NULL, temporizador_suspension, (void*)pcb);
@@ -170,11 +169,11 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
     log_info(logger, "## (%d) - Bloqueado por IO: %s", pcb->pid, instruccion.dispositivo);
 
     // Buscar instancia libre
-    for (int i = 0; i < list_size(lista_instancias); i++) {
-        t_dispositivo_io* instancia = list_get(lista_instancias, i);
+    for (int i = 0; i < list_size(disp->instancias); i++) {
+        t_instancia_io* instancia = list_get(disp->instancias, i);
 
-        if (!instancia->ocupado && !queue_is_empty(instancia->cola_bloqueados)) {
-            t_pcb* siguiente = queue_pop(instancia->cola_bloqueados);
+        if (!instancia->ocupado && !queue_is_empty(disp->cola_bloqueados)) {
+            t_pcb* siguiente = queue_pop(disp->cola_bloqueados);
 
             t_peticion_io peticion;
             peticion.pid = siguiente->pid;
@@ -183,7 +182,7 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
             enviar_peticion_IO(&peticion, instancia->socket);
             instancia->ocupado = true;
 
-            log_info(logger, "Kernel → IO %s (instancia %d): PID %d ejecutando IO (%d ms)",instruccion.dispositivo, i, peticion.pid, peticion.tiempo_io);
+            log_info(logger, "Kernel → IO %s (instancia %d): PID %d ejecutando IO (%d ms)", instruccion.dispositivo, i, peticion.pid, peticion.tiempo_io);
         }
     }
 

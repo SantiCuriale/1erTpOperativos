@@ -295,23 +295,23 @@ void* atender_dispositivo_io(void* arg){
         if (cod_op == -1) break;
 
         switch (cod_op){
-     case HANDSHAKE_IO: {
+            case HANDSHAKE_IO: {
                 char* nombre = recibir_nombre(cliente, logger);
-
                 pthread_mutex_lock(&mutex_io);
 
-                t_list* lista_dispositivos = dictionary_get(dispositivos_io, nombre);
-                if (lista_dispositivos == NULL) {
-                    lista_dispositivos = list_create();
-                    dictionary_put(dispositivos_io, nombre, lista_dispositivos);
+                t_dispositivo_io* disp = dictionary_get(dispositivos_io, nombre);
+                if (disp == NULL) {
+                    disp = malloc(sizeof(t_dispositivo_io));
+                    disp->cola_bloqueados = queue_create();
+                    disp->instancias = list_create();
+                    dictionary_put(dispositivos_io, nombre, disp);
                 }
 
-                t_dispositivo_io* nuevo_disp = malloc(sizeof(t_dispositivo_io));
-                nuevo_disp->socket = cliente;
-                nuevo_disp->cola_bloqueados = queue_create();
-                nuevo_disp->ocupado = false;
+                t_instancia_io* nueva = malloc(sizeof(t_instancia_io));
+                nueva->socket = cliente;
+                nueva->ocupado = false;
 
-                list_add(lista_dispositivos, nuevo_disp);
+                list_add(disp->instancias, nueva);
 
                 pthread_mutex_unlock(&mutex_io);
 
@@ -321,43 +321,37 @@ void* atender_dispositivo_io(void* arg){
             }
             case FIN_IO: {
                 t_fin_io datos = recibir_fin_io(cliente);
-
-                
-
                 log_info(logger, "[IO] Fin de IO para PID=%d en dispositivo %s", datos.pid, datos.dispositivo);
 
                 pthread_mutex_lock(&mutex_io);
-                t_list* lista_instancias = dictionary_get(dispositivos_io, datos.dispositivo);
-
-                if (lista_instancias == NULL) {
+                t_dispositivo_io* disp = dictionary_get(dispositivos_io, datos.dispositivo);
+                if (!disp) {
                     pthread_mutex_unlock(&mutex_io);
                     log_error(logger, "[IO] Dispositivo %s no encontrado", datos.dispositivo);
                     break;
                 }
 
                 // Buscar la instancia que envió el FIN_IO
-                t_dispositivo_io* instancia = NULL;
-                for (int i = 0; i < list_size(lista_instancias); i++) {
-                    t_dispositivo_io* actual = list_get(lista_instancias, i);
+                t_instancia_io* instancia = NULL;
+                for (int i = 0; i < list_size(disp->instancias); i++) {
+                    t_instancia_io* actual = list_get(disp->instancias, i);
                     if (actual->socket == cliente) {
                         instancia = actual;
                         break;
                     }
                 }
 
-                if (instancia == NULL) {
+                if (!instancia) {
                     pthread_mutex_unlock(&mutex_io);
                     log_error(logger, "[IO] No se encontró la instancia correspondiente al socket");
                     break;
                 }
 
-                // Marcar como libre
                 instancia->ocupado = false;
-                log_info(logger, "[IO] Instancia de %s liberada para próximo proceso", datos.dispositivo);
+                log_info(logger, "[IO] Instancia de %s liberada", datos.dispositivo);
 
-                // Atender próximo proceso en cola
-                if (!queue_is_empty(instancia->cola_bloqueados)) {
-                    t_pcb* siguiente = queue_pop(instancia->cola_bloqueados);
+                if (!queue_is_empty(disp->cola_bloqueados)) {
+                    t_pcb* siguiente = queue_pop(disp->cola_bloqueados);
 
                     t_peticion_io peticion;
                     peticion.pid = siguiente->pid;
@@ -371,7 +365,7 @@ void* atender_dispositivo_io(void* arg){
 
                 pthread_mutex_unlock(&mutex_io);
 
-                // Cambiar de estado el proceso
+                // Estado post-IO
                 t_pcb* pcb = buscar_pcb_por_pid(datos.pid);
                 if (!pcb) {
                     log_error(logger, "PCB con PID=%d no encontrada", datos.pid);
@@ -382,10 +376,8 @@ void* atender_dispositivo_io(void* arg){
                 pcb->tiempo_io_pendiente = 0;
 
                 if (pcb->estado == ESTADO_BLOCKED) {
-                    cambiar_estado_con_metricas(pcb, ESTADO_READY);
-                    
-                    log_info(logger, "## (%d) finalizó IO y pasa a READY", pcb->pid);
-
+                    pcb->estado = ESTADO_READY;
+                    pcb->cantidad_veces_en_estado[ESTADO_READY]++;
                     actualizar_pcb_en_lista_global(pcb);
 
                     pthread_mutex_lock(&mutex_ready);
@@ -393,8 +385,9 @@ void* atender_dispositivo_io(void* arg){
                     pthread_mutex_unlock(&mutex_ready);
                     sem_post(&sem_procesos_ready);
 
+                    log_info(logger, "## (%d) finalizó IO y pasa a READY", pcb->pid);
                 } else if (pcb->estado == ESTADO_SUSP_BLOCKED) {
-                    manejar_fin_io(datos.pid);
+                    manejar_fin_io(pcb->pid);
                 }
 
                 free(datos.dispositivo);

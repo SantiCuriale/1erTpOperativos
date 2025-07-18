@@ -6,10 +6,13 @@
 
 typedef struct {
     int socket;
-    t_queue* cola_bloqueados;
     bool ocupado;
-} t_dispositivo_io;
+} t_instancia_io;
 
+typedef struct {
+    t_queue* cola_bloqueados;
+    t_list* instancias; // lista de t_instancia_io*
+} t_dispositivo_io;
 
 // Prototipos de funciones para las syscalls de procesos
 
