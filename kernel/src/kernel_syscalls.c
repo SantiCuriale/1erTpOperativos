@@ -36,9 +36,8 @@ extern sem_t sem_procesos_new;
 extern t_pcb* pcb_en_ejecucion;
 
 void syscall_init_proc(char* path, int tamanio) {
-
+    log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", next_pid);
     int pid = next_pid++;
-    log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", pid);
     crear_proceso(pid, tamanio, path);
     log_info(logger, "## (%d) Creado y encolado en NEW. Esperando espacio en Memoria.", pid);
 }

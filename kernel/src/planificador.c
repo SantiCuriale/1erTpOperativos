@@ -182,7 +182,7 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     pcb->tiempo_inicio_exec = 0;
     pcb->path = strdup(ruta_archivo); 
 
-     inicializar_metricas_pcb(pcb);
+    inicializar_metricas_pcb(pcb);
 
     cambiar_estado_con_metricas(pcb,ESTADO_NEW);
     

@@ -71,12 +71,12 @@ void* planificador_corto_plazo(void* args) {
             
                 t_pcb* pcb_en_cpu_mas_lenta = obtener_pcb_con_mayor_estimacion();
                 
-                if (pcb_en_cpu_mas_lenta != NULL && 
-                    pcb->estimacion_rafaga < pcb_en_cpu_mas_lenta->estimacion_rafaga) {
+                if(pcb_en_cpu_mas_lenta == NULL){
+                    // No hay procesos ejecutando: continuar con este proceso
+                    log_info(logger, "## (%d) - No hay procesos en ejecución, paso directo a EXEC", pcb->pid);
+                } else if (pcb_en_cpu_mas_lenta != NULL && pcb->estimacion_rafaga < pcb_en_cpu_mas_lenta->estimacion_rafaga) {
                     
-                    log_info(logger, "## (%d) - Desalojando proceso por SRT (estimación: %.2f < %.2f)", 
-                             pcb_en_cpu_mas_lenta->pid, pcb->estimacion_rafaga, 
-                             pcb_en_cpu_mas_lenta->estimacion_rafaga);
+                    log_info(logger, "## (%d) - Desalojando proceso por SRT (estimación: %.2f < %.2f)", pcb_en_cpu_mas_lenta->pid, pcb->estimacion_rafaga, pcb_en_cpu_mas_lenta->estimacion_rafaga);
                     
                     // Enviar interrupción
                     enviar_interrupcion_a_cpu_de_pid(pcb_en_cpu_mas_lenta->pid);

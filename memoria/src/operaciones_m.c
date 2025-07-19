@@ -257,7 +257,7 @@ void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
 }
 
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
-    log_info(logger,"ACA ESTOY!!!");
+    
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
 
@@ -594,14 +594,13 @@ void liberar_tabla_multinivel(t_tabla_nivel* tabla) {
 
     list_destroy(tabla->entradas);
     free(tabla);
-  //pthread_mutex_lock(&mutex_memoria);
+    //pthread_mutex_lock(&mutex_memoria);
 
 }
 
 void liberar_marcos_asignados(t_proceso* proceso) {
     int paginas = proceso->tamanio / tam_pagina;
     
-   
     for (int i = 0; i < paginas; i++) {
         t_pagina* pagina = obtener_pagina(proceso, i);
         if (pagina && pagina->presente) {
@@ -1031,7 +1030,7 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
         }
         case GOTO:{
             log_info(logger, "GOTO");
-            log_info(logger, "## PID: %d - Obtener Instruccion: %d - Instruccion: GOTO - FALTA ESTO", pid, pc);
+            log_info(logger, "## PID: %d - Obtener Instruccion: %d - Instruccion: GOTO - 0", pid, pc);
             buffer_size = sizeof(int);
             buffer_serializado = malloc(buffer_size);
             memcpy(buffer_serializado, inst->instruccion, buffer_size);

@@ -137,7 +137,6 @@ void* atender_cpu_dispatch(void* arg){
 
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
 
-                
                 log_info(logger, "## (%d) - Desalojo por algoritmo SJF/SRT", pcb_en_ejecucion->pid);
 
                 cambiar_estado_con_metricas(pcb_en_ejecucion, ESTADO_READY);
