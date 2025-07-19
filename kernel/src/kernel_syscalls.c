@@ -49,7 +49,7 @@ void syscall_exit(t_pcb* pcb) {
     // 1. El PCB debe estar en EXEC cuando llega aca
     // Si viene con otro estado, corregirlo
     if (pcb->estado != ESTADO_EXEC) {
-        log_warning(logger, "## (%d) PCB vino con estado %d, debería ser EXEC (2)", pcb->pid, pcb->estado);
+        log_warning(logger, "## (%d) PCB vino con estado %d, debería ser EXEC (3)", pcb->pid, pcb->estado);
         pcb->estado = ESTADO_EXEC; // Corregir el estado
     }
     
@@ -88,8 +88,6 @@ void syscall_exit(t_pcb* pcb) {
     } else {
         log_error(logger, "Error al finalizar PID=%d en Memoria", pcb->pid);
     }
-
-    log_info(logger, "[METRICAS] PID=%d - Estado final: EXIT - Estimación final: %.2f", pcb->pid, pcb->estimacion_rafaga);
 
     liberar_conexion(socket_memoria);
     free(stream);

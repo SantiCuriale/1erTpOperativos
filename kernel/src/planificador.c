@@ -114,7 +114,6 @@ void finalizar_proceso(t_pcb* pcb) {
     sem_post(&sem_procesos_new);
 }
 
-//Solo uso esta funcion xq la codeaste vos fran sino solo uso lo de if(pcb_encontrado) y listo perobueno, chat dijo q servía asi q fue.
 void manejar_fin_io(int pid_finalizado) {
 
     pthread_mutex_lock(&mutex_susp_blocked);
@@ -137,10 +136,6 @@ void manejar_fin_io(int pid_finalizado) {
 
     if (pcb_encontrado) {
         
-        log_info(logger, "PID es %d",pcb_encontrado->pid);
-
-        log_info(logger, "PC es %d",pcb_encontrado->program_counter);
-
         cambiar_estado_con_metricas(pcb_encontrado, ESTADO_SUSP_READY);
 
 
@@ -183,17 +178,11 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     pcb->pid = pid;
     pcb->tamanio = tamanio;
     pcb->program_counter = 0;
-    //pcb->estado = ESTADO_NEW;
     pcb->estimacion_rafaga = estimacion_inicial;
     pcb->tiempo_inicio_exec = 0;
     pcb->path = strdup(ruta_archivo); 
 
      inicializar_metricas_pcb(pcb);
-
-    // memset(pcb->cantidad_veces_en_estado, 0, sizeof(pcb->cantidad_veces_en_estado));
-    // memset(pcb->tiempo_en_milisegundos, 0, sizeof(pcb->tiempo_en_milisegundos));
-
-    // pcb->cantidad_veces_en_estado[ESTADO_NEW]++;
 
     cambiar_estado_con_metricas(pcb,ESTADO_NEW);
     
@@ -320,7 +309,9 @@ void* temporizador_suspension(void* arg) {
 
     log_info(logger, "Tengo sueño y me voy a mimir %d", tiempo_suspension);
 
-    usleep(tiempo_suspension*10); // tiempo viene en nanosegundos 
+        int64_t TIEMPO_REAL_IO = (tiempo_suspension /1000);
+
+         sleep(TIEMPO_REAL_IO);
 
     t_pcb* pcb = buscar_pcb_por_pid(pcb_temp->pid);
 
@@ -334,7 +325,7 @@ void* temporizador_suspension(void* arg) {
 
         log_info(logger, "## (%d) Pasa de BLOCKED a SUSP_BLOCKED", pcb->pid);
 
-        // FALTA: avisar a Memoria (sacar de RAM y pasar a SWAP)
+        
         avisar_suspension_a_memoria(pcb);
     
     } else {
@@ -582,7 +573,7 @@ void inicializar_metricas_pcb(t_pcb* pcb) {
     
     // Marcar entrada al estado NEW
     pcb->timestamp_entrada_estado[ESTADO_NEW] = timestamp_actual;
-    pcb->cantidad_veces_en_estado[ESTADO_NEW] = 1;
+    // pcb->cantidad_veces_en_estado[ESTADO_NEW] = 1;
 }
 
 void registrar_ejecucion(t_pcb* pcb, int socket_dispatch, int socket_interrupt) {

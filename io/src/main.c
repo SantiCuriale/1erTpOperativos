@@ -8,7 +8,7 @@
 
 
 int main(int argc, char* argv[]) {
-    // me asguro de que se se indico el dispositivo
+    // me asguro de que se indico el dispositivo
     if (argc != 2) {
         printf("Uso: %s [NOMBRE_DISPOSITIVO]\n", argv[0]);
         return EXIT_FAILURE;
@@ -50,7 +50,9 @@ int main(int argc, char* argv[]) {
 
                 log_info(logger, "## PID: %d - Inicio de IO - Tiempo: %d", peticion.pid, peticion.tiempo_io);
                 
-                usleep(peticion.tiempo_io*10);  
+                int64_t TIEMPO_REAL_IO = (peticion.tiempo_io /1000);
+
+                sleep(TIEMPO_REAL_IO);
                 
                 log_info(logger, "## PID: %d - Fin de IO", peticion.pid);
 
@@ -76,7 +78,7 @@ int main(int argc, char* argv[]) {
     }
     
     config_destroy(config);
-    log_destroy(logger); // despues hacer una func terminar programa
+    log_destroy(logger); 
     liberar_conexion(socket_kernel);
     return EXIT_SUCCESS;
 }
