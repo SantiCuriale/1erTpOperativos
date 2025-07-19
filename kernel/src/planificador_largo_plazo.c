@@ -84,7 +84,7 @@ void* planificador_largo_plazo(void* args) {
         }
 
         // 3. Esperar un proceso nuevo en la cola NEW
-        if (!list_is_empty(lista_new)){        
+        if (!list_is_empty(lista_new) && queue_is_empty(cola_susp_ready)){        
             sem_wait(&sem_procesos_new);
             pthread_mutex_lock(&mutex_new);
             t_pcb* pcb = NULL;

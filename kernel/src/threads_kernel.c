@@ -377,7 +377,7 @@ void* atender_dispositivo_io(void* arg){
 
                 if (pcb->estado == ESTADO_BLOCKED) {
                     
-                    log_info(logger,"SE CANCELO EL HILO_SUSPENCION!!!!!");
+                    log_info(logger,"SE CANCELO EL HILO_SUSPENSION!!!!!");
                     pthread_cancel(pcb->hilo_suspension);
                     pthread_join(pcb->hilo_suspension,NULL);
                     
