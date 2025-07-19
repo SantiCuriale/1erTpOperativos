@@ -50,6 +50,7 @@ void* planificador_corto_plazo(void* args) {
 
         pthread_mutex_lock(&mutex_ready);
         
+        // Ordenar lista según algoritmo
         if (strcmp(algoritmo_planificacion, "SJF") == 0) {
             list_sort(lista_ready, comparar_estimaciones);
             log_debug(logger, "READY ordenado por estimación (SJF)");
@@ -64,48 +65,62 @@ void* planificador_corto_plazo(void* args) {
         t_pcb* pcb = list_remove(lista_ready, 0);
         pthread_mutex_unlock(&mutex_ready);
 
+        // Lógica específica para SRT (Shortest Remaining Time)
         if (strcmp(algoritmo_planificacion, "SRT") == 0) {
-
-            t_pcb* pcb_en_cpu_mas_lenta = obtener_pcb_con_mayor_estimacion();
-
-            if (pcb->estimacion_rafaga < pcb_en_cpu_mas_lenta->estimacion_rafaga) {
-
-                log_info(logger, "## (%d) - Desalojado por algoritmo SRT", pcb_en_cpu_mas_lenta->pid);
+            // Solo verificar desalojo si hay CPUs ocupadas
+            
+                t_pcb* pcb_en_cpu_mas_lenta = obtener_pcb_con_mayor_estimacion();
                 
-                enviar_interrupcion_a_cpu_de_pid(pcb_en_cpu_mas_lenta->pid);
-                
-                sem_wait(&sem_desalojo);
-                log_info(logger, "## (%d) Desalojado el proceso", pcb_en_cpu_mas_lenta->pid);
-            } else {
-                pthread_mutex_lock(&mutex_ready);
-                list_add(lista_ready, pcb);
-                pthread_mutex_unlock(&mutex_ready);
-                sem_post(&sem_procesos_ready);
-                continue;
-            }
-        } 
+                if (pcb_en_cpu_mas_lenta != NULL && 
+                    pcb->estimacion_rafaga < pcb_en_cpu_mas_lenta->estimacion_rafaga) {
+                    
+                    log_info(logger, "## (%d) - Desalojando proceso por SRT (estimación: %.2f < %.2f)", 
+                             pcb_en_cpu_mas_lenta->pid, pcb->estimacion_rafaga, 
+                             pcb_en_cpu_mas_lenta->estimacion_rafaga);
+                    
+                    // Enviar interrupción
+                    enviar_interrupcion_a_cpu_de_pid(pcb_en_cpu_mas_lenta->pid);
+                    
+                    // Esperar confirmación del desalojo
+                    sem_wait(&sem_desalojo);
+                    log_info(logger, "## (%d) Desalojado por SRT", pcb_en_cpu_mas_lenta->pid);
+                } else {
+                    // No hay necesidad de desalojar, devolver proceso a READY
+                    pthread_mutex_lock(&mutex_ready);
+                    list_add(lista_ready, pcb);
+                    pthread_mutex_unlock(&mutex_ready);
+                    sem_post(&sem_procesos_ready);
+                    continue;
+                }
+            
+        }
 
+        // Buscar CPU libre
         t_cpu_conectada* cpu_destino = seleccionar_cpu_libre();
         if (cpu_destino == NULL) {
             log_warning(logger, "[PCP] No hay CPUs libres, reintentando...");
             pthread_mutex_lock(&mutex_ready);
-            list_add(lista_ready, pcb); // lo volvés a ready
+            list_add(lista_ready, pcb); // Devolver a ready
             pthread_mutex_unlock(&mutex_ready);
             sem_post(&sem_procesos_ready);
             usleep(15000);
             continue;
         }
 
+        // IMPORTANTE: Marcar tiempo de inicio de ejecución ANTES del cambio de estado
+        pcb->tiempo_inicio_exec = timestamp_milisegundos();
+        
+        // Cambiar estado a EXEC
         cambiar_estado_con_metricas(pcb, ESTADO_EXEC);
 
-        log_info(logger, "[PCP] Ejecutando proceso PID=%d en CPU=%s", pcb->pid, cpu_destino->id_cpu);
+        log_info(logger, "## (%d) - Pasa de READY a EXEC (CPU: %s, Estimación: %.2f)", 
+                 pcb->pid, cpu_destino->id_cpu, pcb->estimacion_rafaga);
 
-        // Registramos la ejecución
+        // Registrar la ejecución
         registrar_ejecucion(pcb, cpu_destino->socket_dispatch, cpu_destino->socket_interrupt);
 
-        // Enviás el PCB al dispatch de la CPU seleccionada
+        // Enviar PCB al dispatch de la CPU seleccionada
         enviar_pcb(pcb, cpu_destino->socket_dispatch, logger);
-    
     }
     return NULL;
 }
