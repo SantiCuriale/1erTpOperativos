@@ -13,7 +13,7 @@ static int puntero_clock = 0;
 extern bool cache_activada;
 extern t_log* logger;
 
-
+extern int retardo_cache;
 extern int TAM_PAGINA;
 
 void iniciar_cache(int cantidad_entradas, char* algoritmo){
@@ -23,6 +23,7 @@ void iniciar_cache(int cantidad_entradas, char* algoritmo){
 }
 
 t_entrada_cache* buscar_entrada_cache(int pid, int pagina) {
+    usleep(retardo_cache);
     for (int i = 0; i < list_size(cache); i++) {
         t_entrada_cache* e = list_get(cache, i);
         if (e->pid == pid && e->pagina == pagina){

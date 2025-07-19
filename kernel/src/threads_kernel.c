@@ -292,7 +292,6 @@ void* atender_dispositivo_io(void* arg){
   
     while (1){
         int cod_op = recibir_operacion(cliente, logger);
-        if (cod_op == -1) break;
 
         switch (cod_op){
             case HANDSHAKE_IO: {
@@ -343,11 +342,12 @@ void* atender_dispositivo_io(void* arg){
 
                 if (!instancia) {
                     pthread_mutex_unlock(&mutex_io);
-                    log_error(logger, "[IO] No se encontró la instancia correspondiente al socket");
+                    log_error(logger, "[IO] No se encontro la instancia correspondiente al socket");
                     break;
                 }
 
                 instancia->ocupado = false;
+                instancia->pid_actual=-1;
                 log_info(logger, "[IO] Instancia de %s liberada", datos.dispositivo);
 
                 if (!queue_is_empty(disp->cola_bloqueados)) {
@@ -359,6 +359,7 @@ void* atender_dispositivo_io(void* arg){
 
                     enviar_peticion_IO(&peticion, instancia->socket);
                     instancia->ocupado = true;
+                    instancia->pid_actual = siguiente->pid;
 
                     log_info(logger, "[IO %s] Instancia atendiendo a PID=%d (%d ms)", datos.dispositivo, peticion.pid, peticion.tiempo_io);
                 }
@@ -389,13 +390,85 @@ void* atender_dispositivo_io(void* arg){
                     pthread_mutex_unlock(&mutex_ready);
                     sem_post(&sem_procesos_ready);
 
-                    log_info(logger, "## (%d) finalizó IO y pasa a READY", pcb->pid);
+                    log_info(logger, "## (%d) finalizo IO y pasa a READY", pcb->pid);
                 } else if (pcb->estado == ESTADO_SUSP_BLOCKED) {
                     manejar_fin_io(pcb->pid);
                 }
 
                 free(datos.dispositivo);
                 break;
+            }
+            case -1: {
+                log_error(logger, "[IO] Se detecto desconexion del socket %d", cliente);
+
+                pthread_mutex_lock(&mutex_io);
+
+                // recorremos todos los dispositivos para encontrar a que instancia pertenece
+                bool encontrada = false;
+
+                void eliminar_instancia_y_manejar_procesos(char* nombre_disp, void* valor_disp) { // esto lo declaro aca por se usa solamente para esto 
+                    if (encontrada) return;
+
+                    t_dispositivo_io* disp = (t_dispositivo_io*) valor_disp;
+
+                    for (int i = 0; i < list_size(disp->instancias); i++) {
+                        t_instancia_io* instancia = list_get(disp->instancias, i);
+                        if (instancia->socket == cliente) {
+                            // eliminar la instancia
+                            list_remove(disp->instancias, i);
+                            encontrada = true;
+
+                            log_warning(logger, "[IO] Instancia desconectada (socket %d) eliminada del dispositivo %s", cliente, nombre_disp);
+
+                            // si esta instancia estaba ejecutando IO para algun proceso, tambien finaliza todo
+                            if (instancia->ocupado && instancia->pid_actual != -1) {
+                                int pid_ejecutando = instancia->pid_actual;
+                                t_pcb* pcb = buscar_pcb_por_pid(pid_ejecutando);
+                                if (pcb) {
+                                    log_warning(logger, "[IO] Instancia %s ejecutaba IO para PID=%d finalizando proceso...", nombre_disp, pid_ejecutando);
+
+                                    if (pcb->estado == ESTADO_BLOCKED || pcb->estado == ESTADO_SUSP_BLOCKED) {
+                                        pthread_cancel(pcb->hilo_suspension);
+                                        pthread_join(pcb->hilo_suspension, NULL);
+                                    }
+
+                                    finalizar_proceso(pcb);
+                                } else {
+                                    log_warning(logger, "[IO] No se encontro PCB para PID=%d ejecutando en %s", pid_ejecutando, nombre_disp);
+                                }
+                            }
+
+                            free(instancia);
+
+                            // Si no quedan mas instancias ,finalizo los procesos
+                            if (list_is_empty(disp->instancias)) {
+                                log_warning(logger, "[IO] No quedan instancias activas de %s finalizando procesos bloqueados...", nombre_disp);
+
+                                while (!queue_is_empty(disp->cola_bloqueados)) {
+                                    t_pcb* pcb_bloqueado = queue_pop(disp->cola_bloqueados);
+
+                                    log_info(logger, "[IO] Finalizando PID=%d bloqueado en %s", pcb_bloqueado->pid, nombre_disp);
+
+                                    pthread_cancel(pcb_bloqueado->hilo_suspension);
+                                    pthread_join(pcb_bloqueado->hilo_suspension, NULL);
+
+                                    finalizar_proceso(pcb_bloqueado);
+                                }
+                            }
+
+                            break;
+                        }
+                    }
+                }
+
+                dictionary_iterator(dispositivos_io, eliminar_instancia_y_manejar_procesos);
+
+                if (!encontrada) {
+                    log_warning(logger, "[IO] Instancia desconectada (socket %d) no encontrada en ninguna lista", cliente);
+                }
+
+                pthread_mutex_unlock(&mutex_io);
+                return NULL;
             }
         }
     }

@@ -7,6 +7,7 @@
 typedef struct {
     int socket;
     bool ocupado;
+    int pid_actual;
 } t_instancia_io;
 
 typedef struct {

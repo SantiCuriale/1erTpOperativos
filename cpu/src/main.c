@@ -13,6 +13,7 @@
 
 bool cache_activada = false;
 bool tlb_activada = false;
+int retardo_cache;
 
 int TAM_PAGINA;
 int ENTRADAS_POR_TABLA;
@@ -68,13 +69,14 @@ int main(int argc, char* argv[]) {
 
     int entradas_cache = config_get_int_value(config, "ENTRADAS_CACHE");
     char* reemplazo_cache = config_get_string_value(config, "REEMPLAZO_CACHE");
+    int retardo_cache = config_get_int_value(config, "RETARDO_CACHE");
 
     if (entradas_cache == 0) {
-        log_info(logger, "Caché Deshabilitada");
+        log_info(logger, "Cache Deshabilitada");
     } else {
         cache_activada = true;
         iniciar_cache(entradas_cache, reemplazo_cache);
-        log_info(logger, "Caché Habilitada");
+        log_info(logger, "Cache Habilitada");
     }
 
     // Conexiones

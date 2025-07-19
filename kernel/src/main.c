@@ -34,6 +34,7 @@ t_log_level info_log;
 // === Prototipos ===
 void cargar_configuracion(t_config* config);
 void inicializar_estructuras_globales();
+void destruir_dispositivo_io(void* ptr);
 
 // === Main ===
 int main(int argc, char* argv[]){
@@ -80,6 +81,8 @@ int main(int argc, char* argv[]){
 
     config_destroy(config);
     log_destroy(logger);
+    dictionary_destroy_and_destroy_elements(dispositivos_io,destruir_dispositivo_io);
+
 
     return EXIT_SUCCESS;
 }
@@ -107,4 +110,10 @@ void inicializar_estructuras_globales(){
     dispositivos_io = dictionary_create();
     procesos_en_ejecucion = list_create();
     lista_global_procesos = list_create();
+}
+
+void destruir_dispositivo_io(void* ptr){
+    t_dispositivo_io* dispositivo = (t_dispositivo_io*) ptr;
+    queue_destroy(dispositivo->cola_bloqueados); 
+    free(dispositivo); 
 }

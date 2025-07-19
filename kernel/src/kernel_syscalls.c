@@ -176,6 +176,7 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
 
             enviar_peticion_IO(&peticion, instancia->socket);
             instancia->ocupado = true;
+            instancia->pid_actual = siguiente->pid;
 
             log_info(logger, "Kernel → IO %s (instancia %d): PID %d ejecutando IO (%d ms)", instruccion.dispositivo, i, peticion.pid, peticion.tiempo_io);
         }
