@@ -49,20 +49,21 @@ void handshake_memoria(t_log* logger, int socket_cliente, int tam_pagina, int en
 }
 
 int buscar_marco_libre() {
-    int marco = -1;
+ int marco = -1;
 
     pthread_mutex_lock(&mutex_bitmap_marcos);
-    
+
     for (int i = 0; i < cantidad_marcos; i++) {
         if (!bitmap_marcos[i]) {
             marco = i;
+            bitmap_marcos[i] = true;  // marcar como ocupado
             break;
         }
     }
-    
+
     pthread_mutex_unlock(&mutex_bitmap_marcos);
 
-    return marco; // devuelve el índice o -1 si no encontró
+    return marco;
 }
 
 t_tabla_nivel* crear_tabla(int nivel_actual, int nivel_final, int entradas_por_tabla) {
@@ -208,16 +209,13 @@ void manejar_write(int socket_cliente, t_log* logger) {
 }
 
 void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
-
     t_mmu_solicitud solicitud = recibir_mmu_solicitud(socket_cliente);
-
     int nro_pagina = solicitud.direccion_logica / tam_pagina;
 
-    log_info(logger, "[OBTENER_MARCO_FINAL] PID=%d, Dirección lógica=%d, Página=%d", solicitud.pid, solicitud.direccion_logica, nro_pagina);
-
+    log_info(logger, "[OBTENER_MARCO_FINAL] PID=%d, Dirección lógica=%d, Página=%d",
+             solicitud.pid, solicitud.direccion_logica, nro_pagina);
 
     t_proceso* proceso = buscar_proceso(solicitud.pid);
-  
     if (!proceso) {
         log_error(logger, "PID=%d no encontrado", solicitud.pid);
         int marco_error = -1;
@@ -225,18 +223,13 @@ void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
         return;
     }
 
-    // PROTEGEMOS EL ACCESO A LA MEMORIA / TABLAS DE PÁGINAS
-    //pthread_mutex_lock(&mutex_memoria);
-
     t_tabla_nivel* tabla_actual = proceso->tabla_1er_nivel;
     int nivel = 1;
 
     while (!tabla_actual->es_nivel_final) {
         int entrada = (nro_pagina / (int)pow(entradas_por_tabla, cantidad_niveles - nivel - 1)) % entradas_por_tabla;
-        log_info(logger, "Navegando nivel %d: entrada = %d", nivel, entrada);
         tabla_actual = (t_tabla_nivel*) list_get(tabla_actual->entradas, entrada);
         if (!tabla_actual) {
-            //pthread_mutex_unlock(&mutex_memoria);
             log_error(logger, "Nivel intermedio %d no encontrado", nivel);
             int marco_error = -1;
             enviar_instruccion_con_int(MARCO_O_TABLA, marco_error, socket_cliente);
@@ -248,13 +241,30 @@ void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
     int entrada_final = nro_pagina % entradas_por_tabla;
     t_pagina* pagina = list_get(tabla_actual->entradas, entrada_final);
 
-    int marco = (pagina && pagina->presente) ? pagina->marco : -1;
+    int marco = -1;
 
-    //pthread_mutex_unlock(&mutex_memoria);
+    if (pagina) {
+        if (!pagina->presente) {
+            // ASIGNAMOS MARCO SI LA PÁGINA NO ESTÁ PRESENTE
+            marco = buscar_marco_libre(); // función que implementás vos
+            if (marco == -1) {
+                log_error(logger, "No hay marcos libres para asignar a página %d", nro_pagina);
+            } else {
+                pagina->marco = marco;
+                pagina->presente = true;
+                pagina->modificada = false;
+                pagina->uso = true;
+                log_info(logger, "[MARCO ASIGNADO] Página %d → Marco %d", nro_pagina, marco);
+            }
+        } else {
+            marco = pagina->marco;
+        }
+    }
 
     log_info(logger, "PID=%d - Página=%d - Marco=%d", solicitud.pid, nro_pagina, marco);
     enviar_instruccion_con_int(MARCO_O_TABLA, marco, socket_cliente);
 }
+
 
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
     
