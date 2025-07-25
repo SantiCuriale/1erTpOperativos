@@ -572,14 +572,18 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
 
     loggear_metricas_proceso(proceso, logger);
 
-    //Ya estan sincronizadas en la definicion de las funciones
-    liberar_tabla_multinivel(proceso->tabla_1er_nivel);
-    liberar_marcos_asignados(proceso);
+
 
     destruir_proceso(proceso);  // libera memoria del struct
 
     int cod_op = RESPUESTA_OK;
     send(socket_cliente, &cod_op, sizeof(int), 0);
+
+    log_info(logger, "Proceso destruido mensaje enviado a kernel ");
+    
+    //Ya estan sincronizadas en la definicion de las funciones
+    liberar_tabla_multinivel(proceso->tabla_1er_nivel);
+    liberar_marcos_asignados(proceso);
 
 }
 
