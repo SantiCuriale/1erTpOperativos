@@ -308,10 +308,7 @@ void* temporizador_suspension(void* arg) {
     t_pcb* pcb_temp = (t_pcb*)arg;
 
     log_info(logger, "Tengo sueño y me voy a mimir %d", tiempo_suspension);
-
-        int64_t TIEMPO_REAL_IO = (tiempo_suspension /1000);
-
-         sleep(TIEMPO_REAL_IO);
+    usleep(tiempo_suspension);
 
     t_pcb* pcb = buscar_pcb_por_pid(pcb_temp->pid);
 

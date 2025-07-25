@@ -152,9 +152,8 @@ void* atender_cpu_dispatch(void* arg){
             }
             
             case IO: {
+                usleep(1000);
                 t_ejecucion* ejec = obtener_ejecucion_por_socket_dispatch(socket_dispatch);
-                
-                
                 
                 if(ejec == NULL){
                     log_error(logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
@@ -171,12 +170,12 @@ void* atender_cpu_dispatch(void* arg){
                 syscall_io(inst, logger, pcb_en_ejecucion); 
 
                 finalizar_ejecucion(pcb_en_ejecucion->pid);
-
                 
                 break;
             }
 
             case EXIT: {
+                usleep(1000);
                 t_ejecucion* ejec = obtener_ejecucion_por_socket_dispatch(socket_dispatch);
 
                 if(ejec == NULL){
@@ -194,6 +193,7 @@ void* atender_cpu_dispatch(void* arg){
             }
             
             case DUMP_MEMORY: {
+                usleep(1000);
                 t_ejecucion* ejec = obtener_ejecucion_por_socket_dispatch(socket_dispatch);
 
                 if(ejec == NULL){

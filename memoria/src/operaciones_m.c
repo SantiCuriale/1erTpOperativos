@@ -25,6 +25,7 @@ extern t_list* lista_scripts; // lista de t_script*
 extern t_log* logger;
 extern char* ruta_base_scripts;
 extern int retardo_memoria;
+extern char* dump_path;
 
 extern t_dictionary* metricas_por_pid;
 extern t_dictionary* swap_map;
@@ -104,6 +105,8 @@ void manejar_read(int socket_cliente, t_log* logger) {
     log_info(logger, "[READ] PID=%d | Dirección física: %d | Tamaño: %d", pid, direccion_fisica, tamanio);
 
     // Buscar proceso
+    usleep(retardo_memoria);
+
  
     t_proceso* proceso = buscar_proceso(pid);
 
@@ -172,7 +175,7 @@ void manejar_write(int socket_cliente, t_log* logger) {
 
     log_info(logger, "[WRITE] PID=%d | Dirección física: %d | Datos: %.20s", pid, direccion_fisica, datos);
 
-    usleep(retardo_memoria * 500);
+    usleep(retardo_memoria);
 
     if (direccion_fisica + tam_pagina > tam_memoria) {
         log_error(logger, "Dirección fuera de rango en WRITE: PID=%d", pid);
@@ -209,6 +212,7 @@ void manejar_write(int socket_cliente, t_log* logger) {
 }
 
 void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
+    usleep(retardo_memoria);
     t_mmu_solicitud solicitud = recibir_mmu_solicitud(socket_cliente);
     int nro_pagina = solicitud.direccion_logica / tam_pagina;
 
@@ -267,7 +271,8 @@ void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
 
 
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
-    
+    usleep(retardo_memoria);
+
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
 
@@ -293,6 +298,7 @@ void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
 }
 
 void manejar_escribir_pagina_completa(int socket_cliente, t_log* logger) {
+    usleep(retardo_memoria);
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
 
@@ -411,6 +417,7 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
 // proteje de accesos a memoria toda la funicon suspender proceso
 void suspender_proceso_protegido(int socket_cliente, t_log* logger){
     //pthread_mutex_lock(&mutex_memoria);
+    usleep(retardo_swap);
     suspender_proceso(socket_cliente, logger);
     //pthread_mutex_unlock(&mutex_memoria);
 }
@@ -421,6 +428,8 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
     int pid;
     memcpy(&pid, buffer, sizeof(int));
     free(buffer);
+
+    usleep(retardo_swap);
 
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
@@ -537,6 +546,7 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
 
     int index = -1;
 
+    usleep(retardo_memoria);
     // Proteger acceso a lista_procesos para buscar índice
     //pthread_mutex_lock(&mutex_lista_procesos);
     for (int i = 0; i < list_size(lista_procesos); i++) {
@@ -694,6 +704,7 @@ void dump_memoria(int socket_cliente, t_log* logger) {
     log_info(logger, "## PID: %d - Memory Dump solicitado", pid);
     t_proceso* proceso = buscar_proceso(pid);
    
+    usleep(retardo_memoria);
 
     if (!proceso) {
         log_error(logger, "PID %d no encontrado para dump", pid);
@@ -701,10 +712,10 @@ void dump_memoria(int socket_cliente, t_log* logger) {
     }
 
     time_t ahora = time(NULL);
-    char nombre_archivo[64];
-    snprintf(nombre_archivo, sizeof(nombre_archivo), "%d-%ld.dmp", pid, ahora);
+    char ruta_completa[64];
+    snprintf(ruta_completa, sizeof(ruta_completa), "%s%d-%ld.dmp",dump_path, pid, ahora);
 
-    FILE* dump = fopen(nombre_archivo, "wb");
+    FILE* dump = fopen(ruta_completa, "wb");
     if (!dump) {
         log_error(logger, "Error al crear archivo de dump");
         int op = DUMP_ERROR;
@@ -717,7 +728,7 @@ void dump_memoria(int socket_cliente, t_log* logger) {
     dump_paginas_protegido(dump, proceso->tabla_1er_nivel, 1);
 
     fclose(dump);
-    log_info(logger, "## PID: %d - Memory Dump generado en: %s", pid, nombre_archivo);
+    log_info(logger, "## PID: %d - Memory Dump generado en: %s", pid, ruta_completa);
 
     int op = DUMP_FINALIZADO_OK;
     send(socket_cliente, &op, sizeof(int), 0);
