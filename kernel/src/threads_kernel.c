@@ -12,6 +12,7 @@
 #include <semaphore.h>
 
 extern t_log* logger;
+extern int tiempo_suspension;
 
 // variable global 
 extern t_list* lista_cpus;
@@ -391,7 +392,15 @@ void* atender_dispositivo_io(void* arg){
 
                     log_info(logger, "## (%d) finalizo IO y pasa a READY", pcb->pid);
                 } else if (pcb->estado == ESTADO_SUSP_BLOCKED) {
-                    manejar_fin_io(pcb->pid);
+                    //manejar_fin_io(pcb->pid);
+                    
+                        
+
+                        cambiar_estado_con_metricas(pcb, ESTADO_SUSP_READY);
+                        pthread_mutex_lock(&mutex_susp_ready);
+                        queue_push(cola_susp_ready, pcb);
+                        pthread_mutex_unlock(&mutex_susp_ready);
+                        sem_post(&sem_procesos_susp_ready);
                 }
 
                 free(datos.dispositivo);
@@ -399,7 +408,6 @@ void* atender_dispositivo_io(void* arg){
             }
             case -1: {
                 log_error(logger, "[IO] Se detecto desconexion del socket %d", cliente);
-
                 pthread_mutex_lock(&mutex_io);
 
                 // recorremos todos los dispositivos para encontrar a que instancia pertenece
