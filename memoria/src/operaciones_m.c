@@ -583,6 +583,9 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
     
     //Ya estan sincronizadas en la definicion de las funciones
     liberar_tabla_multinivel(proceso->tabla_1er_nivel);
+    
+   // log_info(logger, "Tabla primer nivel iberada ");
+    
     liberar_marcos_asignados(proceso);
 
 }
