@@ -35,6 +35,7 @@ typedef struct {
     pthread_t hilo_suspension;
     int tiempo_inicio_exec;
     int tiempo_io_pendiente;
+    char* nombre_dispositivo_io;
 } t_pcb;
 
 typedef struct {
@@ -90,5 +91,8 @@ void registrar_ejecucion(t_pcb* pcb, int socket_dispatch, int socket_interrupt);
 t_ejecucion* obtener_ejecucion_por_socket_dispatch(int socket_dispatch);
 void enviar_interrupcion_a_cpu_de_pid(int pid);
 t_pcb* obtener_pcb_con_mayor_estimacion();
+
+void finalizar_todos_los_procesos_bloqueados_por(char* dispositivo);
+
 
 #endif // PLANIFICADOR_H

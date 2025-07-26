@@ -145,12 +145,14 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
     pthread_mutex_lock(&mutex_io);
 
     t_dispositivo_io* disp = dictionary_get(dispositivos_io, instruccion.dispositivo);
-    if (disp == NULL) {
+    if (disp == NULL || list_is_empty(disp->instancias)) {
         pthread_mutex_unlock(&mutex_io);
-        log_error(logger, "Dispositivo %s no encontrado. PID %d → EXIT", instruccion.dispositivo, pcb->pid);
+        log_error(logger, "Dispositivo %s no encontrado o sin instancias. PID %d → EXIT", instruccion.dispositivo, pcb->pid);
         finalizar_proceso(pcb);
         return;
     }
+
+    pcb->nombre_dispositivo_io = strdup(instruccion.dispositivo);
 
     // Bloquear proceso
     cambiar_estado_con_metricas(pcb,ESTADO_BLOCKED);

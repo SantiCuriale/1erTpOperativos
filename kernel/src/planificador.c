@@ -105,7 +105,7 @@ void finalizar_proceso(t_pcb* pcb) {
         return;
     }
 
-    log_info(logger, "Memoria confirmó la finalización del proceso PID=%d", pcb->pid);
+    log_info(logger, "Memoria confirmo la finalizacion del proceso PID=%d", pcb->pid);
     liberar_conexion(socket_mem);
     eliminar_paquete(paquete);
     free(stream);
@@ -650,3 +650,18 @@ void enviar_interrupcion_a_cpu_de_pid(int pid) {
     send(socket_interrupt, &op, sizeof(int), 0);
 }
 
+void finalizar_todos_los_procesos_bloqueados_por(char* dispositivo) {
+    for (int i = 0; i < list_size(lista_global_procesos); i++) {
+        t_pcb* pcb = list_get(lista_global_procesos, i);
+        if (
+            (pcb->estado == ESTADO_BLOCKED || pcb->estado == ESTADO_SUSP_BLOCKED)
+            && strcmp(pcb->nombre_dispositivo_io, dispositivo) == 0
+            && pcb->nombre_dispositivo_io != NULL
+        ) {
+            log_info(logger, "[IO] Finalizando PID=%d bloqueado/suspendido en %s", pcb->pid, dispositivo);
+            pthread_cancel(pcb->hilo_suspension);
+            pthread_join(pcb->hilo_suspension, NULL);
+            finalizar_proceso(pcb);
+        }
+    }
+}

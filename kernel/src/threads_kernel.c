@@ -409,7 +409,7 @@ void* atender_dispositivo_io(void* arg){
             case -1: {
                 log_error(logger, "[IO] Se detecto desconexion del socket %d", cliente);
                 pthread_mutex_lock(&mutex_io);
-
+                usleep(tiempo_suspension);
                 // recorremos todos los dispositivos para encontrar a que instancia pertenece
                 bool encontrada = false;
 
@@ -424,7 +424,7 @@ void* atender_dispositivo_io(void* arg){
                             // eliminar la instancia
                             list_remove(disp->instancias, i);
                             encontrada = true;
-
+                            usleep(tiempo_suspension);
                             log_warning(logger, "[IO] Instancia desconectada (socket %d) eliminada del dispositivo %s", cliente, nombre_disp);
 
                             // si esta instancia estaba ejecutando IO para algun proceso, tambien finaliza todo
@@ -435,8 +435,10 @@ void* atender_dispositivo_io(void* arg){
                                     log_warning(logger, "[IO] Instancia %s ejecutaba IO para PID=%d finalizando proceso...", nombre_disp, pid_ejecutando);
 
                                     if (pcb->estado == ESTADO_BLOCKED || pcb->estado == ESTADO_SUSP_BLOCKED) {
+                                        log_info(logger, "[DEBUG] Cancelando hilo de suspensión de PID=%d", pcb->pid);
                                         pthread_cancel(pcb->hilo_suspension);
                                         pthread_join(pcb->hilo_suspension, NULL);
+                                        log_info(logger, "[DEBUG] Hilo suspendido join finalizado PID=%d", pcb->pid);
                                     }
 
                                     finalizar_proceso(pcb);
@@ -449,19 +451,10 @@ void* atender_dispositivo_io(void* arg){
 
                             // Si no quedan mas instancias ,finalizo los procesos
                             if (list_is_empty(disp->instancias)) {
-                                log_warning(logger, "[IO] No quedan instancias activas de %s finalizando procesos bloqueados...", nombre_disp);
-
-                                while (!queue_is_empty(disp->cola_bloqueados)) {
-                                    t_pcb* pcb_bloqueado = queue_pop(disp->cola_bloqueados);
-
-                                    log_info(logger, "[IO] Finalizando PID=%d bloqueado en %s", pcb_bloqueado->pid, nombre_disp);
-
-                                    pthread_cancel(pcb_bloqueado->hilo_suspension);
-                                    pthread_join(pcb_bloqueado->hilo_suspension, NULL);
-
-                                    finalizar_proceso(pcb_bloqueado);
-                                }
+                            log_warning(logger, "[IO] No quedan instancias activas de %s finalizando procesos bloqueados...", nombre_disp);
+                            finalizar_todos_los_procesos_bloqueados_por(nombre_disp);
                             }
+
 
                             break;
                         }
