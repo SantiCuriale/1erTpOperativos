@@ -95,4 +95,7 @@ void manejar_escribir_pagina_completa(int socket_cliente, t_log* logger);
 void manejar_obtener_marco_final(int socket_cliente, t_log* logger);
 void manejar_obtener_tabla_o_marco(int socket_cliente, t_log* logger);
 
+// Debuggin
+int contar_marcos_libres();
+
 #endif

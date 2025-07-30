@@ -480,10 +480,11 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
 
             int indice_final = pagina_idx;
             t_pagina* pagina = list_get(tabla_actual->entradas, indice_final);
-
+            log_info(logger, "Cantida de marcos igual %d ", cantidad_marcos);
             int marco = -1;
             for (int i = 0; i < cantidad_marcos; i++) {
                 if (!bitmap_marcos[i]) {
+                    log_info(logger ,"%d", i);
                     marco = i;
                     bitmap_marcos[i] = true;
                     break;
@@ -572,19 +573,30 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
 
     loggear_metricas_proceso(proceso, logger);
 
+    //int marcos_libres1 = contar_marcos_libres();
+    //log_info(logger, "Marcos libres actualmente en memoria %d", marcos_libres1);
+
+    liberar_marcos_asignados(proceso);
+
+
+    log_info(logger, "Marcos asignados liberados ");
+
     //Ya estan sincronizadas en la definicion de las funciones
     liberar_tabla_multinivel(proceso->tabla_1er_nivel);
     
-    // log_info(logger, "Tabla primer nivel liberada ");
+    log_info(logger, "Tabla primer nivel liberada ");
     
-    liberar_marcos_asignados(proceso);
+
 
     destruir_proceso(proceso);  // libera memoria del struct
-
+    log_info(logger, "Proceso destruido ");
     int cod_op = RESPUESTA_OK;
     send(socket_cliente, &cod_op, sizeof(int), 0);
 
     log_info(logger, "Proceso destruido mensaje enviado a kernel ");
+
+    //int marcos_libres = contar_marcos_libres();
+    //log_info(logger, "Marcos libres actualmente en memoria %d", marcos_libres);
 
 }
 
@@ -625,11 +637,12 @@ void liberar_tabla_multinivel(t_tabla_nivel* tabla) {
 
 void liberar_marcos_asignados(t_proceso* proceso) {
     int paginas = proceso->tamanio / tam_pagina;
+    log_info(logger, "El proceso tiene %d paginas", paginas );
     
     for (int i = 0; i < paginas; i++) {
         t_pagina* pagina = obtener_pagina(proceso, i);
         if (pagina && pagina->presente) {
-            
+            log_error(logger, "MARCO LIBERADO");
             bitmap_marcos[pagina->marco] = false;
             
         }
@@ -1331,3 +1344,15 @@ t_instruccion* parsear_linea(char* linea, t_log* logger) {
     return instruccio;
 }
 
+
+
+//Debuggin
+int contar_marcos_libres() {
+    int libres = 0;
+    for (int i = 0; i < cantidad_marcos; i++) {
+        if (!bitmap_marcos[i]) {
+            libres++;
+        }
+    }
+    return libres;
+}
