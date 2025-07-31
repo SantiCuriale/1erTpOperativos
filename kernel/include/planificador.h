@@ -67,6 +67,7 @@ bool comparar_por_tamanio(void* a, void* b);
 bool comparar_estimaciones(void* a, void* b);
 void* temporizador_suspension(void* arg);
 int timestamp_milisegundos();
+void calcular_y_actualizar_rafaga(t_pcb* pcb_local);
 
 // Crear Procesos 
 void crear_proceso(int pid, int tamanio, char* ruta_archivo);

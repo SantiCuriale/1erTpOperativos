@@ -591,6 +591,12 @@ t_ejecucion* obtener_ejecucion_por_pid(int pid) {
 }
 
 void finalizar_ejecucion(int pid) {
+
+    log_info(logger, "[DEBUG] Intentando finalizar ejecución de PID=%d", pid);
+    log_info(logger, "[DEBUG] Procesos en ejecución ANTES: %d", list_size(procesos_en_ejecucion));
+
+
+
     bool _match(void* elem) {
         t_ejecucion* ejec = (t_ejecucion*)elem;
         return ejec->pcb->pid == pid;
@@ -664,4 +670,28 @@ void finalizar_todos_los_procesos_bloqueados_por(char* dispositivo) {
             finalizar_proceso(pcb);
         }
     }
+}
+
+void calcular_y_actualizar_rafaga(t_pcb* pcb) {
+    if (pcb == NULL) {
+        log_error(logger, "Error: PCB NULL en cálculo de ráfaga");
+        return;
+    }
+
+    // Calcular tiempo de ráfaga real
+    int fin = timestamp_milisegundos();
+    int rafaga_real = fin - pcb->tiempo_inicio_exec;
+
+    // Aplicar fórmula SJF/SRT: nueva_estimacion = alfa * rafaga_real + (1 - alfa) * estimacion_anterior
+    float nueva_estimacion = alfa * rafaga_real + (1 - alfa) * pcb->estimacion_rafaga;
+
+    // Actualizar estimación
+    pcb->estimacion_rafaga = nueva_estimacion;
+
+    // Log de la actualización
+    log_info(logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", 
+             pcb->pid, rafaga_real, nueva_estimacion);
+
+    // Actualizar en la lista global
+    actualizar_pcb_en_lista_global(pcb);
 }

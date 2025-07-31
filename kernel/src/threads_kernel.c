@@ -99,6 +99,7 @@ void* atender_cpu_dispatch(void* arg){
                 break;
             }
 
+            
             case DEVOLVER_CONTEXTO: {
                 log_info(logger, "[DISPATCH] Recibí DEVOLVER_CONTEXTO");
                 
@@ -111,19 +112,11 @@ void* atender_cpu_dispatch(void* arg){
                     break;
                 }
 
-                t_pcb* pcb_aux = buscar_pcb_por_pid(pcb_recibida->pid);
-                
-                int fin = timestamp_milisegundos();
-                int rafaga_real = fin - pcb_aux->tiempo_inicio_exec;
-                float nueva_estimacion = alfa * rafaga_real + (1 - alfa) * pcb_aux->estimacion_rafaga;
-                
-                pcb_aux->estimacion_rafaga = nueva_estimacion;
+                t_pcb* pcb_local = buscar_pcb_por_pid(pcb_recibida->pid);
 
-                pcb_aux->program_counter = pcb_recibida->program_counter;
+                pcb_local->program_counter = pcb_recibida->program_counter;
                 
-                log_info(logger, "## (%d) Ráfaga real: %d ms | Nueva estimación: %.2f ms", pcb_aux->pid, rafaga_real, nueva_estimacion);
-
-                actualizar_pcb_en_lista_global(pcb_aux);
+                actualizar_pcb_en_lista_global(pcb_local);
                 
                 break;
             }
@@ -136,7 +129,26 @@ void* atender_cpu_dispatch(void* arg){
                     break;
                 }
 
+
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
+
+                // Calcular cuánto ejecutó
+                int tiempo_fin = timestamp_milisegundos();
+                int tiempo_ejecutado = tiempo_fin - pcb_en_ejecucion->tiempo_inicio_exec;
+
+                // Actualizar estimación con lo que le falta por ejecutar
+                pcb_en_ejecucion->estimacion_rafaga -= tiempo_ejecutado;
+
+                // Por si acaso, que no quede en negativo
+                if (pcb_en_ejecucion->estimacion_rafaga < 0)
+                    pcb_en_ejecucion->estimacion_rafaga = 0;
+
+                log_info(logger, "## (%d) - Tiempo ejecutado hasta desalojo: %d ms | Estimación restante: %.2f ms",
+                        pcb_en_ejecucion->pid, tiempo_ejecutado, pcb_en_ejecucion->estimacion_rafaga);
+
+                finalizar_ejecucion(pcb_en_ejecucion->pid);
+
+                marcar_cpu_libre_por_socket(socket_dispatch);
 
                 log_info(logger, "## (%d) - Desalojo por algoritmo SJF/SRT", pcb_en_ejecucion->pid);
 
@@ -148,7 +160,7 @@ void* atender_cpu_dispatch(void* arg){
                 sem_post(&sem_desalojo);
                 sem_post(&sem_procesos_ready);
                 
-                marcar_cpu_libre_por_socket(socket_dispatch);
+                
                 break;
             }
             
@@ -166,11 +178,13 @@ void* atender_cpu_dispatch(void* arg){
 
                 t_instruc_io inst = recibir_instruct_io(socket_dispatch);
 
+                finalizar_ejecucion(pcb_en_ejecucion->pid);
+
                 marcar_cpu_libre_por_socket(socket_dispatch);
 
                 syscall_io(inst, logger, pcb_en_ejecucion); 
 
-                finalizar_ejecucion(pcb_en_ejecucion->pid);
+                
                 
                 break;
             }
@@ -183,13 +197,21 @@ void* atender_cpu_dispatch(void* arg){
                     log_error(logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
                     break;
                 }
-
-                marcar_cpu_libre_por_socket(socket_dispatch);
                 
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
+
+                finalizar_ejecucion(pcb_en_ejecucion->pid);  
+
+                marcar_cpu_libre_por_socket(socket_dispatch);
     
                 syscall_exit(pcb_en_ejecucion);
-                finalizar_ejecucion(pcb_en_ejecucion->pid);          
+                  
+
+
+                if (!list_is_empty(lista_ready)) {
+                sem_post(&sem_procesos_ready);
+                log_info(logger, "[EXIT] Despertando PCP - hay procesos en READY esperando");
+    }      
                 break;
             }
             
@@ -201,13 +223,19 @@ void* atender_cpu_dispatch(void* arg){
                     log_error(logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
                     break;
                 }
+
                 
-                marcar_cpu_libre_por_socket(socket_dispatch);
                 
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
 
-                syscall_dump_memory(pcb_en_ejecucion);
                 finalizar_ejecucion(pcb_en_ejecucion->pid);
+                
+                marcar_cpu_libre_por_socket(socket_dispatch);
+
+                syscall_dump_memory(pcb_en_ejecucion);
+
+                calcular_y_actualizar_rafaga(pcb_en_ejecucion);
+                
                 break;
             }
             
@@ -375,6 +403,8 @@ void* atender_dispositivo_io(void* arg){
                 }
 
                 pcb->tiempo_io_pendiente = 0;
+
+                calcular_y_actualizar_rafaga(pcb);
 
                 if (pcb->estado == ESTADO_BLOCKED) {
                     
