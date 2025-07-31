@@ -377,7 +377,7 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
 
                     size_t escritos = fwrite(datos_pagina, tam_pagina, 1, swap);
                     if (escritos != 1) {
-                        log_error(logger, "Error al escribir página %d del PID %d en swap", nro_pagina, pid);
+                        log_error(logger, "Error al escribir pagina %d del PID %d en swap", nro_pagina, pid);
                         continue;
                     }
                     
@@ -528,7 +528,7 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
     if (restauradas >= 0) {
         cod_op = RESPUESTA_OK;
     } else {
-        log_warning(logger, "No se restauraron páginas para el PID %d", pid);
+        log_warning(logger, "No se restauraron paginas para el PID %d", pid);
         cod_op = ERROR_SIN_ESPACIO;
     }
 
@@ -600,14 +600,15 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
 void loggear_metricas_proceso(t_proceso* proceso, t_log* logger) {
     t_metricas* m = proceso->metricas;
 
-    log_info(logger, "========== MÉTRICAS DEL PROCESO PID=%d ==========", proceso->pid);
-    log_info(logger, "Accesos a Tablas de Páginas: %d", m->acc_tp);
-    log_info(logger, "Instrucciones solicitadas: %d", m->inst_fetch);
-    log_info(logger, "Lecturas de memoria: %d", m->lecturas);
-    log_info(logger, "Escrituras de memoria: %d", m->escrituras);
-    log_info(logger, "Subidas (swap in): %d", m->swap_in);
-    log_info(logger, "Bajadas (swap out): %d", m->swap_out);
-    log_info(logger, "==================================================");
+    log_info(logger, "## PID: %d - Proceso Destruido - Metricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP: %d; Mem.Prin.: %d; Lec.Mem.: %d; Esc.Mem.: %d",
+        proceso->pid,
+        m->acc_tp,
+        m->inst_fetch,
+        m->swap_out,
+        m->swap_in,      
+        m->lecturas,
+        m->escrituras
+    );
 }
 
 void liberar_tabla_multinivel(t_tabla_nivel* tabla) {
