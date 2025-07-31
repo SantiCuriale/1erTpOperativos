@@ -351,45 +351,58 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
     int paginas_guardadas = 0;
 
     
-    void guardar_paginas(t_tabla_nivel* tabla, int nivel_actual, int pagina_base) {
+        void guardar_paginas(t_tabla_nivel* tabla, int nivel_actual, int pagina_base) {
+        //log_info(logger, "[DEBUG SUSPENDER] Nivel actual: %d, Pagina Base: %d, Es nivel final: %d", nivel_actual, pagina_base, tabla->es_nivel_final);
+
         int entradas = entradas_por_tabla;
-        int paginas_por_nivel = pow(entradas_por_tabla, cantidad_niveles - nivel_actual);
+        int paginas_por_nivel = pow(entradas_por_tabla, cantidad_niveles - nivel_actual); 
 
         for (int i = 0; i < entradas; i++) {
+            //log_info(logger, "[DEBUG SUSPENDER] Iterando en Nivel %d, Indice %d", nivel_actual, i);
             if (!tabla->es_nivel_final) {
                 t_tabla_nivel* tabla_siguiente = list_get(tabla->entradas, i);
                 if (tabla_siguiente != NULL) {
+                    //log_info(logger, "[DEBUG SUSPENDER]   --> Entrando a subtabla en indice %d", i);
                     guardar_paginas(tabla_siguiente, nivel_actual + 1, pagina_base + i * paginas_por_nivel);
+                } else {
+                    //log_warning(logger, "[DEBUG SUSPENDER]   --> Entrada %d en Nivel %d es NULL. Se salta esta rama.", i, nivel_actual);
                 }
             } else {
                 t_pagina* pagina = list_get(tabla->entradas, i);
-                if (pagina != NULL && pagina->presente) {
-                    int nro_pagina = pagina_base + i;
+                if (pagina != NULL) {
+                // log_info(logger, "[DEBUG SUSPENDER]   --> En Nivel FINAL, Pagina %d: Presente=%d, Marco=%d", pagina_base + i, pagina->presente, pagina->marco);
+                    if (pagina->presente) {
+                        
+                        int nro_pagina = pagina_base + i;
 
-                    fwrite(&pid, sizeof(int), 1, swap);
-                    fwrite(&nro_pagina, sizeof(int), 1, swap);
-                    long offset = ftell(swap);
+                        fwrite(&pid, sizeof(int), 1, swap);
+                        fwrite(&nro_pagina, sizeof(int), 1, swap);
+                        long offset = ftell(swap);
 
-                    void* datos_pagina = memoria_usuario + pagina->marco * tam_pagina;
+                        void* datos_pagina = memoria_usuario + pagina->marco * tam_pagina;
 
-                    size_t escritos = fwrite(datos_pagina, tam_pagina, 1, swap);
-                    if (escritos != 1) {
-                        log_error(logger, "Error al escribir pagina %d del PID %d en swap", nro_pagina, pid);
-                        continue;
+                        size_t escritos = fwrite(datos_pagina, tam_pagina, 1, swap);
+                        if (escritos != 1) {
+                            log_error(logger, "Error al escribir pagina %d del PID %d en swap", nro_pagina, pid);
+                            continue;
+                        }
+
+                        bitmap_marcos[pagina->marco] = false;
+                        pagina->presente = false;
+                        pagina->marco = -1;
+
+                        paginas_guardadas++;
+                        proceso->metricas->swap_out++;
+
+                        t_entrada_swap* entrada = malloc(sizeof(t_entrada_swap));
+                        entrada->pid = pid;
+                        entrada->nro_pagina = nro_pagina;
+                        entrada->offset = offset;
+                        list_add(lista_entradas_swap, entrada);
+                        
                     }
-
-                    bitmap_marcos[pagina->marco] = false;
-                    pagina->presente = false;
-                    pagina->marco = -1;
-
-                    paginas_guardadas++;
-                    proceso->metricas->swap_out++;
-
-                    t_entrada_swap* entrada = malloc(sizeof(t_entrada_swap));
-                    entrada->pid = pid;
-                    entrada->nro_pagina = nro_pagina;
-                    entrada->offset = offset;
-                    list_add(lista_entradas_swap, entrada);
+                } else {
+                    //log_info(logger, "[DEBUG SUSPENDER]   --> En Nivel FINAL, Entrada %d es NULL (no hay página).", pagina_base + i);
                 }
             }
         }
@@ -402,7 +415,7 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
     fclose(swap);
     //pthread_mutex_unlock(&mutex_swap);
 
-    log_info(logger, "## PID: %d - Proceso suspendido - Páginas guardadas: %d", pid, paginas_guardadas);
+    log_warning(logger, "## PID: %d - Proceso suspendido - Páginas guardadas: %d", pid, paginas_guardadas);
 }
 
 // proteje de accesos a memoria toda la funicon suspender proceso
@@ -899,7 +912,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
 
         while (!tabla_actual->es_nivel_final) {
             tabla_padre = tabla_actual;
-            indice = (i / (int)pow(entradas_por_tabla, (cantidad_niveles - nivel - 1))) % entradas_por_tabla;
+            indice = (i / (int)pow(entradas_por_tabla, (cantidad_niveles - nivel ))) % entradas_por_tabla;
             tabla_actual = list_get(tabla_padre->entradas, indice);
 
             log_info(logger, "Navegando tabla de nivel %d para página %d: índice=%d", nivel, i, indice);
