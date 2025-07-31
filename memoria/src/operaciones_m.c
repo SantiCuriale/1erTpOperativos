@@ -9,6 +9,7 @@
 #include <commons/collections/list.h>
 #include <socket_utils.h>
 #include <pthread.h>
+#include <sys/time.h> // para gettimeofday
 
 extern int tam_pagina;
 extern int entradas_por_tabla;
@@ -74,11 +75,7 @@ t_tabla_nivel* crear_tabla(int nivel_actual, int nivel_final, int entradas_por_t
 
     for (int i = 0; i < entradas_por_tabla; i++) {
         if (tabla->es_nivel_final) {
-            t_pagina* nueva_pagina = malloc(sizeof(t_pagina));
-            nueva_pagina->marco = -1; // sin asignar aún
-            nueva_pagina->presente = false;
-            nueva_pagina->modificada = false;
-            list_add(tabla->entradas, nueva_pagina);
+            list_add(tabla->entradas, NULL);
         } else {
             t_tabla_nivel* subtabla = crear_tabla(nivel_actual + 1, nivel_final, entradas_por_tabla);
             list_add(tabla->entradas, subtabla);
@@ -729,9 +726,13 @@ void dump_memoria(int socket_cliente, t_log* logger) {
         return;
     }
 
-    time_t ahora = time(NULL);
-    char ruta_completa[64];
-    snprintf(ruta_completa, sizeof(ruta_completa), "%s%d-%ld.dmp",dump_path, pid, ahora);
+    // Obtener timestamp en microsegundos
+    struct timeval tv;
+    gettimeofday(&tv, NULL); // es lo mismo q el time pero funciona con microsegundos
+    long long timestamp = (long long)tv.tv_sec * 1000000 + tv.tv_usec; 
+
+    char ruta_completa[128];
+    snprintf(ruta_completa, sizeof(ruta_completa), "%s%d-%lld.dmp", dump_path, pid, timestamp);
 
     FILE* dump = fopen(ruta_completa, "wb");
     if (!dump) {
@@ -741,15 +742,13 @@ void dump_memoria(int socket_cliente, t_log* logger) {
         return;
     }
 
-    // dump_paginas ya debe tener protección para memoria
-    
     dump_paginas_protegido(dump, proceso->tabla_1er_nivel, 1);
 
     fclose(dump);
     log_info(logger, "## PID: %d - Memory Dump generado en: %s", pid, ruta_completa);
 
     int op = DUMP_FINALIZADO_OK;
-    send(socket_cliente, &op, sizeof(int), 0);
+    send(socket_cliente, &op, sizeof(int),0);
 }
 
 t_proceso* buscar_proceso(int pid) {

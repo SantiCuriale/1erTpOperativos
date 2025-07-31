@@ -9,6 +9,7 @@
 #include <protocolo.h>
 #include <op_code.h>
 #include <socket_utils.h>
+#include <sys/time.h> // para gettimeofday
 
 // === ESTRUCTURAS ===
 typedef struct {
