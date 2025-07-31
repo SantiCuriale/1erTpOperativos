@@ -356,7 +356,7 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
         int paginas_por_nivel = pow(entradas_por_tabla, cantidad_niveles - nivel_actual);
 
         for (int i = 0; i < entradas; i++) {
-            if (nivel_actual < cantidad_niveles) {
+            if (!tabla->es_nivel_final) {
                 t_tabla_nivel* tabla_siguiente = list_get(tabla->entradas, i);
                 if (tabla_siguiente != NULL) {
                     guardar_paginas(tabla_siguiente, nivel_actual + 1, pagina_base + i * paginas_por_nivel);
@@ -366,23 +366,18 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
                 if (pagina != NULL && pagina->presente) {
                     int nro_pagina = pagina_base + i;
 
-                    // Escribir en swap
                     fwrite(&pid, sizeof(int), 1, swap);
                     fwrite(&nro_pagina, sizeof(int), 1, swap);
-                    long offset = ftell(swap);  // guardar el offset antes de escribir la página
+                    long offset = ftell(swap);
 
-                    
                     void* datos_pagina = memoria_usuario + pagina->marco * tam_pagina;
-                    
 
                     size_t escritos = fwrite(datos_pagina, tam_pagina, 1, swap);
                     if (escritos != 1) {
                         log_error(logger, "Error al escribir pagina %d del PID %d en swap", nro_pagina, pid);
                         continue;
                     }
-                    
 
-                    // Liberar marco
                     bitmap_marcos[pagina->marco] = false;
                     pagina->presente = false;
                     pagina->marco = -1;
@@ -390,17 +385,16 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
                     paginas_guardadas++;
                     proceso->metricas->swap_out++;
 
-                    // Guardar entrada en la lista de páginas en swap
                     t_entrada_swap* entrada = malloc(sizeof(t_entrada_swap));
                     entrada->pid = pid;
                     entrada->nro_pagina = nro_pagina;
                     entrada->offset = offset;
                     list_add(lista_entradas_swap, entrada);
-                    
                 }
             }
         }
     }
+
 
     guardar_paginas(proceso->tabla_1er_nivel, 1, 0);
 
@@ -499,6 +493,9 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
             pagina->presente = true;
             pagina->uso = false;
             pagina->modificada = false;
+            
+            log_info(logger, "Creada estructura de página: marco=%d, presente=%d, uso=%d, modif=%d", pagina->marco, pagina->presente, pagina->uso, pagina->modificada);
+
 
             proceso->metricas->swap_in++;
             restauradas++;
@@ -634,19 +631,30 @@ void liberar_tabla_multinivel(t_tabla_nivel* tabla) {
 }
 
 void liberar_marcos_asignados(t_proceso* proceso) {
-    int paginas = proceso->tamanio / tam_pagina;
-    log_info(logger, "El proceso tiene %d paginas", paginas );
-    
-    for (int i = 0; i < paginas; i++) {
-        t_pagina* pagina = obtener_pagina(proceso, i);
-        if (pagina && pagina->presente) {
-            log_error(logger, "MARCO LIBERADO");
-            bitmap_marcos[pagina->marco] = false;
-            
+    void recorrer_y_liberar(t_tabla_nivel* tabla, int nivel_actual) {
+        for (int i = 0; i < entradas_por_tabla; i++) {
+            if (nivel_actual < cantidad_niveles) {
+                t_tabla_nivel* subtabla = list_get(tabla->entradas, i);
+                if (subtabla != NULL) {
+                    recorrer_y_liberar(subtabla, nivel_actual + 1);
+                }
+            } else {
+                t_pagina* pagina = list_get(tabla->entradas, i);
+                if (pagina && pagina->presente) {
+                    bitmap_marcos[pagina->marco] = false;
+                
+                    log_error(logger, "[FINALIZAR] Marco %d liberado", pagina->marco);
+
+                    pagina->presente = false;
+                    pagina->marco = -1;
+                }
+            }
         }
     }
-    
+
+    recorrer_y_liberar(proceso->tabla_1er_nivel, 1);
 }
+
 
 bool proceso_con_pid(void* elem, void* pid_ptr) {
     //pthread_mutex_lock(&mutex_lista_procesos);
