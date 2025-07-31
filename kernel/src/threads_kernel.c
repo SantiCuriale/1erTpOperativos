@@ -205,13 +205,7 @@ void* atender_cpu_dispatch(void* arg){
                 marcar_cpu_libre_por_socket(socket_dispatch);
     
                 syscall_exit(pcb_en_ejecucion);
-                  
-
-
-                if (!list_is_empty(lista_ready)) {
-                sem_post(&sem_procesos_ready);
-                log_info(logger, "[EXIT] Despertando PCP - hay procesos en READY esperando");
-    }      
+                      
                 break;
             }
             
