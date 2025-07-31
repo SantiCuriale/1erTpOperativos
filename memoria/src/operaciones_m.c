@@ -208,8 +208,12 @@ void manejar_write(int socket_cliente, t_log* logger) {
     free(datos);
 }
 
+
+
+
 void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
     usleep(retardo_memoria);
+
     t_mmu_solicitud solicitud = recibir_mmu_solicitud(socket_cliente);
     int nro_pagina = solicitud.direccion_logica / tam_pagina;
 
@@ -219,52 +223,73 @@ void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
     t_proceso* proceso = buscar_proceso(solicitud.pid);
     if (!proceso) {
         log_error(logger, "PID=%d no encontrado", solicitud.pid);
-        int marco_error = -1;
-        enviar_instruccion_con_int(MARCO_O_TABLA, marco_error, socket_cliente);
+        enviar_instruccion_con_int(MARCO_O_TABLA, -1, socket_cliente);
         return;
     }
 
     t_tabla_nivel* tabla_actual = proceso->tabla_1er_nivel;
-    int nivel = 1;
 
-    while (!tabla_actual->es_nivel_final) {
-        int entrada = (nro_pagina / (int)pow(entradas_por_tabla, cantidad_niveles - nivel - 1)) % entradas_por_tabla;
-        tabla_actual = (t_tabla_nivel*) list_get(tabla_actual->entradas, entrada);
-        if (!tabla_actual) {
-            log_error(logger, "Nivel intermedio %d no encontrado", nivel);
-            int marco_error = -1;
-            enviar_instruccion_con_int(MARCO_O_TABLA, marco_error, socket_cliente);
+    // Navegamos por cada nivel intermedio
+    for (int nivel = 1; nivel < cantidad_niveles; nivel++) {
+        int indice = (nro_pagina / (int)pow(entradas_por_tabla, cantidad_niveles - nivel)) % entradas_por_tabla;
+        log_info(logger, "Navegando nivel %d, índice %d", nivel, indice);
+
+        if (!tabla_actual || list_size(tabla_actual->entradas) <= indice) {
+            log_error(logger, "Nivel %d no existe o índice %d fuera de rango", nivel, indice);
+            enviar_instruccion_con_int(MARCO_O_TABLA, -1, socket_cliente);
             return;
         }
-        nivel++;
+
+        tabla_actual = list_get(tabla_actual->entradas, indice);
+        if (!tabla_actual) {
+            log_error(logger, "Subtabla NULL en nivel %d, índice %d", nivel, indice);
+            enviar_instruccion_con_int(MARCO_O_TABLA, -1, socket_cliente);
+            return;
+        }
     }
 
-    int entrada_final = nro_pagina % entradas_por_tabla;
-    t_pagina* pagina = list_get(tabla_actual->entradas, entrada_final);
+    // Nivel final
+    int indice_final = nro_pagina % entradas_por_tabla;
+    log_info(logger, "Nivel final, índice %d", indice_final);
+
+    if (!tabla_actual || list_size(tabla_actual->entradas) <= indice_final) {
+        log_error(logger, "Tabla final NULL o índice %d fuera de rango", indice_final);
+        enviar_instruccion_con_int(MARCO_O_TABLA, -1, socket_cliente);
+        return;
+    }
+
+    t_pagina* pagina = list_get(tabla_actual->entradas, indice_final);
 
     int marco = -1;
 
     if (pagina) {
         if (!pagina->presente) {
-            // ASIGNAMOS MARCO SI LA PÁGINA NO ESTÁ PRESENTE
-            marco = buscar_marco_libre(); // función que implementás vos
+            marco = buscar_marco_libre();
             if (marco == -1) {
-                log_error(logger, "No hay marcos libres para asignar a página %d", nro_pagina);
+                log_error(logger, "No hay marcos libres para la página %d", nro_pagina);
             } else {
                 pagina->marco = marco;
                 pagina->presente = true;
-                pagina->modificada = false;
                 pagina->uso = true;
+                pagina->modificada = false;
+
                 log_info(logger, "[MARCO ASIGNADO] Página %d → Marco %d", nro_pagina, marco);
             }
         } else {
             marco = pagina->marco;
         }
+    } else {
+        log_error(logger, "Página %d no existe (NULL)", nro_pagina);
     }
 
     log_info(logger, "PID=%d - Página=%d - Marco=%d", solicitud.pid, nro_pagina, marco);
     enviar_instruccion_con_int(MARCO_O_TABLA, marco, socket_cliente);
 }
+
+
+
+
+
 
 
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
