@@ -38,6 +38,7 @@ t_queue* cola_susp_blocked;
 t_list* lista_global_procesos;
 extern t_list* procesos_en_ejecucion; // clave: string con el pid
 
+
 // Mutex
 pthread_mutex_t mutex_new = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_ready = PTHREAD_MUTEX_INITIALIZER;
@@ -58,19 +59,22 @@ int next_pid = 0;
 
 
 void finalizar_proceso(t_pcb* pcb) {
-    if (pcb == NULL){
-        log_error(logger, "Bro no hay pcb, que queres finalizar??");
-        return;
-    } 
+     if (pcb == NULL) return;
     
+    log_info(logger, "## (%d) Finalizando proceso...", pcb->pid);
 
     // Actualizar tiempo final del estado actual
     actualizar_tiempo_estado(pcb, pcb->estado);
+    
+    // Cambiar a EXIT
 
-    cambiar_estado_con_metricas(pcb, ESTADO_EXIT);
+    cambiar_estado_con_metricas(pcb,ESTADO_EXIT);
     
     // Mostrar métricas finales
     loggear_metricas_estado(pcb);
+    
+    // Continuar con la lógica original de finalización...
+    // (comunicación con memoria, etc.)
     
     // 1. Avisar a memoria
     int socket_mem = crear_conexion(ip_memoria, puerto_memoria);
@@ -89,6 +93,8 @@ void finalizar_proceso(t_pcb* pcb) {
     void* stream = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
     send(socket_mem, stream, paquete->buffer->size + 2 * sizeof(int), 0);
 
+    log_info(logger, "[KERNEL → MEMORIA] FINALIZAR_PROCESO PID=%d", pcb->pid);
+
     // 2. Esperar respuesta de Memoria
     int cod_op = recibir_operacion(socket_mem, logger);
     if (cod_op != RESPUESTA_OK) {
@@ -99,8 +105,7 @@ void finalizar_proceso(t_pcb* pcb) {
         return;
     }
 
-    log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
-
+    log_info(logger, "Memoria confirmó la finalización del proceso PID=%d", pcb->pid);
     liberar_conexion(socket_mem);
     eliminar_paquete(paquete);
     free(stream);
@@ -109,42 +114,42 @@ void finalizar_proceso(t_pcb* pcb) {
     sem_post(&sem_procesos_new);
 }
 
-// Nunca existio esta funcion BUUUUUU 
-// void manejar_fin_io(int pid_finalizado) {
+void manejar_fin_io(int pid_finalizado) {
 
-//     pthread_mutex_lock(&mutex_susp_blocked);
-//     t_queue* temporal = queue_create();
-//     t_pcb* pcb_encontrado = NULL;
+    pthread_mutex_lock(&mutex_susp_blocked);
+    t_queue* temporal = queue_create();
+    t_pcb* pcb_encontrado = NULL;
 
-//     while (!queue_is_empty(cola_susp_blocked)) {
-//         t_pcb* pcb = queue_pop(cola_susp_blocked);
-//         if (pcb->pid == pid_finalizado && !pcb_encontrado) {
-//             pcb_encontrado = pcb;
-//         } else {
-//             queue_push(temporal, pcb);
-//         }
-//     }
-//     while (!queue_is_empty(temporal)) {
-//         queue_push(cola_susp_blocked, queue_pop(temporal));
-//     }
-//     queue_destroy(temporal);
-//     pthread_mutex_unlock(&mutex_susp_blocked);
+    while (!queue_is_empty(cola_susp_blocked)) {
+        t_pcb* pcb = queue_pop(cola_susp_blocked);
+        if (pcb->pid == pid_finalizado && !pcb_encontrado) {
+            pcb_encontrado = pcb;
+        } else {
+            queue_push(temporal, pcb);
+        }
+    }
+    while (!queue_is_empty(temporal)) {
+        queue_push(cola_susp_blocked, queue_pop(temporal));
+    }
+    queue_destroy(temporal);
+    pthread_mutex_unlock(&mutex_susp_blocked);
 
-//     if (pcb_encontrado) {
+    if (pcb_encontrado) {
         
-//         cambiar_estado_con_metricas(pcb_encontrado, ESTADO_SUSP_READY);
+        cambiar_estado_con_metricas(pcb_encontrado, ESTADO_SUSP_READY);
 
 
-//         pthread_mutex_lock(&mutex_susp_ready);
-//         queue_push(cola_susp_ready, pcb_encontrado);
-//         pthread_mutex_unlock(&mutex_susp_ready);
-//         sem_post(&sem_procesos_susp_ready);
+        pthread_mutex_lock(&mutex_susp_ready);
+        queue_push(cola_susp_ready, pcb_encontrado);
+        pthread_mutex_unlock(&mutex_susp_ready);
+        sem_post(&sem_procesos_susp_ready);
 
-//         log_info(logger, "## (%d) finalizó IO y pasa a SUSP_READY", pcb_encontrado->pid);
-//     } else {
-//         log_error(logger, "[KERNEL] No se encontró el proceso PID=%d en SUSP_BLOCKED", pid_finalizado);
-//     }
-// }
+        log_info(logger, "## (%d) finalizó IO y pasa a SUSP_READY", pcb_encontrado->pid);
+    } else {
+        log_error(logger, "[KERNEL] No se encontró el proceso PID=%d en SUSP_BLOCKED", pid_finalizado);
+    }
+}
+
 
 
 void iniciar_planificadores() {
@@ -156,6 +161,8 @@ void iniciar_planificadores() {
     sem_init(&sem_procesos_new, 0, 0);
     sem_init(&sem_procesos_ready, 0, 0);
     sem_init(&sem_procesos_susp_ready, 0, 0);
+
+    log_info(logger, "Voy a iniciar los planificadores");
 
     pthread_t hilo_plp, hilo_pcp;
     pthread_create(&hilo_plp, NULL, planificador_largo_plazo, NULL);
@@ -178,9 +185,7 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     inicializar_metricas_pcb(pcb);
 
     cambiar_estado_con_metricas(pcb,ESTADO_NEW);
-
-    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
-
+    
     pthread_mutex_lock(&mutex_new);
     list_add(lista_new, pcb);
     pthread_mutex_unlock(&mutex_new);
@@ -192,6 +197,8 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
 
     sem_post(&sem_procesos_new);
 
+    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
+    log_info(logger, "Nuevo proceso creado: PID=%d TAM=%d", pid, tamanio);
 }
 
 void crear_proceso_con_pseudocodigo(char* path, int tamanio) {
@@ -240,7 +247,7 @@ t_pcb* recibir_pcb(int socket_cpu, t_log* logger) {
     memcpy(&(pcb->program_counter), buffer + offset, sizeof(int)); offset += sizeof(int);
     memcpy(&(pcb->estado), buffer + offset, sizeof(estado_proceso_t));
 
-    log_info(logger, "[LOGGER NUESTRO] Se recibió PCB PID=%d, TAM=%d, PC=%d, ESTADO=%d", pcb->pid, pcb->tamanio, pcb->program_counter, pcb->estado);
+    log_info(logger, "Se recibió PCB PID=%d, TAM=%d, PC=%d, ESTADO=%d", pcb->pid, pcb->tamanio, pcb->program_counter, pcb->estado);
 
     free(buffer);
     return pcb;
@@ -259,7 +266,7 @@ void enviar_pcb(t_pcb* pcb, int socket, t_log* logger) {
     void* a_enviar = serializar_paquete(paquete, size + 2 * sizeof(int));
     send(socket, a_enviar, size + 2 * sizeof(int), 0);
 
-    log_info(logger, "[LOGGER NUESTRO] - KERNEL → CPU: Enviado PCB PID=%d, Estado = %d", pcb->pid, pcb->estado);
+    log_info(logger, "KERNEL → CPU: Enviado PCB PID=%d, Estado = %d", pcb->pid, pcb->estado);
 
     free(a_enviar);
     eliminar_paquete(paquete);
@@ -275,7 +282,7 @@ t_pcb* buscar_pcb_por_pid(int pid_buscado) {
         }
     }
     pthread_mutex_unlock(&mutex_procesos);
-    log_info(logger, "UPS - No encontre PCB");
+    log_info(logger, "No encontre PCB");
     return NULL; // no encontrado
 }
 
@@ -300,24 +307,27 @@ bool comparar_estimaciones(void* a, void* b) {
 void* temporizador_suspension(void* arg) {
     t_pcb* pcb_temp = (t_pcb*)arg;
 
-    log_info(logger, "[LOGGER NUESTRO] - Activando Hilo suspension -  Tiempo: %d", tiempo_suspension);
-    usleep(tiempo_suspension*1000);
+    log_info(logger, "Tengo sueño y me voy a mimir %d", tiempo_suspension);
+
+        int64_t TIEMPO_REAL_IO = (tiempo_suspension /1000);
+
+         sleep(TIEMPO_REAL_IO);
 
     t_pcb* pcb = buscar_pcb_por_pid(pcb_temp->pid);
 
     if (pcb->estado == ESTADO_BLOCKED) {
 
-        cambiar_estado_con_metricas(pcb,ESTADO_SUSP_BLOCKED);
-        log_info(logger, "## (%d) Pasa de BLOCKED a SUSP_BLOCKED", pcb->pid);
+       cambiar_estado_con_metricas(pcb,ESTADO_SUSP_BLOCKED);
 
         pthread_mutex_lock(&mutex_susp_blocked);
         queue_push(cola_susp_blocked, pcb);
         pthread_mutex_unlock(&mutex_susp_blocked);
+
+        log_info(logger, "## (%d) Pasa de BLOCKED a SUSP_BLOCKED", pcb->pid);
+
         
         avisar_suspension_a_memoria(pcb);
-
-        //sem_post(&sem_procesos_new);
-
+    
     } else {
         
         log_info(logger, "## (%d) No se suspende porque ya cambió de estado", pcb->pid);
@@ -340,7 +350,7 @@ void avisar_suspension_a_memoria(t_pcb* pcb) {
     void* a_enviar = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
     send(socket_memoria, a_enviar, paquete->buffer->size + 2 * sizeof(int), 0);
 
-    log_info(logger, "[KERNEL → MEMORIA] HAY QUE SUSPENDER EL PID=%d", pcb->pid);
+    log_info(logger, "[KERNEL → MEMORIA] SUSPENDER_PROCESO PID=%d", pcb->pid);
 
     free(a_enviar);
     eliminar_paquete(paquete);
@@ -358,7 +368,7 @@ void avisar_desuspension_a_memoria(t_pcb* pcb, int socket_memoria){
     void* a_enviar = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
     send(socket_memoria, a_enviar, paquete->buffer->size + 2 * sizeof(int), 0);
 
-    log_info(logger, "[KERNEL → MEMORIA] HAY QUE DESUSPENDER EL PID=%d", pcb->pid);
+    log_info(logger, "[KERNEL → MEMORIA] DESUSPENDER_PROCESO PID=%d", pcb->pid);
 
     free(a_enviar);
     eliminar_paquete(paquete);
@@ -368,11 +378,8 @@ t_cpu_conectada* seleccionar_cpu_libre() {
     pthread_mutex_lock(&mutex_cpus);
     for (int i = 0; i < list_size(lista_cpus); i++) {
         t_cpu_conectada* cpu = list_get(lista_cpus, i);
-        
         log_info(logger, "CPU %s -> libre: %d, dispatch: %d, interrupt: %d", cpu->id_cpu, cpu->libre, cpu->socket_dispatch, cpu->socket_interrupt);
-        
         if (cpu->libre && cpu->socket_dispatch != -1 && cpu->socket_interrupt != -1) {
-            log_info(logger, "USANDO CPU %s", cpu->id_cpu);
             cpu->libre = false;
             pthread_mutex_unlock(&mutex_cpus);
             return cpu;
@@ -381,6 +388,7 @@ t_cpu_conectada* seleccionar_cpu_libre() {
     pthread_mutex_unlock(&mutex_cpus);
     return NULL;
 }
+
 
 void marcar_cpu_libre(char* id_cpu) {
     pthread_mutex_lock(&mutex_cpus);
@@ -683,3 +691,4 @@ void calcular_y_actualizar_rafaga(t_pcb* pcb) {
     // Actualizar en la lista global
     actualizar_pcb_en_lista_global(pcb);
 }
+

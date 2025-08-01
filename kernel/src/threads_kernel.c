@@ -12,7 +12,6 @@
 #include <semaphore.h>
 
 extern t_log* logger;
-extern int tiempo_suspension;
 
 // variable global 
 extern t_list* lista_cpus;
@@ -99,7 +98,6 @@ void* atender_cpu_dispatch(void* arg){
                 break;
             }
 
-            
             case DEVOLVER_CONTEXTO: {
             
                 t_pcb* pcb_recibida = recibir_pcb(socket_dispatch, logger);
@@ -429,7 +427,7 @@ void* atender_dispositivo_io(void* arg){
             case -1: {
                 log_error(logger, "[IO] Se detecto desconexion del socket %d", cliente);
                 pthread_mutex_lock(&mutex_io);
-                usleep(tiempo_suspension);
+
                 // recorremos todos los dispositivos para encontrar a que instancia pertenece
                 bool encontrada = false;
 
@@ -444,7 +442,7 @@ void* atender_dispositivo_io(void* arg){
                             // eliminar la instancia
                             list_remove(disp->instancias, i);
                             encontrada = true;
-                            usleep(tiempo_suspension);
+
                             log_warning(logger, "[IO] Instancia desconectada (socket %d) eliminada del dispositivo %s", cliente, nombre_disp);
 
                             // si esta instancia estaba ejecutando IO para algun proceso, tambien finaliza todo

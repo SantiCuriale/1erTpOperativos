@@ -9,7 +9,6 @@
 #include <commons/collections/list.h>
 #include <socket_utils.h>
 #include <pthread.h>
-#include <sys/time.h> // para gettimeofday
 
 extern int tam_pagina;
 extern int entradas_por_tabla;
@@ -54,18 +53,17 @@ int buscar_marco_libre() {
     int marco = -1;
 
     pthread_mutex_lock(&mutex_bitmap_marcos);
-
+    
     for (int i = 0; i < cantidad_marcos; i++) {
         if (!bitmap_marcos[i]) {
             marco = i;
-            bitmap_marcos[i] = true;  // marcar como ocupado
             break;
         }
     }
-
+    
     pthread_mutex_unlock(&mutex_bitmap_marcos);
 
-    return marco;
+    return marco; // devuelve el índice o -1 si no encontró
 }
 
 t_tabla_nivel* crear_tabla(int nivel_actual, int nivel_final, int entradas_por_tabla) {
@@ -75,7 +73,11 @@ t_tabla_nivel* crear_tabla(int nivel_actual, int nivel_final, int entradas_por_t
 
     for (int i = 0; i < entradas_por_tabla; i++) {
         if (tabla->es_nivel_final) {
-            list_add(tabla->entradas, NULL);
+            t_pagina* nueva_pagina = malloc(sizeof(t_pagina));
+            nueva_pagina->marco = -1; // sin asignar aún
+            nueva_pagina->presente = false;
+            nueva_pagina->modificada = false;
+            list_add(tabla->entradas, nueva_pagina);
         } else {
             t_tabla_nivel* subtabla = crear_tabla(nivel_actual + 1, nivel_final, entradas_por_tabla);
             list_add(tabla->entradas, subtabla);
@@ -89,43 +91,47 @@ void manejar_read(int socket_cliente, t_log* logger) {
     usleep(retardo_memoria*1000);
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
+    
     int pid, direccion_fisica, tamanio;
     int offset = 0;
+
     memcpy(&pid, buffer + offset, sizeof(int));
     offset += sizeof(int);
     memcpy(&direccion_fisica, buffer + offset, sizeof(int));
     offset += sizeof(int);
     memcpy(&tamanio, buffer + offset, sizeof(int));
     free(buffer);
-    
-    log_info(logger, "## PID: %d - Lectura - Dir. Fisica: %d - Tamaño: %d", pid, direccion_fisica, tamanio);
-    
+
+    log_info(logger, "[READ] PID=%d | Dirección física: %d | Tamaño: %d", pid, direccion_fisica, tamanio);
+
     // Buscar proceso
+ 
     t_proceso* proceso = buscar_proceso(pid);
+
     if (!proceso) {
         log_error(logger, "No se encontró el proceso PID=%d en manejar_read", pid);
         return;
     }
-    
+
     // Validar dirección
     if (direccion_fisica + tamanio > tam_memoria) {
         log_error(logger, "Dirección fuera de rango en READ: PID=%d", pid);
         return;
     }
-    
-    // NUEVO: Log para ver el contenido de memoria ANTES de leer
+
+    // Leer datos desde memoria
     pthread_mutex_lock(&mutex_memoria_usuario);
     
-    // Leer datos desde memoria
     void* datos = malloc(tamanio + 1);
     memcpy(datos, memoria_usuario + direccion_fisica, tamanio);
-    ((char*)datos)[tamanio] = '\0'; // Null-terminate el string
+    ((char*)datos)[tamanio] = '\0';  // Null-terminate el string
+
     pthread_mutex_unlock(&mutex_memoria_usuario);
-    
+
     pthread_mutex_lock(&mutex_lista_procesos);
     proceso->metricas->lecturas++;
     pthread_mutex_unlock(&mutex_lista_procesos);
-    
+
     // Armar y enviar paquete
     t_paquete *paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = RESPUESTA_OK;
@@ -133,13 +139,14 @@ void manejar_read(int socket_cliente, t_log* logger) {
     paquete->buffer->size = tamanio + 1;
     paquete->buffer->stream = malloc(paquete->buffer->size);
     memcpy(paquete->buffer->stream, datos, paquete->buffer->size);
-    
-    int bytes = paquete->buffer->size + 2 * sizeof(int);
+
+    int bytes = paquete->buffer->size + 2 * sizeof(int);  // op_code + size + stream
     void *a_enviar = serializar_paquete(paquete, bytes);
+
     send(socket_cliente, a_enviar, bytes, 0);
-    
-    log_info(logger, "[LOGGER NUESTRO] Se leyo y envio a CPU: '%s'", (char*)datos);
-    
+
+    log_info(logger, "[READ] Valor enviado a CPU: '%s'", (char*)datos);
+
     // Liberar recursos
     free(a_enviar);
     eliminar_paquete(paquete);
@@ -150,53 +157,56 @@ void manejar_write(int socket_cliente, t_log* logger) {
     usleep(retardo_memoria*1000);
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
+
     int offset = 0;
     int pid;
     int direccion_fisica;
-    
+
     memcpy(&pid, buffer + offset, sizeof(int));
     offset += sizeof(int);
+
     memcpy(&direccion_fisica, buffer + offset, sizeof(int));
     offset += sizeof(int);
-    
-    // CAMBIO: Calcular el tamaño real de los datos recibidos
-    int tam_datos = size - sizeof(int) * 2; // Total menos PID y dirección física
-    char* datos = malloc(tam_datos);
-    memcpy(datos, buffer + offset, tam_datos);
+
+    char* datos = malloc(tam_pagina);
+    memcpy(datos, buffer + offset, tam_pagina);
     free(buffer);
-    
-    log_info(logger, "## PID: %d - Escritura - Dir. Fisica: %d - Tamaño: %s", pid, direccion_fisica, datos);
-    
-    if (direccion_fisica + tam_datos > tam_memoria) {
+
+    log_info(logger, "[WRITE] PID=%d | Dirección física: %d | Datos: %.20s", pid, direccion_fisica, datos);
+
+    if (direccion_fisica + tam_pagina > tam_memoria) {
         log_error(logger, "Dirección fuera de rango en WRITE: PID=%d", pid);
         free(datos);
         return;
     }
-    
+
     pthread_mutex_lock(&mutex_memoria_usuario);
-    // CAMBIO: Solo copiar los bytes que realmente enviamos
-    memcpy(memoria_usuario + direccion_fisica, datos, tam_datos);
-    pthread_mutex_unlock(&mutex_memoria_usuario);
     
+    memcpy(memoria_usuario + direccion_fisica, datos, tam_pagina);
+    
+    pthread_mutex_unlock(&mutex_memoria_usuario);
+
     int nro_pagina = direccion_fisica / tam_pagina;
     t_proceso* proceso = buscar_proceso(pid);
+
     if (proceso) {
         t_pagina* pagina = obtener_pagina(proceso, nro_pagina);
         if (pagina) {
             pagina->modificada = true;
         }
         proceso->metricas->escrituras++;
+    
     } else {
         log_error(logger, "[WRITE] No se encontró el proceso PID=%d para marcar como modificada", pid);
     }
-    
+
+    log_info(logger, "[WRITE] Escritura exitosa en dirección %d", direccion_fisica);
+
     int op = RESPUESTA_OK;
     send(socket_cliente, &op, sizeof(int), 0);
+
     free(datos);
 }
-
-
-
 
 void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
     usleep(retardo_memoria*1000);
@@ -272,15 +282,9 @@ void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
     enviar_instruccion_con_int(MARCO_O_TABLA, marco, socket_cliente);
 }
 
-
-
-
-
-
-
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
     usleep(retardo_memoria*1000);
-
+    
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
 
@@ -289,7 +293,7 @@ void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
     memcpy(&direccion_fisica, buffer + sizeof(int), sizeof(int));
     free(buffer);
 
-    log_info(logger, "## PID: %d - Lectura - Dir. Fisica: 0 - Tamaño: %d", pid, tam_pagina);
+    log_info(logger, "## PID: %d - Leer página completa desde dirección física: %d", pid, direccion_fisica);
 
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
@@ -302,6 +306,7 @@ void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
     void* datos = memoria_usuario + direccion_fisica;
     enviar_pagina_completa(datos, tam_pagina, socket_cliente);
 
+    log_info(logger, "Página completa enviada - PID: %d - Dirección Física: %d", pid, direccion_fisica);
 }
 
 void manejar_escribir_pagina_completa(int socket_cliente, t_log* logger) {
@@ -325,14 +330,14 @@ void manejar_escribir_pagina_completa(int socket_cliente, t_log* logger) {
     memcpy(memoria_usuario + direccion_fisica, datos, tam_pagina);
     pthread_mutex_unlock(&mutex_memoria_usuario);
 
-    // Een caso de q este logger este mal x la direccion fisica que esta en 0, proba cambiandolo x la direccion fisica posta, sino chill 
-    log_info(logger, "## PID: %d - Escritura - Dir. Fisica: 0 - Tamaño: %d", pid, tam_pagina);
+    log_info(logger, "[WRITE_PAGINA] Dirección: %d", direccion_fisica);
 
     int op = RESPUESTA_OK;
     send(socket_cliente, &op, sizeof(int), 0);
 
     free(buffer);
 }
+
 
 // Solo sincronizado swap mutex(memoria) definido en suspender_proceso_protegido
 void suspender_proceso(int socket_cliente, t_log* logger) {
@@ -430,6 +435,7 @@ void suspender_proceso(int socket_cliente, t_log* logger) {
     log_warning(logger, "## PID: %d - Proceso suspendido - Páginas guardadas: %d", pid, paginas_guardadas);
 }
 
+
 // proteje de accesos a memoria toda la funicon suspender proceso
 void suspender_proceso_protegido(int socket_cliente, t_log* logger){
     //pthread_mutex_lock(&mutex_memoria);
@@ -438,16 +444,12 @@ void suspender_proceso_protegido(int socket_cliente, t_log* logger){
 }
 
 void desuspender_proceso(int socket_cliente, t_log* logger) {
-    
-    usleep(retardo_swap*1000);
-    
+    usleep(retardo_memoria*1000);
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
     int pid;
     memcpy(&pid, buffer, sizeof(int));
     free(buffer);
-
-    
 
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
@@ -502,7 +504,6 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
             int marco = -1;
             for (int i = 0; i < cantidad_marcos; i++) {
                 if (!bitmap_marcos[i]) {
-                    //log_info(logger ,"%d", i);
                     marco = i;
                     bitmap_marcos[i] = true;
                     break;
@@ -520,8 +521,6 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
             pagina->presente = true;
             pagina->uso = false;
             pagina->modificada = false;
-            
-            log_info(logger, "Creada estructura de página: marco=%d, presente=%d, uso=%d, modif=%d", pagina->marco, pagina->presente, pagina->uso, pagina->modificada);
 
             proceso->metricas->swap_in++;
             restauradas++;
@@ -551,7 +550,7 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
     if (restauradas >= 0) {
         cod_op = RESPUESTA_OK;
     } else {
-        log_warning(logger, "No se restauraron paginas para el PID %d", pid);
+        log_warning(logger, "No se restauraron páginas para el PID %d", pid);
         cod_op = ERROR_SIN_ESPACIO;
     }
 
@@ -559,7 +558,6 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
 }
 
 void finalizar_proceso(int socket_cliente, t_log* logger) {
-    
     usleep(retardo_memoria*1000);
     
     int size;
@@ -590,46 +588,38 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
     t_proceso* proceso = list_remove(lista_procesos, index);
     //pthread_mutex_unlock(&mutex_lista_procesos);
 
-    //log_info(logger, "[FINALIZAR] Finalizando proceso PID=%d", pid);
+    log_info(logger, "[FINALIZAR] Finalizando proceso PID=%d", pid);
     
+
     loggear_metricas_proceso(proceso, logger);
-
-    //int marcos_libres1 = contar_marcos_libres();
-    //log_info(logger, "Marcos libres actualmente en memoria %d", marcos_libres1);
-
+    
     liberar_marcos_asignados(proceso);
-
-    //log_info(logger, "Marcos asignados liberados ");
-
     //Ya estan sincronizadas en la definicion de las funciones
     liberar_tabla_multinivel(proceso->tabla_1er_nivel);
     
-    //log_info(logger, "Tabla primer nivel liberada ");
-    
+
     destruir_proceso(proceso);  // libera memoria del struct
-    //log_info(logger, "Proceso destruido ");
+
     int cod_op = RESPUESTA_OK;
     send(socket_cliente, &cod_op, sizeof(int), 0);
 
-    //log_info(logger, "Proceso destruido mensaje enviado a kernel ");
 }
 
 void loggear_metricas_proceso(t_proceso* proceso, t_log* logger) {
     t_metricas* m = proceso->metricas;
 
-    log_info(logger, "## PID: %d - Proceso Destruido - Metricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP: %d; Mem.Prin.: %d; Lec.Mem.: %d; Esc.Mem.: %d",
-        proceso->pid,
-        m->acc_tp,
-        m->inst_fetch,
-        m->swap_out,
-        m->swap_in,      
-        m->lecturas,
-        m->escrituras
-    );
+    log_info(logger, "========== MÉTRICAS DEL PROCESO PID=%d ==========", proceso->pid);
+    log_info(logger, "Accesos a Tablas de Páginas: %d", m->acc_tp);
+    log_info(logger, "Instrucciones solicitadas: %d", m->inst_fetch);
+    log_info(logger, "Lecturas de memoria: %d", m->lecturas);
+    log_info(logger, "Escrituras de memoria: %d", m->escrituras);
+    log_info(logger, "Subidas (swap in): %d", m->swap_in);
+    log_info(logger, "Bajadas (swap out): %d", m->swap_out);
+    log_info(logger, "==================================================");
 }
 
 void liberar_tabla_multinivel(t_tabla_nivel* tabla) {
-    //pthread_mutex_lock(&mutex_memoria);
+        //pthread_mutex_lock(&mutex_memoria);
 
     for (int i = 0; i < list_size(tabla->entradas); i++) {
         void* entrada = list_get(tabla->entradas, i);
@@ -737,6 +727,7 @@ void dump_paginas(FILE* dump, t_tabla_nivel* tabla, int nivel_actual) {
     }
 
 }
+    
 
 void dump_memoria(int socket_cliente, t_log* logger) {
     usleep(retardo_memoria*1000);
@@ -755,12 +746,9 @@ void dump_memoria(int socket_cliente, t_log* logger) {
     }
 
     // Obtener timestamp en microsegundos
-    struct timeval tv;
-    gettimeofday(&tv, NULL); // es lo mismo q el time pero funciona con microsegundos
-    long long timestamp = (long long)tv.tv_sec * 1000000 + tv.tv_usec; 
-
+    time_t ahora = time(NULL);
     char ruta_completa[128];
-    snprintf(ruta_completa, sizeof(ruta_completa), "%s%d-%lld.dmp", dump_path, pid, timestamp);
+    snprintf(ruta_completa, sizeof(ruta_completa), "%s%d-%lld.dmp", dump_path, pid, ahora);
 
     FILE* dump = fopen(ruta_completa, "wb");
     if (!dump) {
@@ -778,6 +766,7 @@ void dump_memoria(int socket_cliente, t_log* logger) {
     int op = DUMP_FINALIZADO_OK;
     send(socket_cliente, &op, sizeof(int),0);
 }
+
 
 t_proceso* buscar_proceso(int pid) {
 
@@ -824,8 +813,8 @@ t_pagina* obtener_pagina(t_proceso* proceso, int nro_pagina) {
 }
 
 void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
-    usleep(retardo_memoria*1000); // Retardo simulado
-
+    usleep(retardo_memoria*1000);
+    
     t_proceso_arch proceso_archivo;
 
     proceso_archivo = recibir_proceso(socket_cliente);
@@ -914,9 +903,11 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         int nivel = 1;
         int indice = 0;
 
+        log_info(logger, "el marco, %d, lo esta usando", pagina->marco);
+
         while (!tabla_actual->es_nivel_final) {
             tabla_padre = tabla_actual;
-            indice = (i / (int)pow(entradas_por_tabla, (cantidad_niveles - nivel ))) % entradas_por_tabla;
+            indice = (i / (int)pow(entradas_por_tabla, (cantidad_niveles - nivel - 1))) % entradas_por_tabla;
             tabla_actual = list_get(tabla_padre->entradas, indice);
 
             log_info(logger, "Navegando tabla de nivel %d para página %d: índice=%d", nivel, i, indice);
@@ -933,6 +924,8 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         int indice_final = i % entradas_por_tabla;
         log_info(logger, "Insertando página en tabla final (nivel %d), índice %d", nivel, indice_final);
         list_replace(tabla_actual->entradas, indice_final, pagina);
+        log_info(logger, "agregando andooo");
+        
     }
     
     
@@ -956,7 +949,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         paquete_fail->buffer = malloc(sizeof(t_buffer));
         paquete_fail->buffer->size = 0;
         paquete_fail->buffer->stream = NULL;
-        usleep(retardo_memoria* 1000);
+        usleep(retardo_memoria * 1000);
         void* fail_serializado = serializar_paquete(paquete_fail, sizeof(int) * 2);
         send(socket_cliente, fail_serializado, sizeof(int) * 2, 0);
 
@@ -1018,8 +1011,8 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
 }
 
 void manejar_fetch(int socket_cliente, t_log* logger) {
-    
     usleep(retardo_memoria*1000);
+
     int pid;
     int pc;
     int size;
@@ -1032,6 +1025,10 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     desplazamiento += sizeof(int);
     memcpy(&pc, buffer + desplazamiento, sizeof(int));
     free(buffer);
+
+
+
+    log_info(logger, "Memoria: Recibí FETCH con PID = %d y PC = %d", pid, pc);
 
     //pthread_mutex_lock(&mutex_lista_scripts);
 
@@ -1154,6 +1151,8 @@ void manejar_fetch(int socket_cliente, t_log* logger) {
     int total_size = sizeof(int) * 2 + buffer_size;
     void* a_enviar = serializar_paquete(paquete, total_size);
     send(socket_cliente, a_enviar, total_size, 0);
+
+    log_info(logger, "Memoria: Envie instruccion tipo %d en respuesta al FETCH para PID %d", inst->codigo, pid);
 
     free(a_enviar);
     eliminar_paquete(paquete);
@@ -1363,13 +1362,3 @@ t_instruccion* parsear_linea(char* linea, t_log* logger) {
     return instruccio;
 }
 
-//Debuggin
-int contar_marcos_libres() {
-    int libres = 0;
-    for (int i = 0; i < cantidad_marcos; i++) {
-        if (!bitmap_marcos[i]) {
-            libres++;
-        }
-    }
-    return libres;
-}

@@ -32,6 +32,9 @@ extern t_list* lista_ready;
 extern sem_t sem_procesos_ready;
 extern sem_t sem_procesos_new;
 
+
+extern t_pcb* pcb_en_ejecucion;
+
 void syscall_init_proc(char* path, int tamanio) {
     log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", next_pid);
     int pid = next_pid++;
