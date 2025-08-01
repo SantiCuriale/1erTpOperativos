@@ -956,7 +956,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         paquete_fail->buffer = malloc(sizeof(t_buffer));
         paquete_fail->buffer->size = 0;
         paquete_fail->buffer->stream = NULL;
-        usleep(retardo_memoria*1000 * 1000);
+        usleep(retardo_memoria* 1000);
         void* fail_serializado = serializar_paquete(paquete_fail, sizeof(int) * 2);
         send(socket_cliente, fail_serializado, sizeof(int) * 2, 0);
 
