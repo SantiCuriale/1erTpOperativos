@@ -33,6 +33,7 @@ extern char* ingreso_ready;
 extern char* algoritmo_planificacion;
 extern float alfa;
 extern int estimacion_inicial;
+extern sem_t sem_cpu_libre;
 
 
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt){
@@ -82,6 +83,7 @@ void* atender_cpu_dispatch(void* arg){
 
         switch (cod_op){
             case HANDSHAKE_CPU: {
+                sem_post(&sem_cpu_libre);
                 char* id = recibir_nombre(socket_dispatch, logger);
                 log_info(logger, "[DISPATCH] Handshake CPU: %s", id);
 
@@ -106,7 +108,6 @@ void* atender_cpu_dispatch(void* arg){
 
                 if (ejec == NULL) {
                     log_warning(logger, "[DISPATCH] No encontré la ejecución del PID=%d", pcb_recibida->pid);
-                    free(pcb_recibida);
                     break;
                 }
 
@@ -115,8 +116,6 @@ void* atender_cpu_dispatch(void* arg){
                 pcb_local->program_counter = pcb_recibida->program_counter;
                 
                 actualizar_pcb_en_lista_global(pcb_local);
-
-                free(pcb_recibida);
                 
                 break;
             }
@@ -134,6 +133,7 @@ void* atender_cpu_dispatch(void* arg){
                 finalizar_ejecucion(pcb_en_ejecucion->pid);
 
                 marcar_cpu_libre_por_socket(socket_dispatch);
+                sem_post(&sem_cpu_libre);
                 sem_post(&sem_desalojo);
 
                 // Calcular cuánto ejecutó
@@ -153,7 +153,10 @@ void* atender_cpu_dispatch(void* arg){
                 cambiar_estado_con_metricas(pcb_en_ejecucion, ESTADO_READY);
                 log_info(logger, "## (%d) pasa del estado EXEC al estado READY", pcb_en_ejecucion->pid);
 
-                  agregar_a_ready_con_prioridad(pcb_en_ejecucion, true);
+                pthread_mutex_lock(&mutex_ready);
+                list_add(lista_ready, pcb_en_ejecucion);
+                pthread_mutex_unlock(&mutex_ready);
+                sem_post(&sem_procesos_ready);
                 
                 break;
             }
@@ -174,6 +177,7 @@ void* atender_cpu_dispatch(void* arg){
                 finalizar_ejecucion(pcb_en_ejecucion->pid);
 
                 marcar_cpu_libre_por_socket(socket_dispatch);
+                sem_post(&sem_cpu_libre);
 
                 syscall_io(inst, logger, pcb_en_ejecucion); 
 
@@ -196,6 +200,7 @@ void* atender_cpu_dispatch(void* arg){
                 finalizar_ejecucion(pcb_en_ejecucion->pid);  
 
                 marcar_cpu_libre_por_socket(socket_dispatch);
+                sem_post(&sem_cpu_libre);
     
                 syscall_exit(pcb_en_ejecucion);
                       
@@ -216,6 +221,7 @@ void* atender_cpu_dispatch(void* arg){
                 finalizar_ejecucion(pcb_en_ejecucion->pid);
                 
                 marcar_cpu_libre_por_socket(socket_dispatch);
+                sem_post(&sem_cpu_libre);
 
                 syscall_dump_memory(pcb_en_ejecucion);
 
@@ -403,7 +409,10 @@ void* atender_dispositivo_io(void* arg){
 
                     actualizar_pcb_en_lista_global(pcb);
 
-                    agregar_a_ready_con_prioridad(pcb, false);
+                    pthread_mutex_lock(&mutex_ready);
+                    list_add(lista_ready, pcb);
+                    pthread_mutex_unlock(&mutex_ready);
+                    sem_post(&sem_procesos_ready);
 
                     log_info(logger, "## (%d) finalizo IO y pasa a READY", pcb->pid);
                 } else if (pcb->estado == ESTADO_SUSP_BLOCKED) {

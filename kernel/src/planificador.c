@@ -52,50 +52,52 @@ sem_t sem_procesos_new;
 sem_t sem_procesos_ready;
 sem_t sem_procesos_susp_ready;
 sem_t sem_desalojo;
+sem_t sem_cpu_libre;
 
 extern pthread_mutex_t mutex_cpus;
 
 int next_pid = 0;
 
 
-void finalizar_proceso(t_pcb *pcb)
-{
-    if (pcb == NULL)
-    {
-        log_error(logger, "Bro no hay pcb, que queres finalizar??");
-        return;
-    }
+void finalizar_proceso(t_pcb* pcb) {
+     if (pcb == NULL) return;
+    
+    log_info(logger, "## (%d) Finalizando proceso...", pcb->pid);
 
     // Actualizar tiempo final del estado actual
     actualizar_tiempo_estado(pcb, pcb->estado);
+    
+    // Cambiar a EXIT
 
-    cambiar_estado_con_metricas(pcb, ESTADO_EXIT);
-
+    cambiar_estado_con_metricas(pcb,ESTADO_EXIT);
+    
     // Mostrar métricas finales
     loggear_metricas_estado(pcb);
-
+    
+    // Continuar con la lógica original de finalización...
+    // (comunicación con memoria, etc.)
+    
     // 1. Avisar a memoria
     int socket_mem = crear_conexion(ip_memoria, puerto_memoria);
-    if (socket_mem == -1)
-    {
+    if (socket_mem == -1) {
         log_error(logger, "No se pudo conectar con Memoria para finalizar PID=%d", pcb->pid);
         return;
     }
 
-    t_paquete *paquete = malloc(sizeof(t_paquete));
+    t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = FINALIZAR_PROCESO;
     paquete->buffer = malloc(sizeof(t_buffer));
     paquete->buffer->size = sizeof(int);
     paquete->buffer->stream = malloc(sizeof(int));
     memcpy(paquete->buffer->stream, &(pcb->pid), sizeof(int));
 
-    void *stream = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
+    void* stream = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
     send(socket_mem, stream, paquete->buffer->size + 2 * sizeof(int), 0);
+
 
     // 2. Esperar respuesta de Memoria
     int cod_op = recibir_operacion(socket_mem, logger);
-    if (cod_op != RESPUESTA_OK)
-    {
+    if (cod_op != RESPUESTA_OK) {
         log_error(logger, "Memoria falló al liberar PID=%d", pcb->pid);
         liberar_conexion(socket_mem);
         eliminar_paquete(paquete);
@@ -108,7 +110,6 @@ void finalizar_proceso(t_pcb *pcb)
     liberar_conexion(socket_mem);
     eliminar_paquete(paquete);
     free(stream);
-    free(pcb);
 
     // 3. Llamar al planificador largo plazo
     sem_post(&sem_procesos_new);
@@ -161,6 +162,7 @@ void iniciar_planificadores() {
     sem_init(&sem_procesos_new, 0, 0);
     sem_init(&sem_procesos_ready, 0, 0);
     sem_init(&sem_procesos_susp_ready, 0, 0);
+    sem_init(&sem_cpu_libre, 0, 0);
 
     pthread_t hilo_plp, hilo_pcp;
     pthread_create(&hilo_plp, NULL, planificador_largo_plazo, NULL);
@@ -171,6 +173,7 @@ void iniciar_planificadores() {
 }
 
 void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
+
     t_pcb* pcb = malloc(sizeof(t_pcb));
     pcb->pid = pid;
     pcb->tamanio = tamanio;
@@ -180,18 +183,21 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     pcb->path = strdup(ruta_archivo); 
 
     inicializar_metricas_pcb(pcb);
-    cambiar_estado_con_metricas(pcb, ESTADO_NEW);
+
+    cambiar_estado_con_metricas(pcb,ESTADO_NEW);
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
     
     pthread_mutex_lock(&mutex_new);
-    list_add(lista_new, pcb);  // Se agrega AL FINAL - CORRECTO
+    list_add(lista_new, pcb);
     pthread_mutex_unlock(&mutex_new);
 
     pthread_mutex_lock(&mutex_procesos);
     list_add(lista_global_procesos, pcb);
     pthread_mutex_unlock(&mutex_procesos);
 
+
     sem_post(&sem_procesos_new);
+
 }
 
 void crear_proceso_con_pseudocodigo(char* path, int tamanio) {
@@ -300,7 +306,7 @@ bool comparar_estimaciones(void* a, void* b) {
 void* temporizador_suspension(void* arg) {
     t_pcb* pcb_temp = (t_pcb*)arg;
 
-    log_info(logger, "Estoy cansado jefe");
+    log_info(logger, "Tengo sueño y me voy a mimir %d", tiempo_suspension);
 
     int64_t TIEMPO_REAL_IO = (tiempo_suspension /1000);
 
@@ -687,27 +693,3 @@ void calcular_y_actualizar_rafaga(t_pcb* pcb) {
     actualizar_pcb_en_lista_global(pcb);
 }
 
-void agregar_a_ready_con_prioridad(t_pcb* pcb, bool es_desalojo) {
-    pthread_mutex_lock(&mutex_ready);
-    
-    // En FIFO, TODOS los procesos van al final para mantener orden estricto
-    // En SJF/SRT, los desalojados pueden tener prioridad diferente
-    if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
-        // FIFO: SIEMPRE al final, sin importar si es desalojo o no
-        list_add(lista_ready, pcb);
-        log_debug(logger, "## (%d) - Agregado al FINAL de READY (FIFO)", pcb->pid);
-    } 
-    else if ((strcmp(algoritmo_planificacion, "SJF") == 0 || strcmp(algoritmo_planificacion, "SRT") == 0) && es_desalojo) {
-        // SJF/SRT: si viene de desalojo, podría ir al principio para re-evaluación
-        list_add_in_index(lista_ready, 0, pcb);
-        log_debug(logger, "## (%d) - Reinsertado al PRINCIPIO de READY (desalojo SJF/SRT)", pcb->pid);
-    } 
-    else {
-        // Caso normal: al final
-        list_add(lista_ready, pcb);
-        log_debug(logger, "## (%d) - Agregado al FINAL de READY", pcb->pid);
-    }
-    
-    pthread_mutex_unlock(&mutex_ready);
-    sem_post(&sem_procesos_ready);
-}
