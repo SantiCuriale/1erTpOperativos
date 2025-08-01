@@ -105,6 +105,7 @@ void cargar_configuracion(t_config* config) {
 // === Inicialización de estructuras ===
 void inicializar_estructuras_globales() {
     memoria_usuario = malloc(tam_memoria);
+    memset(memoria_usuario, 0, tam_memoria);
     metricas_por_pid = dictionary_create();
     swap_map = dictionary_create();
     paginas_por_pid = dictionary_create();

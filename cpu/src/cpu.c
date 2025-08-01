@@ -12,7 +12,6 @@
 #include <netdb.h>
 
 
-int T_CICLO = 5000; // ????????? (a chequear)
 extern bool cache_activada;
 extern bool tlb_activada;
 
@@ -164,7 +163,7 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             break;
         }
         case IO: {
-            log_info(logger, "5 entre a IO");
+            log_info(logger, "5 IO");
 
             t_instruc_io instruccion = recibir_instruct_io(socket_mem);
 
@@ -183,14 +182,14 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             break;
         }
         case INIT_PROC:{
-            log_info(logger, "6 entre a INIT_PROC");
+            log_info(logger, "6 INIT_PROC");
             t_instruc_init_proc proc = recibir_instruc_init_proc(socket_mem);
             ejecutar_init_proc(proc, socket_kernel, logger, pcb);
             pcb->program_counter++;
             break;
         }
         case DUMP_MEMORY:{
-            log_info(logger, "7 entre a DUMP_MEMORY");       
+            log_info(logger, "7 DUMP_MEMORY");       
             int cantidad = recibir_instruccion_con_int(socket_mem); 
             pcb->estado = ESTADO_BLOCKED;    
             pcb->program_counter++;
@@ -198,7 +197,7 @@ void decode_and_execute(int cod_op, int socket_mem ,int socket_kernel, t_log* lo
             break;
         }
         case EXIT:{
-            log_info(logger, "8 entre a EXIT");
+            log_info(logger, "8 EXIT");
             int cantidad = recibir_instruccion_con_int(socket_mem);
             ejecutar_exit(logger,cantidad,pcb,socket_kernel, socket_mem);
             break;
@@ -257,14 +256,11 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
     int numero_pagina = floor(direccion_logica / TAM_PAGINA);
     int desplazamiento = direccion_logica % TAM_PAGINA;
 
-    log_info(logger, "Numero de pagina= %d, y desplazamiento = %d", numero_pagina, desplazamiento);
-
     if(cache_activada){
         bool hit_cache = false;
         void* contenido = leer_de_cache(pcb->pid, numero_pagina, &hit_cache);
 
         if(hit_cache){
-            log_info(logger, "CACHE HIT - PID: %d - Página: %d", pcb->pid, numero_pagina);
 
             char* valor_leido = malloc(tamanio + 1);
             memcpy(valor_leido, contenido + desplazamiento, tamanio);
@@ -303,8 +299,21 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
     // Recibir dato
     int cod_op = recibir_operacion(socket_memoria, logger);
     if (cod_op == RESPUESTA_OK){
-        char* valor = recibir_nombre(socket_memoria, logger);
-        log_info(logger, "PID: %d - Valor Leído: %s", pcb->pid, valor);
+        int size;
+        void* buffer_recibido = recibir_buffer(&size, socket_memoria);
+        
+        // NUEVO: Log para ver qué recibimos
+        log_info(logger, "[DEBUG] Recibí %d bytes de memoria", size);
+        log_info(logger, "[DEBUG] Primeros caracteres: '%.*s'", tamanio < 20 ? tamanio : 20, (char*)buffer_recibido);
+        
+        // Crear string con el tamaño exacto que pedimos
+        char* valor = malloc(tamanio + 1);
+        memcpy(valor, buffer_recibido, tamanio);
+        valor[tamanio] = '\0';
+        
+        log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Valor: %.*s", pcb->pid, direccion_fisica, tamanio, (char*)buffer_recibido);
+        
+        free(buffer_recibido);
         free(valor);
     }
     
@@ -313,14 +322,11 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
         // Entonces pedimos explícitamente a memoria el contenido completo de la página
 
         int direccion_fisica_base = direccion_fisica - desplazamiento;
-        log_info(logger,"La direccion fisica base es %d",direccion_fisica_base);
         // Enviar solicitud especial tipo "DAME_PAGINA"
         void* pag = solicitar_pagina_completa(pcb->pid,direccion_fisica_base,socket_memoria,logger);
 
 
         escribir_en_cache(pcb->pid, numero_pagina, pag, logger, socket_memoria);
-
-        log_info(logger, "leí la página completa desde Memoria y la escribí en Caché");
 
         free(pag);
     }
@@ -343,7 +349,7 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
         void* contenido = leer_de_cache(pcb->pid, nro_pagina, &hit);
 
         if (hit) {
-            memcpy((char*)contenido + desplazamiento, datos, strlen(datos) + 1);
+            memcpy((char*)contenido + desplazamiento, datos, strlen(datos));
             log_info(logger, "PID: %d - WRITE en caché - Página: %d - Offset: %d - Dato: %s", pcb->pid, nro_pagina, desplazamiento, datos);
             return;
         }
@@ -353,7 +359,7 @@ void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int soc
     int direccion_fisica = mmu_traduccion(direccion_logica, logger, pcb, socket_memoria);
 
     // Serialización del paquete
-    int size_datos = strlen(datos) + 1;
+    int size_datos = strlen(datos);
     int payload_size = sizeof(int) * 2 + size_datos; // PID + dirección física + datos
     void* buffer = malloc(payload_size);
 
@@ -487,8 +493,12 @@ void handshake_de_cpu_kernel(int socket_cliente, t_log* logger, char* identifica
 
 void escribir_pagina_completa(int pid, int pagina, void* datos, int socket_memoria, t_log* logger) {
     int direccion_logica = pagina * TAM_PAGINA;
+    int desplazamiento = direccion_logica % TAM_PAGINA;
 
     int direccion_fisica = mmu_traduccion(direccion_logica, logger, &(t_pcb){ .pid = pid }, socket_memoria);
+
+    int marco;
+    marco = (direccion_fisica - desplazamiento) / TAM_PAGINA;
 
     int size_datos = TAM_PAGINA;
 
@@ -517,6 +527,8 @@ void escribir_pagina_completa(int pid, int pagina, void* datos, int socket_memor
     // Esperar confirmación
     int cod_op = recibir_operacion(socket_memoria, logger);
     if (cod_op == RESPUESTA_OK) {
+        log_info(logger, "PID: %d - Respuesta de Memoria con ESCRITURA COMPLETA DE PAGINA: RESPUESTA_OK", pid);
+        log_info(logger, "PID: %d - Memory Update - Pagina: %d - Frame: %d ", pid, pagina, marco);
         log_info(logger, "PID: %d - Respuesta de Memoria: RESPUESTA_OK", pid);
     }
 
