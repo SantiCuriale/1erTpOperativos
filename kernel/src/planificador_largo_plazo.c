@@ -52,37 +52,36 @@ void* planificador_largo_plazo(void* args) {
         // 2. Prioridad a procesos en cola SUSP_READY antes que NEW
         if (!queue_is_empty(cola_susp_ready)) {
             log_info(logger, "Se prioriza antes el que esta en SUSP READY");
-
             sem_wait(&sem_procesos_susp_ready);
             pthread_mutex_lock(&mutex_susp_ready);
             t_pcb* pcb = queue_pop(cola_susp_ready);
             pthread_mutex_unlock(&mutex_susp_ready);
-
-            int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
             
+            int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
             avisar_desuspension_a_memoria(pcb, socket_memoria);
-
             int cod_op = recibir_operacion(socket_memoria, logger);
-
-            if (cod_op == RESPUESTA_OK){
+            
+            if (cod_op == RESPUESTA_OK) {
                 cambiar_estado_con_metricas(pcb, ESTADO_READY);
-
-                log_info(logger, "## (%d) pasa del estado SUSP_READY al estado READY", pcb->pid);
-                
+                log_info(logger, "## (%d) Pasa del estado SUSP_READY al estado READY", pcb->pid);
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb);
                 pthread_mutex_unlock(&mutex_ready);
                 sem_post(&sem_procesos_ready);
-
             } else {
-                log_info(logger, "## (%d) No se desuspende el proceso.", pcb->pid);
+                // CAMBIO: Devolver el proceso a SUSP_READY
+                log_info(logger, "## (%d) No hay espacio para desuspender. Vuelve a SUSP_READY", pcb->pid);
+                pthread_mutex_lock(&mutex_susp_ready);
+                queue_push(cola_susp_ready, pcb);
+                pthread_mutex_unlock(&mutex_susp_ready);
+                sem_post(&sem_procesos_susp_ready); // Importante: restaurar el semáforo
             }
             
             liberar_conexion(socket_memoria);
-
             continue;
         }
-
+    
+    // ... resto del código
         // 3. Esperar un proceso nuevo en la cola NEW
         if (!list_is_empty(lista_new) && queue_is_empty(cola_susp_ready)){    
             sem_wait(&sem_procesos_new);

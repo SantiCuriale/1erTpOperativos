@@ -442,6 +442,7 @@ void suspender_proceso_protegido(int socket_cliente, t_log* logger){
 
 void desuspender_proceso(int socket_cliente, t_log* logger) {
     usleep(retardo_swap*1000);
+    
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
     int pid;
@@ -451,27 +452,53 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
         log_error(logger, "PID %d no encontrado en desuspender_proceso", pid);
+        int cod_op = ERROR_SIN_ESPACIO; // o el código de error que uses
+        send(socket_cliente, &cod_op, sizeof(int), 0);
         return;
     }
 
+    // NUEVO: Contar cuántas páginas necesitamos restaurar
+    int paginas_a_restaurar = 0;
+    for (int i = 0; i < list_size(lista_entradas_swap); i++) {
+        t_entrada_swap* entrada = list_get(lista_entradas_swap, i);
+        if (entrada->pid == pid) {
+            paginas_a_restaurar++;
+        }
+    }
+
+    // NUEVO: Contar marcos libres
+    int marcos_libres = 0;
+    for (int i = 0; i < cantidad_marcos; i++) {
+        if (!bitmap_marcos[i]) {
+            marcos_libres++;
+        }
+    }
+
+    // NUEVO: Verificar si hay espacio suficiente
+    if (marcos_libres < paginas_a_restaurar) {
+        log_warning(logger, "No hay espacio suficiente para desuspender PID %d. Necesita %d marcos, disponibles %d", 
+                    pid, paginas_a_restaurar, marcos_libres);
+        int cod_op = ERROR_SIN_ESPACIO;
+        send(socket_cliente, &cod_op, sizeof(int), 0);
+        return;
+    }
+
+    // Si llegamos acá, hay espacio suficiente - proceder con la desuspensión
     char ruta_completa[256];
     snprintf(ruta_completa, sizeof(ruta_completa), "%sswapfile.bin", path_swap);
     
-    //pthread_mutex_lock(&mutex_swap);
     FILE* swap = fopen(ruta_completa, "r+b");
     if (!swap) {
         log_error(logger, "No se pudo abrir swapfile.bin para lectura");
-        //pthread_mutex_unlock(&mutex_swap);
+        int cod_op = ERROR_SIN_ESPACIO;
+        send(socket_cliente, &cod_op, sizeof(int), 0);
         return;
     }
 
     void* pagina_datos = malloc(tam_pagina);
     int restauradas = 0;
-
     t_list* entradas_a_eliminar = list_create();
 
-
-    //pthread_mutex_lock(&mutex_memoria); //No hay llamados a funciones con mutex(memoria) dentro de esta funcion esta ok
     for (int i = 0; i < list_size(lista_entradas_swap); i++) {
         t_entrada_swap* entrada = list_get(lista_entradas_swap, i);
 
@@ -498,17 +525,19 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
             int indice_final = pagina_idx;
             t_pagina* pagina = list_get(tabla_actual->entradas, indice_final);
 
+            // Buscar marco libre (ya sabemos que hay suficientes)
             int marco = -1;
-            for (int i = 0; i < cantidad_marcos; i++) {
-                if (!bitmap_marcos[i]) {
-                    marco = i;
-                    bitmap_marcos[i] = true;
+            for (int j = 0; j < cantidad_marcos; j++) {
+                if (!bitmap_marcos[j]) {
+                    marco = j;
+                    bitmap_marcos[j] = true;
                     break;
                 }
             }
 
+            // Como ya verificamos que hay espacio, esto no debería fallar
             if (marco == -1) {
-                log_error(logger, "No hay marcos para restaurar página");
+                log_error(logger, "Error interno: no se encontró marco libre cuando debería haber");
                 continue;
             }
 
@@ -518,6 +547,9 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
             pagina->presente = true;
             pagina->uso = false;
             pagina->modificada = false;
+            
+            log_info(logger, "Creada estructura de página: marco=%d, presente=%d, uso=%d, modif=%d", 
+                     pagina->marco, pagina->presente, pagina->uso, pagina->modificada);
 
             proceso->metricas->swap_in++;
             restauradas++;
@@ -526,31 +558,21 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
         }
     }
 
-    // Eliminar las entradas del swap usadas (solo en memoria)
+    // Eliminar las entradas del swap usadas
     for (int i = 0; i < list_size(entradas_a_eliminar); i++) {
         t_entrada_swap* entrada = list_get(entradas_a_eliminar, i);
         list_remove_element(lista_entradas_swap, entrada);
         free(entrada);
     }
 
-    //pthread_mutex_unlock(&mutex_memoria);
-
     list_destroy(entradas_a_eliminar);
     free(pagina_datos);
     fclose(swap);
-    //pthread_mutex_unlock(&mutex_swap);
-
 
     log_info(logger, "## PID: %d - Proceso des-suspendido - Páginas restauradas: %d", pid, restauradas);
 
-    int cod_op;
-    if (restauradas >= 0) {
-        cod_op = RESPUESTA_OK;
-    } else {
-        log_warning(logger, "No se restauraron páginas para el PID %d", pid);
-        cod_op = ERROR_SIN_ESPACIO;
-    }
-
+    // Enviar respuesta exitosa
+    int cod_op = RESPUESTA_OK;
     send(socket_cliente, &cod_op, sizeof(int), 0);
 }
 

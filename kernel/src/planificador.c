@@ -306,15 +306,15 @@ void* temporizador_suspension(void* arg) {
 
     log_info(logger, "Tengo sueño y me voy a mimir %d", tiempo_suspension);
 
-        int64_t TIEMPO_REAL_IO = (tiempo_suspension /1000);
+    int64_t TIEMPO_REAL_IO = (tiempo_suspension /1000);
 
-         sleep(TIEMPO_REAL_IO);
+    sleep(TIEMPO_REAL_IO);
 
     t_pcb* pcb = buscar_pcb_por_pid(pcb_temp->pid);
 
     if (pcb->estado == ESTADO_BLOCKED) {
 
-       cambiar_estado_con_metricas(pcb,ESTADO_SUSP_BLOCKED);
+        cambiar_estado_con_metricas(pcb,ESTADO_SUSP_BLOCKED);
 
         pthread_mutex_lock(&mutex_susp_blocked);
         queue_push(cola_susp_blocked, pcb);
@@ -324,6 +324,8 @@ void* temporizador_suspension(void* arg) {
 
         
         avisar_suspension_a_memoria(pcb);
+
+        sem_post(&sem_procesos_new);
     
     } else {
         
