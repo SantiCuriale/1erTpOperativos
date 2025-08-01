@@ -150,7 +150,7 @@ void manejar_read(int socket_cliente, t_log* logger) {
 }
 
 void manejar_write(int socket_cliente, t_log* logger) {
-    usleep(retardo_memoria*1000);
+    usleep(retardo_memoria * 1000);
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
 
@@ -164,7 +164,7 @@ void manejar_write(int socket_cliente, t_log* logger) {
     memcpy(&direccion_fisica, buffer + offset, sizeof(int));
     offset += sizeof(int);
 
-    int tam_datos = size - sizeof(int) * 2; // Total menos PID y dirección física
+    int tam_datos = size - sizeof(int) * 2;
     char* datos = malloc(tam_datos);
     memcpy(datos, buffer + offset, tam_datos);
     free(buffer);
@@ -178,9 +178,14 @@ void manejar_write(int socket_cliente, t_log* logger) {
     }
 
     pthread_mutex_lock(&mutex_memoria_usuario);
-    
+
+    // 🔧 LIMPIAR TODA LA PÁGINA
+    int inicio_pagina = (direccion_fisica / tam_pagina) * tam_pagina;
+    memset(memoria_usuario + inicio_pagina, 0, tam_pagina);
+
+    // 🔁 COPIAR DATOS
     memcpy(memoria_usuario + direccion_fisica, datos, tam_datos);
-    
+
     pthread_mutex_unlock(&mutex_memoria_usuario);
 
     int nro_pagina = direccion_fisica / tam_pagina;
@@ -192,7 +197,6 @@ void manejar_write(int socket_cliente, t_log* logger) {
             pagina->modificada = true;
         }
         proceso->metricas->escrituras++;
-    
     } else {
         log_error(logger, "[WRITE] No se encontró el proceso PID=%d para marcar como modificada", pid);
     }
@@ -204,6 +208,7 @@ void manejar_write(int socket_cliente, t_log* logger) {
 
     free(datos);
 }
+
 
 void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
     usleep(retardo_memoria*1000);
