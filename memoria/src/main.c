@@ -53,7 +53,7 @@ int main(int argc, char* argv[]) {
 
     char* DEFAULT_CONFIG_DIR  = "./configsMEMORIA/";
     char ruta_completa[256];
-    snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", DEFAULT_CONFIG_DIR, config_path);
+    snprintf(ruta_completa, sizeof(ruta_completa), "%sconfig%s.cfg", DEFAULT_CONFIG_DIR, config_path);
 
     logger = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_INFO);
 

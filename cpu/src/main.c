@@ -36,7 +36,7 @@ int main(int argc, char* argv[]) {
 
     char* DEFAULT_CONFIG_DIR  = "./configsCPU/";
     char ruta_completa[256];
-    snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", DEFAULT_CONFIG_DIR, path_config);
+    snprintf(ruta_completa, sizeof(ruta_completa), "%sconfig%s.cfg", DEFAULT_CONFIG_DIR, path_config);
 
     // Crear logger
     char log_filename[256];
