@@ -86,52 +86,46 @@ t_tabla_nivel* crear_tabla(int nivel_actual, int nivel_final, int entradas_por_t
 }
 
 void manejar_read(int socket_cliente, t_log* logger) {
-    
-    usleep(retardo_memoria);
-    
+    usleep(retardo_memoria*1000);
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
-    
     int pid, direccion_fisica, tamanio;
     int offset = 0;
-
     memcpy(&pid, buffer + offset, sizeof(int));
     offset += sizeof(int);
     memcpy(&direccion_fisica, buffer + offset, sizeof(int));
     offset += sizeof(int);
     memcpy(&tamanio, buffer + offset, sizeof(int));
     free(buffer);
-
+    
     log_info(logger, "## PID: %d - Lectura - Dir. Fisica: %d - Tamaño: %d", pid, direccion_fisica, tamanio);
-
+    
     // Buscar proceso
- 
     t_proceso* proceso = buscar_proceso(pid);
-
     if (!proceso) {
         log_error(logger, "No se encontró el proceso PID=%d en manejar_read", pid);
         return;
     }
-
+    
     // Validar dirección
     if (direccion_fisica + tamanio > tam_memoria) {
         log_error(logger, "Dirección fuera de rango en READ: PID=%d", pid);
         return;
     }
-
-    // Leer datos desde memoria
+    
+    // NUEVO: Log para ver el contenido de memoria ANTES de leer
     pthread_mutex_lock(&mutex_memoria_usuario);
     
+    // Leer datos desde memoria
     void* datos = malloc(tamanio + 1);
     memcpy(datos, memoria_usuario + direccion_fisica, tamanio);
-    ((char*)datos)[tamanio] = '\0';  // Null-terminate el string
-
+    ((char*)datos)[tamanio] = '\0'; // Null-terminate el string
     pthread_mutex_unlock(&mutex_memoria_usuario);
-
+    
     pthread_mutex_lock(&mutex_lista_procesos);
     proceso->metricas->lecturas++;
     pthread_mutex_unlock(&mutex_lista_procesos);
-
+    
     // Armar y enviar paquete
     t_paquete *paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = RESPUESTA_OK;
@@ -139,14 +133,13 @@ void manejar_read(int socket_cliente, t_log* logger) {
     paquete->buffer->size = tamanio + 1;
     paquete->buffer->stream = malloc(paquete->buffer->size);
     memcpy(paquete->buffer->stream, datos, paquete->buffer->size);
-
-    int bytes = paquete->buffer->size + 2 * sizeof(int);  // op_code + size + stream
+    
+    int bytes = paquete->buffer->size + 2 * sizeof(int);
     void *a_enviar = serializar_paquete(paquete, bytes);
-
     send(socket_cliente, a_enviar, bytes, 0);
-
+    
     log_info(logger, "[LOGGER NUESTRO] Se leyo y envio a CPU: '%s'", (char*)datos);
-
+    
     // Liberar recursos
     free(a_enviar);
     eliminar_paquete(paquete);
@@ -154,59 +147,51 @@ void manejar_read(int socket_cliente, t_log* logger) {
 }
 
 void manejar_write(int socket_cliente, t_log* logger) {
-
-    usleep(retardo_memoria);
-    
+    usleep(retardo_memoria*1000);
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
-
     int offset = 0;
     int pid;
     int direccion_fisica;
-
+    
     memcpy(&pid, buffer + offset, sizeof(int));
     offset += sizeof(int);
-
     memcpy(&direccion_fisica, buffer + offset, sizeof(int));
     offset += sizeof(int);
-
-    char* datos = malloc(tam_pagina);
-    memcpy(datos, buffer + offset, tam_pagina);
+    
+    // CAMBIO: Calcular el tamaño real de los datos recibidos
+    int tam_datos = size - sizeof(int) * 2; // Total menos PID y dirección física
+    char* datos = malloc(tam_datos);
+    memcpy(datos, buffer + offset, tam_datos);
     free(buffer);
-
-    // LA POSTA NO TENGO NI IDEA XQ TAMAÑO SI ESTAMOS ESCRIBIENDO Y ES CHAR* LOS DATOS PERO BUENO (Ponele que esta bien)
-    log_info(logger, "## PID: %d - Escritura - Dir. Fisica: %d - Tamaño: %.20s", pid, direccion_fisica, datos);
-
-    if (direccion_fisica + tam_pagina > tam_memoria) {
+    
+    log_info(logger, "## PID: %d - Escritura - Dir. Fisica: %d - Tamaño: %s", pid, direccion_fisica, datos);
+    
+    if (direccion_fisica + tam_datos > tam_memoria) {
         log_error(logger, "Dirección fuera de rango en WRITE: PID=%d", pid);
         free(datos);
         return;
     }
-
+    
     pthread_mutex_lock(&mutex_memoria_usuario);
-    
-    memcpy(memoria_usuario + direccion_fisica, datos, tam_pagina);
-    
+    // CAMBIO: Solo copiar los bytes que realmente enviamos
+    memcpy(memoria_usuario + direccion_fisica, datos, tam_datos);
     pthread_mutex_unlock(&mutex_memoria_usuario);
-
+    
     int nro_pagina = direccion_fisica / tam_pagina;
     t_proceso* proceso = buscar_proceso(pid);
-
     if (proceso) {
         t_pagina* pagina = obtener_pagina(proceso, nro_pagina);
         if (pagina) {
             pagina->modificada = true;
         }
         proceso->metricas->escrituras++;
-    
     } else {
         log_error(logger, "[WRITE] No se encontró el proceso PID=%d para marcar como modificada", pid);
     }
-
     
     int op = RESPUESTA_OK;
     send(socket_cliente, &op, sizeof(int), 0);
-
     free(datos);
 }
 
@@ -214,7 +199,7 @@ void manejar_write(int socket_cliente, t_log* logger) {
 
 
 void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
-    usleep(retardo_memoria);
+    usleep(retardo_memoria*1000);
 
     t_mmu_solicitud solicitud = recibir_mmu_solicitud(socket_cliente);
     int nro_pagina = solicitud.direccion_logica / tam_pagina;
@@ -294,7 +279,7 @@ void manejar_obtener_marco_final(int socket_cliente, t_log* logger) {
 
 
 void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
-    usleep(retardo_memoria);
+    usleep(retardo_memoria*1000);
 
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
@@ -320,7 +305,7 @@ void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
 }
 
 void manejar_escribir_pagina_completa(int socket_cliente, t_log* logger) {
-    usleep(retardo_memoria);
+    usleep(retardo_memoria*1000);
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
 
@@ -351,7 +336,7 @@ void manejar_escribir_pagina_completa(int socket_cliente, t_log* logger) {
 
 // Solo sincronizado swap mutex(memoria) definido en suspender_proceso_protegido
 void suspender_proceso(int socket_cliente, t_log* logger) {
-    usleep(retardo_swap);
+    usleep(retardo_swap*1000);
     
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
@@ -454,7 +439,7 @@ void suspender_proceso_protegido(int socket_cliente, t_log* logger){
 
 void desuspender_proceso(int socket_cliente, t_log* logger) {
     
-    usleep(retardo_swap);
+    usleep(retardo_swap*1000);
     
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
@@ -575,7 +560,7 @@ void desuspender_proceso(int socket_cliente, t_log* logger) {
 
 void finalizar_proceso(int socket_cliente, t_log* logger) {
     
-    usleep(retardo_memoria);
+    usleep(retardo_memoria*1000);
     
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
@@ -754,7 +739,7 @@ void dump_paginas(FILE* dump, t_tabla_nivel* tabla, int nivel_actual) {
 }
 
 void dump_memoria(int socket_cliente, t_log* logger) {
-    usleep(retardo_memoria);
+    usleep(retardo_memoria*1000);
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
     int pid;
@@ -839,7 +824,7 @@ t_pagina* obtener_pagina(t_proceso* proceso, int nro_pagina) {
 }
 
 void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
-    usleep(retardo_memoria); // Retardo simulado
+    usleep(retardo_memoria*1000); // Retardo simulado
 
     t_proceso_arch proceso_archivo;
 
@@ -971,7 +956,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
         paquete_fail->buffer = malloc(sizeof(t_buffer));
         paquete_fail->buffer->size = 0;
         paquete_fail->buffer->stream = NULL;
-        usleep(retardo_memoria * 1000);
+        usleep(retardo_memoria*1000 * 1000);
         void* fail_serializado = serializar_paquete(paquete_fail, sizeof(int) * 2);
         send(socket_cliente, fail_serializado, sizeof(int) * 2, 0);
 
@@ -1034,7 +1019,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
 
 void manejar_fetch(int socket_cliente, t_log* logger) {
     
-    usleep(retardo_memoria);
+    usleep(retardo_memoria*1000);
     int pid;
     int pc;
     int size;

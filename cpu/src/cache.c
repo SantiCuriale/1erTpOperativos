@@ -23,7 +23,7 @@ void iniciar_cache(int cantidad_entradas, char* algoritmo){
 }
 
 t_entrada_cache* buscar_entrada_cache(int pid, int pagina) {
-    usleep(retardo_cache);
+    usleep(retardo_cache*1000);
     for (int i = 0; i < list_size(cache); i++) {
         t_entrada_cache* e = list_get(cache, i);
         if (e->pid == pid && e->pagina == pagina){

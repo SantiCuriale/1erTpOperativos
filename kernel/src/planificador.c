@@ -301,7 +301,7 @@ void* temporizador_suspension(void* arg) {
     t_pcb* pcb_temp = (t_pcb*)arg;
 
     log_info(logger, "[LOGGER NUESTRO] - Activando Hilo suspension -  Tiempo: %d", tiempo_suspension);
-    usleep(tiempo_suspension);
+    usleep(tiempo_suspension*1000);
 
     t_pcb* pcb = buscar_pcb_por_pid(pcb_temp->pid);
 

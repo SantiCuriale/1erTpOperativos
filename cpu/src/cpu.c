@@ -297,11 +297,24 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
     void* a_enviar = serializar_paquete(paquete, payload_size + sizeof(int) * 2);
     send(socket_memoria, a_enviar, payload_size + sizeof(int) * 2, 0);
 
-    // Recibir dato
+    // En la parte donde recibes los datos:
     int cod_op = recibir_operacion(socket_memoria, logger);
     if (cod_op == RESPUESTA_OK){
-        char* valor = recibir_nombre(socket_memoria, logger);
-        log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Valor: %s", pcb->pid, direccion_fisica, valor);
+        int size;
+        void* buffer_recibido = recibir_buffer(&size, socket_memoria);
+        
+        // NUEVO: Log para ver qué recibimos
+        log_info(logger, "[DEBUG] Recibí %d bytes de memoria", size);
+        log_info(logger, "[DEBUG] Primeros caracteres: '%.*s'", tamanio < 20 ? tamanio : 20, (char*)buffer_recibido);
+        
+        // Crear string con el tamaño exacto que pedimos
+        char* valor = malloc(tamanio + 1);
+        memcpy(valor, buffer_recibido, tamanio);
+        valor[tamanio] = '\0';
+        
+        log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Valor: %.*s", pcb->pid, direccion_fisica, tamanio, (char*)buffer_recibido);
+        
+        free(buffer_recibido);
         free(valor);
     }
     
@@ -325,61 +338,59 @@ void ejecutar_read(t_instruc_read* readin,t_log* logger, t_pcb* pcb, int socket_
 void ejecutar_write(t_instruc_write* writin, t_log* logger, t_pcb* pcb , int socket_memoria) {
     int direccion_logica = writin->direccion;
     char* datos = writin->datos;
-
+    
     log_info(logger, "## PID: %d - Ejecutando: WRITE - Dirección: %d - Datos: %s", pcb->pid, direccion_logica, datos);
-
+    
     int nro_pagina = direccion_logica / TAM_PAGINA;
     int desplazamiento = direccion_logica % TAM_PAGINA;
-
+    
     if (cache_activada) {
         bool hit = false;
         void* contenido = leer_de_cache(pcb->pid, nro_pagina, &hit);
-
         if (hit) {
-            memcpy((char*)contenido + desplazamiento, datos, strlen(datos) + 1);
+            memcpy((char*)contenido + desplazamiento, datos, strlen(datos)); // SIN +1
             log_info(logger, "[LOGGER NUESTRO] - PID: %d - WRITE en caché - Página: %d - Offset: %d - Dato: %s", pcb->pid, nro_pagina, desplazamiento, datos);
             return;
         }
     }
-
+    
     // Traducción
     int direccion_fisica = mmu_traduccion(direccion_logica, logger, pcb, socket_memoria);
-
+    
     // Serialización del paquete
-    int size_datos = strlen(datos) + 1;
+    int size_datos = strlen(datos); // ← CAMBIO: SIN el +1
     int payload_size = sizeof(int) * 2 + size_datos; // PID + dirección física + datos
     void* buffer = malloc(payload_size);
-
     int offset = 0;
-    memcpy(buffer + offset, &pcb->pid, sizeof(int)); // 💡 Incluir PID
+    
+    memcpy(buffer + offset, &pcb->pid, sizeof(int));
     offset += sizeof(int);
     memcpy(buffer + offset, &direccion_fisica, sizeof(int));
     offset += sizeof(int);
     memcpy(buffer + offset, datos, size_datos);
-
-
+    
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = WRITE;
     paquete->buffer = malloc(sizeof(t_buffer));
     paquete->buffer->stream = buffer;
     paquete->buffer->size = payload_size;
-
+    
     void* a_enviar = serializar_paquete(paquete, payload_size + sizeof(int)*2);
     send(socket_memoria, a_enviar, payload_size + sizeof(int)*2, 0);
-
+    
     log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Datos: %s", pcb->pid, direccion_fisica, datos);
-
+    
     // Recibir confirmación de Memoria
     int cod_op = recibir_operacion(socket_memoria, logger);
     if (cod_op == RESPUESTA_OK){
         log_info(logger, "PID: %d - Respuesta de Memoria: RESPUESTA_OK", pcb->pid);
-    } 
-
+    }
+    
     // Escribir en cache si corresponde
     if (cache_activada) {
         escribir_en_cache(pcb->pid, nro_pagina, datos, logger, socket_memoria);
     }
-
+    
     // Liberar recursos
     free(a_enviar);
     eliminar_paquete(paquete);
