@@ -37,14 +37,48 @@ t_entrada_cache* buscar_entrada_cache(int pid, int pagina) {
     return NULL;
 }
 
-void* leer_de_cache(int pid, int pagina, bool* hit) {
+void* leer_de_cache(int pid, int pagina, bool* hit, int socket_memoria, t_log* logger) {
     t_entrada_cache* entrada = buscar_entrada_cache(pid, pagina);
+    
     if (entrada) {
+        // Cache HIT
         entrada->uso = true;
         *hit = true;
         return entrada->contenido;
     }
+    
+    // Cache MISS - traer página completa desde memoria
     *hit = false;
+    
+    log_info(logger, "PID: %d - Cache Miss - Cargando página %d", pid, pagina);
+    
+    // Calcular dirección física base de la página
+    int direccion_logica = pagina * TAM_PAGINA;
+    int direccion_fisica_base = mmu_traduccion(direccion_logica, logger, &(t_pcb){ .pid = pid }, socket_memoria);
+    
+    // Ajustar a base de página (asegurar que sea múltiplo de TAM_PAGINA)
+    direccion_fisica_base = (direccion_fisica_base / TAM_PAGINA) * TAM_PAGINA;
+    
+    // Solicitar página completa desde memoria
+    void* contenido_pagina = solicitar_pagina_completa(pid, direccion_fisica_base, socket_memoria, logger);
+    
+    if (contenido_pagina != NULL) {
+        // Agregar al cache
+        escribir_en_cache(pid, pagina, contenido_pagina, logger, socket_memoria);
+        
+        // Buscar la entrada que acabamos de crear
+        entrada = buscar_entrada_cache(pid, pagina);
+        if(entrada) {
+            free(contenido_pagina); // Liberar la copia temporal
+            return entrada->contenido;
+        }
+        
+        // Si por alguna razón no se pudo agregar al cache, devolver la copia temporal
+        log_warning(logger, "No se pudo agregar página al cache, devolviendo copia temporal");
+        return contenido_pagina;
+    }
+    
+    log_error(logger, "Error: No se pudo obtener página desde memoria");
     return NULL;
 }
 
