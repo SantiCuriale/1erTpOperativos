@@ -66,8 +66,7 @@ void* planificador_largo_plazo(void* args) {
 
             if (cod_op == RESPUESTA_OK){
                 cambiar_estado_con_metricas(pcb, ESTADO_READY);
-
-                log_info(logger, "## (%d) pasa del estado SUSP_READY al estado READY", pcb->pid);
+                log_info(logger, "## (%d) Pasa del estado SUSP_READY al estado READY", pcb->pid);
                 
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb);
@@ -91,8 +90,7 @@ void* planificador_largo_plazo(void* args) {
 
             if (strcmp(ingreso_ready, "FIFO") == 0) {
                 pcb = list_remove(lista_new, 0);
-            } 
-            else if (strcmp(ingreso_ready, "PMCP") == 0) {
+            } else if (strcmp(ingreso_ready, "PMCP") == 0) {
                 list_sort(lista_new, comparar_por_tamanio);
                 pcb = list_remove(lista_new, 0);
             }
@@ -100,7 +98,6 @@ void* planificador_largo_plazo(void* args) {
             pthread_mutex_unlock(&mutex_new);
 
             // 4. Intentar iniciar el proceso en Memoria
-            log_info(logger, "[PLP] Intentando inicializar proceso PID=%d en Memoria", pcb->pid);
             t_proceso_arch* proceso = malloc(sizeof(t_proceso_arch));
             proceso->pid = pcb->pid;
             proceso->tamanio = pcb->tamanio;
@@ -114,6 +111,7 @@ void* planificador_largo_plazo(void* args) {
             if (cod_op == RESPUESTA_OK) {
                 // 5. Memoria aceptó: pasa a READY
                 cambiar_estado_con_metricas(pcb, ESTADO_READY);
+                log_info(logger, "## (%d) Pasa del estado NEW al estado READY", pcb->pid);
                 
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb);

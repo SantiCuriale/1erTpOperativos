@@ -101,8 +101,7 @@ void* atender_cpu_dispatch(void* arg){
 
             
             case DEVOLVER_CONTEXTO: {
-                log_info(logger, "[DISPATCH] Recibí DEVOLVER_CONTEXTO");
-                
+            
                 t_pcb* pcb_recibida = recibir_pcb(socket_dispatch, logger);
 
                 t_ejecucion* ejec = obtener_ejecucion_por_pid(pcb_recibida->pid);
@@ -129,8 +128,12 @@ void* atender_cpu_dispatch(void* arg){
                     break;
                 }
 
-
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
+
+                finalizar_ejecucion(pcb_en_ejecucion->pid);
+
+                marcar_cpu_libre_por_socket(socket_dispatch);
+                sem_post(&sem_desalojo);
 
                 // Calcular cuánto ejecutó
                 int tiempo_fin = timestamp_milisegundos();
@@ -143,23 +146,16 @@ void* atender_cpu_dispatch(void* arg){
                 if (pcb_en_ejecucion->estimacion_rafaga < 0)
                     pcb_en_ejecucion->estimacion_rafaga = 0;
 
-                log_info(logger, "## (%d) - Tiempo ejecutado hasta desalojo: %d ms | Estimación restante: %.2f ms",
-                        pcb_en_ejecucion->pid, tiempo_ejecutado, pcb_en_ejecucion->estimacion_rafaga);
-
-                finalizar_ejecucion(pcb_en_ejecucion->pid);
-
-                marcar_cpu_libre_por_socket(socket_dispatch);
+                log_info(logger, "## (%d) - Tiempo ejecutado hasta desalojo: %d ms | Estimación restante: %.2f ms",cb_en_ejecucion->pid, tiempo_ejecutado, pcb_en_ejecucion->estimacion_rafaga);
 
                 log_info(logger, "## (%d) - Desalojo por algoritmo SJF/SRT", pcb_en_ejecucion->pid);
-
                 cambiar_estado_con_metricas(pcb_en_ejecucion, ESTADO_READY);
+                log_info(logger, "## (%d) pasa del estado EXEC al estado READY", pcb_en_ejecucion->pid);
 
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb_en_ejecucion);
                 pthread_mutex_unlock(&mutex_ready);
-                sem_post(&sem_desalojo);
                 sem_post(&sem_procesos_ready);
-                
                 
                 break;
             }
@@ -174,7 +170,6 @@ void* atender_cpu_dispatch(void* arg){
                 }
 
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
-                log_info(logger, "PCB en ejecucion es %d, el PC %d" ,pcb_en_ejecucion->pid, pcb_en_ejecucion->program_counter);
 
                 t_instruc_io inst = recibir_instruct_io(socket_dispatch);
 
@@ -194,7 +189,7 @@ void* atender_cpu_dispatch(void* arg){
                 t_ejecucion* ejec = obtener_ejecucion_por_socket_dispatch(socket_dispatch);
 
                 if(ejec == NULL){
-                    log_error(logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
+                    log_error(logger, "[DISPATCH] Se recibió EXIT pero no hay PCB en ejecucion");
                     break;
                 }
                 
@@ -214,11 +209,9 @@ void* atender_cpu_dispatch(void* arg){
                 t_ejecucion* ejec = obtener_ejecucion_por_socket_dispatch(socket_dispatch);
 
                 if(ejec == NULL){
-                    log_error(logger, "[DISPATCH] Se recibió IO pero no hay PCB devuelta");
+                    log_error(logger, "[DISPATCH] Se recibió DUMP MEMORY pero no hay PCB en ejecucion");
                     break;
                 }
-
-                
                 
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
 
@@ -402,11 +395,14 @@ void* atender_dispositivo_io(void* arg){
 
                 if (pcb->estado == ESTADO_BLOCKED) {
                     
-                    log_info(logger,"SE CANCELO EL HILO_SUSPENSION!!!!!");
+                    log_info(logger,"[LOGGER NUESTRO] - Se cancelo el hilo de suspension del pid %d", pcb->pid);
+
                     pthread_cancel(pcb->hilo_suspension);
                     pthread_join(pcb->hilo_suspension,NULL);
                     
                     cambiar_estado_con_metricas(pcb,ESTADO_READY);
+                    log_info(logger, "## (%d) Pasa del estado BLOCKED al estado READY", pcb->pid);
+
                     actualizar_pcb_en_lista_global(pcb);
 
                     pthread_mutex_lock(&mutex_ready);
@@ -418,13 +414,13 @@ void* atender_dispositivo_io(void* arg){
                 } else if (pcb->estado == ESTADO_SUSP_BLOCKED) {
                     //manejar_fin_io(pcb->pid);
                     
-                        
+                    cambiar_estado_con_metricas(pcb, ESTADO_SUSP_READY);
+                    log_info(logger, "## (%d) Pasa del estado SUSP. BLOCKED al estado SUSP. READY", pcb->pid);
 
-                        cambiar_estado_con_metricas(pcb, ESTADO_SUSP_READY);
-                        pthread_mutex_lock(&mutex_susp_ready);
-                        queue_push(cola_susp_ready, pcb);
-                        pthread_mutex_unlock(&mutex_susp_ready);
-                        sem_post(&sem_procesos_susp_ready);
+                    pthread_mutex_lock(&mutex_susp_ready);
+                    queue_push(cola_susp_ready, pcb);
+                    pthread_mutex_unlock(&mutex_susp_ready);
+                    sem_post(&sem_procesos_susp_ready);
                 }
 
                 free(datos.dispositivo);

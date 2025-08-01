@@ -32,36 +32,27 @@ extern t_list* lista_ready;
 extern sem_t sem_procesos_ready;
 extern sem_t sem_procesos_new;
 
-
-extern t_pcb* pcb_en_ejecucion;
-
 void syscall_init_proc(char* path, int tamanio) {
     log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", next_pid);
     int pid = next_pid++;
     crear_proceso(pid, tamanio, path);
-    log_info(logger, "## (%d) Creado y encolado en NEW. Esperando espacio en Memoria.", pid);
 }
 
 void syscall_exit(t_pcb* pcb) {
     log_info(logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
     
     // 1. El PCB debe estar en EXEC cuando llega aca
-    // Si viene con otro estado, corregirlo
     if (pcb->estado != ESTADO_EXEC) {
         log_warning(logger, "## (%d) PCB vino con estado %d, debería ser EXEC (3)", pcb->pid, pcb->estado);
         pcb->estado = ESTADO_EXEC; // Corregir el estado
     }
     
     // 2. Usar cambiar_estado_con_metricas para pasar a EXIT
-    // Esto se encarga de actualizar el tiempo en EXEC y cambiar correctamente
     cambiar_estado_con_metricas(pcb, ESTADO_EXIT);
-    
     log_info(logger, "## (%d) - Pasa del estado EXEC al estado EXIT", pcb->pid);
     
     // 3. Mostrar métricas finales
     loggear_metricas_estado(pcb);
-    
-    log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
     
     // 4. Comunicación con memoria
     int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
@@ -94,9 +85,8 @@ void syscall_exit(t_pcb* pcb) {
 }
 
 void syscall_dump_memory(t_pcb* pcb) {
-    cambiar_estado_con_metricas(pcb, ESTADO_BLOCKED);
-
     log_info(logger, "## (%d) - Solicitó syscall: DUMP_MEMORY", pcb->pid);
+    cambiar_estado_con_metricas(pcb, ESTADO_BLOCKED);
     log_info(logger, "## (%d) Pasa del estado EXEC al estado BLOCKED", pcb->pid);
 
     int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
@@ -119,6 +109,7 @@ void syscall_dump_memory(t_pcb* pcb) {
     if(cod_op == DUMP_FINALIZADO_OK){
         
         cambiar_estado_con_metricas(pcb, ESTADO_READY);
+        log_info(logger, "## (%d) Pasa del estado BLOCKED al estado READY", pcb->pid);
 
         pthread_mutex_lock(&mutex_ready);
         list_add(lista_ready, pcb);
@@ -127,13 +118,7 @@ void syscall_dump_memory(t_pcb* pcb) {
 
         log_info(logger, "## (%d) Dump exitoso, proceso desbloqueado y en READY", pcb->pid);
     } if (cod_op == DUMP_ERROR){
-
-        cambiar_estado_con_metricas(pcb, ESTADO_EXIT);
-
-        destruir_pcb(pcb);
-
-        log_error(logger, "## (%d) Dump fallido. Proceso enviado a EXIT", pcb->pid);
-    
+        finalizar_proceso(pcb);
     }
     
 } 
@@ -156,6 +141,8 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
 
     // Bloquear proceso
     cambiar_estado_con_metricas(pcb,ESTADO_BLOCKED);
+    log_info(logger, "## (%d) Pasa del estado EXEC al estado BLOCKED", pcb->pid);
+    
     pcb->tiempo_io_pendiente = instruccion.tiempo;
     queue_push(disp->cola_bloqueados, pcb);
 

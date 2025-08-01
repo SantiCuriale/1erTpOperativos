@@ -90,9 +90,7 @@ void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger, int sock
     
     }
 
-    if (logger) {
-        log_info(logger, "PID: %d - Cache Add - Pagina: %d", pid, pagina);
-    }
+    log_info(logger, "PID: %d - Cache Add - Pagina: %d", pid, pagina);
     
 }
 

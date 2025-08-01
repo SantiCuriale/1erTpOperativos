@@ -65,9 +65,7 @@ void* planificador_corto_plazo(void* args) {
         t_pcb* pcb = list_remove(lista_ready, 0);
         pthread_mutex_unlock(&mutex_ready);
 
-        
-
-      t_cpu_conectada* cpu_destino = seleccionar_cpu_libre();
+        t_cpu_conectada* cpu_destino = seleccionar_cpu_libre();
         if (cpu_destino == NULL) {
 
             if (strcmp(algoritmo_planificacion, "SRT") == 0) {
@@ -77,9 +75,9 @@ void* planificador_corto_plazo(void* args) {
                 if (pcb_en_cpu_mas_lenta == NULL) {
                     // No hay nadie ejecutando, lo devuelvo a ready y sigo
                     log_info(logger, "## (%d) - No hay procesos ejecutando, devuelvo a READY", pcb->pid);
+                    continue;
                 } else if (pcb->estimacion_rafaga < pcb_en_cpu_mas_lenta->estimacion_rafaga) {
-                    log_info(logger, "## (%d) - Desalojando proceso por SRT (estimación: %.2f < %.2f)", 
-                            pcb_en_cpu_mas_lenta->pid, pcb->estimacion_rafaga, pcb_en_cpu_mas_lenta->estimacion_rafaga);
+                    log_info(logger, "## (%d) - Desalojando proceso por SRT (estimación: %.2f < %.2f)", pcb_en_cpu_mas_lenta->pid, pcb->estimacion_rafaga, pcb_en_cpu_mas_lenta->estimacion_rafaga);
 
                     // Enviar interrupción
                     enviar_interrupcion_a_cpu_de_pid(pcb_en_cpu_mas_lenta->pid);
@@ -117,10 +115,11 @@ void* planificador_corto_plazo(void* args) {
         
         // Cambiar estado a EXEC
         cambiar_estado_con_metricas(pcb, ESTADO_EXEC);
+        log_info(logger, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
 
-        log_info(logger, "## (%d) - Pasa de READY a EXEC (CPU: %s, Estimación: %.2f)", 
-                 pcb->pid, cpu_destino->id_cpu, pcb->estimacion_rafaga);
-
+        
+        log_info(logger, "## (%d) - Pasa de READY a EXEC (CPU: %s, Estimación: %.2f)", pcb->pid, cpu_destino->id_cpu, pcb->estimacion_rafaga);
+        
         // Registrar la ejecución
         registrar_ejecucion(pcb, cpu_destino->socket_dispatch, cpu_destino->socket_interrupt);
 
