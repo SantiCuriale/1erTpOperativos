@@ -84,7 +84,7 @@ void* planificador_largo_plazo(void* args) {
         }
 
         // 3. Esperar un proceso nuevo en la cola NEW
-        if (!list_is_empty(lista_new)){        
+        if (!list_is_empty(lista_new) && queue_is_empty(cola_susp_ready)){    
             sem_wait(&sem_procesos_new);
             pthread_mutex_lock(&mutex_new);
             t_pcb* pcb = NULL;
@@ -100,7 +100,6 @@ void* planificador_largo_plazo(void* args) {
             pthread_mutex_unlock(&mutex_new);
 
             // 4. Intentar iniciar el proceso en Memoria
-            log_info(logger, "[PLP] Intentando inicializar proceso PID=%d en Memoria", pcb->pid);
             t_proceso_arch* proceso = malloc(sizeof(t_proceso_arch));
             proceso->pid = pcb->pid;
             proceso->tamanio = pcb->tamanio;
@@ -114,6 +113,7 @@ void* planificador_largo_plazo(void* args) {
             if (cod_op == RESPUESTA_OK) {
                 // 5. Memoria aceptó: pasa a READY
                 cambiar_estado_con_metricas(pcb, ESTADO_READY);
+                log_info(logger, "## (%d) Pasa del estado NEW al estado READY", pcb->pid);
                 
                 pthread_mutex_lock(&mutex_ready);
                 list_add(lista_ready, pcb);
@@ -126,7 +126,7 @@ void* planificador_largo_plazo(void* args) {
                 list_add(lista_new, pcb);  // ANTES: queue_push(cola_new, pcb);
                 pthread_mutex_unlock(&mutex_new);
 
-                log_warning(logger, "## (%d) Memoria rechazó INIT_PROC. Se mantiene en NEW", pcb->pid);
+                log_warning(logger, "## (%d) Memoria rechazó el encolar en READY. Se mantiene en NEW", pcb->pid);
                 sleep(1); // Para evitar bucles de CPU alta
             }
 

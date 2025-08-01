@@ -32,9 +32,6 @@ extern t_list* lista_ready;
 extern sem_t sem_procesos_ready;
 extern sem_t sem_procesos_new;
 
-
-extern t_pcb* pcb_en_ejecucion;
-
 void syscall_init_proc(char* path, int tamanio) {
     log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", next_pid);
     int pid = next_pid++;
@@ -69,8 +66,6 @@ void syscall_exit(t_pcb* pcb) {
 
     void* stream = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
     send(socket_memoria, stream, paquete->buffer->size + 2 * sizeof(int), 0);
-
-    log_info(logger, "[KERNEL → MEMORIA] FINALIZAR_PROCESO PID=%d", pcb->pid);
 
     int respuesta = recibir_operacion(socket_memoria, logger);
     if (respuesta == RESPUESTA_OK) {

@@ -93,7 +93,6 @@ void finalizar_proceso(t_pcb* pcb) {
     void* stream = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
     send(socket_mem, stream, paquete->buffer->size + 2 * sizeof(int), 0);
 
-    log_info(logger, "[KERNEL → MEMORIA] FINALIZAR_PROCESO PID=%d", pcb->pid);
 
     // 2. Esperar respuesta de Memoria
     int cod_op = recibir_operacion(socket_mem, logger);
@@ -105,7 +104,8 @@ void finalizar_proceso(t_pcb* pcb) {
         return;
     }
 
-    log_info(logger, "Memoria confirmó la finalización del proceso PID=%d", pcb->pid);
+    log_info(logger, "## (%d) - Finaliza el proceso", pcb->pid);
+
     liberar_conexion(socket_mem);
     eliminar_paquete(paquete);
     free(stream);
@@ -162,8 +162,6 @@ void iniciar_planificadores() {
     sem_init(&sem_procesos_ready, 0, 0);
     sem_init(&sem_procesos_susp_ready, 0, 0);
 
-    log_info(logger, "Voy a iniciar los planificadores");
-
     pthread_t hilo_plp, hilo_pcp;
     pthread_create(&hilo_plp, NULL, planificador_largo_plazo, NULL);
     pthread_detach(hilo_plp);
@@ -185,6 +183,7 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     inicializar_metricas_pcb(pcb);
 
     cambiar_estado_con_metricas(pcb,ESTADO_NEW);
+    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
     
     pthread_mutex_lock(&mutex_new);
     list_add(lista_new, pcb);
@@ -197,8 +196,6 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
 
     sem_post(&sem_procesos_new);
 
-    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
-    log_info(logger, "Nuevo proceso creado: PID=%d TAM=%d", pid, tamanio);
 }
 
 void crear_proceso_con_pseudocodigo(char* path, int tamanio) {
