@@ -316,7 +316,7 @@ void* temporizador_suspension(void* arg) {
         
         avisar_suspension_a_memoria(pcb);
 
-        sem_post(&sem_procesos_ready);
+        //sem_post(&sem_procesos_new);
 
     } else {
         

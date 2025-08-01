@@ -146,7 +146,7 @@ void* atender_cpu_dispatch(void* arg){
                 if (pcb_en_ejecucion->estimacion_rafaga < 0)
                     pcb_en_ejecucion->estimacion_rafaga = 0;
 
-                log_info(logger, "## (%d) - Tiempo ejecutado hasta desalojo: %d ms | Estimación restante: %.2f ms",cb_en_ejecucion->pid, tiempo_ejecutado, pcb_en_ejecucion->estimacion_rafaga);
+                log_info(logger, "## (%d) - Tiempo ejecutado hasta desalojo: %d ms | Estimación restante: %.2f ms", pcb_en_ejecucion->pid, tiempo_ejecutado, pcb_en_ejecucion->estimacion_rafaga);
 
                 log_info(logger, "## (%d) - Desalojo por algoritmo SJF/SRT", pcb_en_ejecucion->pid);
                 cambiar_estado_con_metricas(pcb_en_ejecucion, ESTADO_READY);
