@@ -124,49 +124,53 @@ void syscall_dump_memory(t_pcb* pcb) {
 void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
     log_info(logger, "## (%d) - Solicitó syscall: IO ", pcb->pid);
     log_info(logger, "Kernel: Recibí syscall IO - Dispositivo: %s, Tiempo: %d", instruccion.dispositivo, instruccion.tiempo);
-
+    
     pthread_mutex_lock(&mutex_io);
-
     t_dispositivo_io* disp = dictionary_get(dispositivos_io, instruccion.dispositivo);
+    
     if (disp == NULL || list_is_empty(disp->instancias)) {
         pthread_mutex_unlock(&mutex_io);
         log_error(logger, "Dispositivo %s no encontrado o sin instancias. PID %d → EXIT", instruccion.dispositivo, pcb->pid);
         finalizar_proceso(pcb);
         return;
     }
-
+    
     pcb->nombre_dispositivo_io = strdup(instruccion.dispositivo);
-
+    
     // Bloquear proceso
-    cambiar_estado_con_metricas(pcb,ESTADO_BLOCKED);
+    cambiar_estado_con_metricas(pcb, ESTADO_BLOCKED);
     log_info(logger, "## (%d) Pasa del estado EXEC al estado BLOCKED", pcb->pid);
     
     pcb->tiempo_io_pendiente = instruccion.tiempo;
     queue_push(disp->cola_bloqueados, pcb);
-
-    pthread_create(&pcb->hilo_suspension, NULL, temporizador_suspension, (void*)pcb);
+    
+    // Crear un int* con el PID para pasarlo al thread
+    int* pid_ptr = malloc(sizeof(int));
+    *pid_ptr = pcb->pid;
+    
+    pthread_create(&pcb->hilo_suspension, NULL, temporizador_suspension, (void*)pid_ptr);
     pthread_detach(&pcb->hilo_suspension);
-
+    
     log_info(logger, "## (%d) - Bloqueado por IO: %s", pcb->pid, instruccion.dispositivo);
-
+    
     // Buscar instancia libre
     for (int i = 0; i < list_size(disp->instancias); i++) {
         t_instancia_io* instancia = list_get(disp->instancias, i);
-
         if (!instancia->ocupado && !queue_is_empty(disp->cola_bloqueados)) {
             t_pcb* siguiente = queue_pop(disp->cola_bloqueados);
-
             t_peticion_io peticion;
             peticion.pid = siguiente->pid;
             peticion.tiempo_io = siguiente->tiempo_io_pendiente;
-
+            
             enviar_peticion_IO(&peticion, instancia->socket);
             instancia->ocupado = true;
             instancia->pid_actual = siguiente->pid;
-
-            log_info(logger, "Kernel → IO %s (instancia %d): PID %d ejecutando IO (%d ms)", instruccion.dispositivo, i, peticion.pid, peticion.tiempo_io);
+            
+            log_info(logger, "Kernel → IO %s (instancia %d): PID %d ejecutando IO (%d ms)", 
+                    instruccion.dispositivo, i, peticion.pid, peticion.tiempo_io);
         }
     }
-
+    
     pthread_mutex_unlock(&mutex_io);
 }
+

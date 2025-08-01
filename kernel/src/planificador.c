@@ -58,45 +58,44 @@ extern pthread_mutex_t mutex_cpus;
 int next_pid = 0;
 
 
-void finalizar_proceso(t_pcb* pcb) {
-     if (pcb == NULL) return;
-    
-    log_info(logger, "## (%d) Finalizando proceso...", pcb->pid);
+void finalizar_proceso(t_pcb *pcb)
+{
+    if (pcb == NULL)
+    {
+        log_error(logger, "Bro no hay pcb, que queres finalizar??");
+        return;
+    }
 
     // Actualizar tiempo final del estado actual
     actualizar_tiempo_estado(pcb, pcb->estado);
-    
-    // Cambiar a EXIT
 
-    cambiar_estado_con_metricas(pcb,ESTADO_EXIT);
-    
+    cambiar_estado_con_metricas(pcb, ESTADO_EXIT);
+
     // Mostrar métricas finales
     loggear_metricas_estado(pcb);
-    
-    // Continuar con la lógica original de finalización...
-    // (comunicación con memoria, etc.)
-    
+
     // 1. Avisar a memoria
     int socket_mem = crear_conexion(ip_memoria, puerto_memoria);
-    if (socket_mem == -1) {
+    if (socket_mem == -1)
+    {
         log_error(logger, "No se pudo conectar con Memoria para finalizar PID=%d", pcb->pid);
         return;
     }
 
-    t_paquete* paquete = malloc(sizeof(t_paquete));
+    t_paquete *paquete = malloc(sizeof(t_paquete));
     paquete->codigo_operacion = FINALIZAR_PROCESO;
     paquete->buffer = malloc(sizeof(t_buffer));
     paquete->buffer->size = sizeof(int);
     paquete->buffer->stream = malloc(sizeof(int));
     memcpy(paquete->buffer->stream, &(pcb->pid), sizeof(int));
 
-    void* stream = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
+    void *stream = serializar_paquete(paquete, paquete->buffer->size + 2 * sizeof(int));
     send(socket_mem, stream, paquete->buffer->size + 2 * sizeof(int), 0);
-
 
     // 2. Esperar respuesta de Memoria
     int cod_op = recibir_operacion(socket_mem, logger);
-    if (cod_op != RESPUESTA_OK) {
+    if (cod_op != RESPUESTA_OK)
+    {
         log_error(logger, "Memoria falló al liberar PID=%d", pcb->pid);
         liberar_conexion(socket_mem);
         eliminar_paquete(paquete);
@@ -109,6 +108,7 @@ void finalizar_proceso(t_pcb* pcb) {
     liberar_conexion(socket_mem);
     eliminar_paquete(paquete);
     free(stream);
+    free(pcb);
 
     // 3. Llamar al planificador largo plazo
     sem_post(&sem_procesos_new);
@@ -304,7 +304,7 @@ bool comparar_estimaciones(void* a, void* b) {
 void* temporizador_suspension(void* arg) {
     t_pcb* pcb_temp = (t_pcb*)arg;
 
-    log_info(logger, "Tengo sueño y me voy a mimir %d", tiempo_suspension);
+    log_info(logger, "Estoy cansado jefe");
 
     int64_t TIEMPO_REAL_IO = (tiempo_suspension /1000);
 

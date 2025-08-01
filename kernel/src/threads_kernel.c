@@ -106,6 +106,7 @@ void* atender_cpu_dispatch(void* arg){
 
                 if (ejec == NULL) {
                     log_warning(logger, "[DISPATCH] No encontré la ejecución del PID=%d", pcb_recibida->pid);
+                    free(pcb_recibida);
                     break;
                 }
 
@@ -114,6 +115,8 @@ void* atender_cpu_dispatch(void* arg){
                 pcb_local->program_counter = pcb_recibida->program_counter;
                 
                 actualizar_pcb_en_lista_global(pcb_local);
+
+                free(pcb_recibida);
                 
                 break;
             }
