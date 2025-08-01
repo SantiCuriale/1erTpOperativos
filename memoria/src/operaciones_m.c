@@ -73,11 +73,7 @@ t_tabla_nivel* crear_tabla(int nivel_actual, int nivel_final, int entradas_por_t
 
     for (int i = 0; i < entradas_por_tabla; i++) {
         if (tabla->es_nivel_final) {
-            t_pagina* nueva_pagina = malloc(sizeof(t_pagina));
-            nueva_pagina->marco = -1; // sin asignar aún
-            nueva_pagina->presente = false;
-            nueva_pagina->modificada = false;
-            list_add(tabla->entradas, nueva_pagina);
+            list_add(tabla->entradas, NULL);
         } else {
             t_tabla_nivel* subtabla = crear_tabla(nivel_actual + 1, nivel_final, entradas_por_tabla);
             list_add(tabla->entradas, subtabla);
@@ -102,7 +98,7 @@ void manejar_read(int socket_cliente, t_log* logger) {
     memcpy(&tamanio, buffer + offset, sizeof(int));
     free(buffer);
 
-    log_info(logger, "[READ] PID=%d | Dirección física: %d | Tamaño: %d", pid, direccion_fisica, tamanio);
+    log_info(logger, "## PID: %d - Lectura - Dir. Fisica: %d - Tamaño: %d", pid, direccion_fisica, tamanio);
 
     // Buscar proceso
  
@@ -168,13 +164,14 @@ void manejar_write(int socket_cliente, t_log* logger) {
     memcpy(&direccion_fisica, buffer + offset, sizeof(int));
     offset += sizeof(int);
 
-    char* datos = malloc(tam_pagina);
-    memcpy(datos, buffer + offset, tam_pagina);
+    int tam_datos = size - sizeof(int) * 2; // Total menos PID y dirección física
+    char* datos = malloc(tam_datos);
+    memcpy(datos, buffer + offset, tam_datos);
     free(buffer);
 
     log_info(logger, "[WRITE] PID=%d | Dirección física: %d | Datos: %.20s", pid, direccion_fisica, datos);
 
-    if (direccion_fisica + tam_pagina > tam_memoria) {
+    if (direccion_fisica + tam_datos > tam_memoria) {
         log_error(logger, "Dirección fuera de rango en WRITE: PID=%d", pid);
         free(datos);
         return;
@@ -182,7 +179,7 @@ void manejar_write(int socket_cliente, t_log* logger) {
 
     pthread_mutex_lock(&mutex_memoria_usuario);
     
-    memcpy(memoria_usuario + direccion_fisica, datos, tam_pagina);
+    memcpy(memoria_usuario + direccion_fisica, datos, tam_datos);
     
     pthread_mutex_unlock(&mutex_memoria_usuario);
 
@@ -293,7 +290,7 @@ void manejar_leer_pagina_completa(int socket_cliente, t_log* logger) {
     memcpy(&direccion_fisica, buffer + sizeof(int), sizeof(int));
     free(buffer);
 
-    log_info(logger, "## PID: %d - Leer página completa desde dirección física: %d", pid, direccion_fisica);
+    log_info(logger, "## PID: %d - Lectura - Dir. Fisica: 0 - Tamaño: %d", pid, tam_pagina);
 
     t_proceso* proceso = buscar_proceso(pid);
     if (!proceso) {
@@ -444,7 +441,7 @@ void suspender_proceso_protegido(int socket_cliente, t_log* logger){
 }
 
 void desuspender_proceso(int socket_cliente, t_log* logger) {
-    usleep(retardo_memoria*1000);
+    usleep(retardo_swap*1000);
     int size;
     void* buffer = recibir_buffer(&size, socket_cliente);
     int pid;
@@ -608,14 +605,15 @@ void finalizar_proceso(int socket_cliente, t_log* logger) {
 void loggear_metricas_proceso(t_proceso* proceso, t_log* logger) {
     t_metricas* m = proceso->metricas;
 
-    log_info(logger, "========== MÉTRICAS DEL PROCESO PID=%d ==========", proceso->pid);
-    log_info(logger, "Accesos a Tablas de Páginas: %d", m->acc_tp);
-    log_info(logger, "Instrucciones solicitadas: %d", m->inst_fetch);
-    log_info(logger, "Lecturas de memoria: %d", m->lecturas);
-    log_info(logger, "Escrituras de memoria: %d", m->escrituras);
-    log_info(logger, "Subidas (swap in): %d", m->swap_in);
-    log_info(logger, "Bajadas (swap out): %d", m->swap_out);
-    log_info(logger, "==================================================");
+    log_info(logger, "## PID: %d - Proceso Destruido - Metricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP: %d; Mem.Prin.: %d; Lec.Mem.: %d; Esc.Mem.: %d",
+        proceso->pid,
+        m->acc_tp,
+        m->inst_fetch,
+        m->swap_out,
+        m->swap_in,      
+        m->lecturas,
+        m->escrituras
+    );
 }
 
 void liberar_tabla_multinivel(t_tabla_nivel* tabla) {
@@ -907,7 +905,7 @@ void manejar_iniciar_proceso(int socket_cliente, t_log* logger) {
 
         while (!tabla_actual->es_nivel_final) {
             tabla_padre = tabla_actual;
-            indice = (i / (int)pow(entradas_por_tabla, (cantidad_niveles - nivel - 1))) % entradas_por_tabla;
+            indice = (i / (int)pow(entradas_por_tabla, (cantidad_niveles - nivel))) % entradas_por_tabla;
             tabla_actual = list_get(tabla_padre->entradas, indice);
 
             log_info(logger, "Navegando tabla de nivel %d para página %d: índice=%d", nivel, i, indice);
