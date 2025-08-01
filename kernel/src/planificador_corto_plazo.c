@@ -49,65 +49,105 @@ void* planificador_corto_plazo(void* args) {
         sem_wait(&sem_procesos_ready);
 
         pthread_mutex_lock(&mutex_ready);
-        // Ordenar lista según algoritmo
-        if (strcmp(algoritmo_planificacion, "SJF") == 0) {
-            list_sort(lista_ready, comparar_estimaciones);
-            log_debug(logger, "READY ordenado por estimación (SJF)");
-        } else if (strcmp(algoritmo_planificacion, "SRT") == 0) {
-            list_sort(lista_ready, comparar_estimaciones);
-            log_debug(logger, "READY ordenado por estimación (SRT)");
-        } else if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
-            log_debug(logger, "READY sin ordenar (FIFO)");
-            // No se ordena la lista
+        
+        // Verificar si hay procesos en READY
+        if (list_is_empty(lista_ready)) {
+            pthread_mutex_unlock(&mutex_ready);
+            continue;
         }
-
-        t_pcb* pcb = list_remove(lista_ready, 0);
-        pthread_mutex_unlock(&mutex_ready);
-
+        
+        // DEBUG: Mostrar estado ANTES de verificar CPU
+        log_debug(logger, "[DEBUG PCP] Estado de READY antes de verificar CPU:");
+        for (int i = 0; i < list_size(lista_ready); i++) {
+            t_pcb* temp = list_get(lista_ready, i);
+            log_debug(logger, "[DEBUG PCP] READY[%d] = PID %d", i, temp->pid);
+        }
+        
+        // CRÍTICO: Verificar CPU disponible ANTES de sacar proceso
         t_cpu_conectada* cpu_destino = seleccionar_cpu_libre();
+        
         if (cpu_destino == NULL) {
-
+            log_debug(logger, "[DEBUG PCP] No hay CPU libre");
+            
             if (strcmp(algoritmo_planificacion, "SRT") == 0) {
-                // Obtené el proceso que está ejecutando con mayor estimación restante
+                // Lógica especial para SRT: intentar desalojar
                 t_pcb* pcb_en_cpu_mas_lenta = obtener_pcb_con_mayor_estimacion();
+                
+                if (pcb_en_cpu_mas_lenta != NULL) {
+                    t_pcb* primer_proceso = list_get(lista_ready, 0);
+                    
+                    if (primer_proceso->estimacion_rafaga < pcb_en_cpu_mas_lenta->estimacion_rafaga) {
+                        log_info(logger, "## (%d) - Desalojando proceso por SRT (estimación: %.2f < %.2f)", 
+                                pcb_en_cpu_mas_lenta->pid, primer_proceso->estimacion_rafaga, 
+                                pcb_en_cpu_mas_lenta->estimacion_rafaga);
 
-                if (pcb_en_cpu_mas_lenta == NULL) {
-                    // No hay nadie ejecutando, lo devuelvo a ready y sigo
-                    log_info(logger, "## (%d) - No hay procesos ejecutando, devuelvo a READY", pcb->pid);
-                    continue;
-                } else if (pcb->estimacion_rafaga < pcb_en_cpu_mas_lenta->estimacion_rafaga) {
-                    log_info(logger, "## (%d) - Desalojando proceso por SRT (estimación: %.2f < %.2f)", pcb_en_cpu_mas_lenta->pid, pcb->estimacion_rafaga, pcb_en_cpu_mas_lenta->estimacion_rafaga);
-
-                    // Enviar interrupción
-                    enviar_interrupcion_a_cpu_de_pid(pcb_en_cpu_mas_lenta->pid);
-
-                    // Esperar confirmación del desalojo
-                    sem_wait(&sem_desalojo);
-
-                    log_info(logger, "## (%d) Desalojado por SRT", pcb_en_cpu_mas_lenta->pid);
-
-                    cpu_destino = seleccionar_cpu_libre();
-
-                    // Luego de que se desaloja, este PCB podrá ocupar la CPU que quedó libre
+                        pthread_mutex_unlock(&mutex_ready);
+                        
+                        // Enviar interrupción
+                        enviar_interrupcion_a_cpu_de_pid(pcb_en_cpu_mas_lenta->pid);
+                        
+                        // Esperar confirmación del desalojo
+                        sem_wait(&sem_desalojo);
+                        
+                        log_info(logger, "## (%d) Desalojado por SRT", pcb_en_cpu_mas_lenta->pid);
+                        
+                        // Intentar obtener CPU nuevamente
+                        cpu_destino = seleccionar_cpu_libre();
+                        
+                        pthread_mutex_lock(&mutex_ready);
+                        
+                        if (cpu_destino == NULL) {
+                            // Aún no hay CPU, seguir esperando
+                            pthread_mutex_unlock(&mutex_ready);
+                            usleep(15000);
+                            sem_post(&sem_procesos_ready);
+                            continue;
+                        }
+                    } else {
+                        // No conviene desalojar
+                        pthread_mutex_unlock(&mutex_ready);
+                        usleep(15000);
+                        sem_post(&sem_procesos_ready);
+                        continue;
+                    }
                 } else {
-                    // No conviene desalojar → devolver a READY
-                    pthread_mutex_lock(&mutex_ready);
-                    list_add(lista_ready, pcb);
+                    // No hay procesos ejecutando para desalojar
                     pthread_mutex_unlock(&mutex_ready);
-                    sem_post(&sem_procesos_ready);
                     usleep(15000);
+                    sem_post(&sem_procesos_ready);
                     continue;
                 }
             } else {
-                // Si no es SRT, se devuelve directamente a ready
-                pthread_mutex_lock(&mutex_ready);
-                list_add(lista_ready, pcb);
+                // Para FIFO y SJF: simplemente esperar
                 pthread_mutex_unlock(&mutex_ready);
-                sem_post(&sem_procesos_ready);
                 usleep(15000);
+                sem_post(&sem_procesos_ready);
                 continue;
             }
         }
+        
+        // AQUÍ YA TENEMOS CPU DISPONIBLE - Sacar proceso según algoritmo
+        t_pcb* pcb = NULL;
+        
+        if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
+            // FIFO: No se ordena, se toma el primero
+            pcb = list_remove(lista_ready, 0);
+            log_debug(logger, "READY usando FIFO - ejecutando PID %d", pcb->pid);
+        } 
+        else if (strcmp(algoritmo_planificacion, "SJF") == 0) {
+            // SJF: Ordenar por estimación y tomar el menor
+            list_sort(lista_ready, comparar_estimaciones);
+            pcb = list_remove(lista_ready, 0);
+            log_debug(logger, "READY ordenado por estimación (SJF) - ejecutando PID %d", pcb->pid);
+        } 
+        else if (strcmp(algoritmo_planificacion, "SRT") == 0) {
+            // SRT: Ordenar por estimación y tomar el menor
+            list_sort(lista_ready, comparar_estimaciones);
+            pcb = list_remove(lista_ready, 0);
+            log_debug(logger, "READY ordenado por estimación (SRT) - ejecutando PID %d", pcb->pid);
+        }
+        
+        pthread_mutex_unlock(&mutex_ready);
 
         // IMPORTANTE: Marcar tiempo de inicio de ejecución ANTES del cambio de estado
         pcb->tiempo_inicio_exec = timestamp_milisegundos();
@@ -115,9 +155,8 @@ void* planificador_corto_plazo(void* args) {
         // Cambiar estado a EXEC
         cambiar_estado_con_metricas(pcb, ESTADO_EXEC);
         log_info(logger, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
-
-        
-        log_info(logger, "## (%d) - Pasa de READY a EXEC (CPU: %s, Estimación: %.2f)", pcb->pid, cpu_destino->id_cpu, pcb->estimacion_rafaga);
+        log_info(logger, "## (%d) - Pasa de READY a EXEC (CPU: %s, Estimación: %.2f)", 
+                 pcb->pid, cpu_destino->id_cpu, pcb->estimacion_rafaga);
         
         // Registrar la ejecución
         registrar_ejecucion(pcb, cpu_destino->socket_dispatch, cpu_destino->socket_interrupt);

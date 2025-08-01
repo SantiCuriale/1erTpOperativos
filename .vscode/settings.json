@@ -11,7 +11,8 @@
         "operaciones_m.h": "c",
         "config.h": "c",
         "planificador.h": "c",
-        "queue.h": "c"
+        "queue.h": "c",
+        "list.h": "c"
     },
     "C_Cpp.errorSquiggles": "disabled"
 }

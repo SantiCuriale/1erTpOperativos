@@ -171,7 +171,6 @@ void iniciar_planificadores() {
 }
 
 void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
-
     t_pcb* pcb = malloc(sizeof(t_pcb));
     pcb->pid = pid;
     pcb->tamanio = tamanio;
@@ -181,21 +180,18 @@ void crear_proceso(int pid, int tamanio, char* ruta_archivo) {
     pcb->path = strdup(ruta_archivo); 
 
     inicializar_metricas_pcb(pcb);
-
-    cambiar_estado_con_metricas(pcb,ESTADO_NEW);
+    cambiar_estado_con_metricas(pcb, ESTADO_NEW);
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
     
     pthread_mutex_lock(&mutex_new);
-    list_add(lista_new, pcb);
+    list_add(lista_new, pcb);  // Se agrega AL FINAL - CORRECTO
     pthread_mutex_unlock(&mutex_new);
 
     pthread_mutex_lock(&mutex_procesos);
     list_add(lista_global_procesos, pcb);
     pthread_mutex_unlock(&mutex_procesos);
 
-
     sem_post(&sem_procesos_new);
-
 }
 
 void crear_proceso_con_pseudocodigo(char* path, int tamanio) {
@@ -691,3 +687,27 @@ void calcular_y_actualizar_rafaga(t_pcb* pcb) {
     actualizar_pcb_en_lista_global(pcb);
 }
 
+void agregar_a_ready_con_prioridad(t_pcb* pcb, bool es_desalojo) {
+    pthread_mutex_lock(&mutex_ready);
+    
+    // En FIFO, TODOS los procesos van al final para mantener orden estricto
+    // En SJF/SRT, los desalojados pueden tener prioridad diferente
+    if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
+        // FIFO: SIEMPRE al final, sin importar si es desalojo o no
+        list_add(lista_ready, pcb);
+        log_debug(logger, "## (%d) - Agregado al FINAL de READY (FIFO)", pcb->pid);
+    } 
+    else if ((strcmp(algoritmo_planificacion, "SJF") == 0 || strcmp(algoritmo_planificacion, "SRT") == 0) && es_desalojo) {
+        // SJF/SRT: si viene de desalojo, podría ir al principio para re-evaluación
+        list_add_in_index(lista_ready, 0, pcb);
+        log_debug(logger, "## (%d) - Reinsertado al PRINCIPIO de READY (desalojo SJF/SRT)", pcb->pid);
+    } 
+    else {
+        // Caso normal: al final
+        list_add(lista_ready, pcb);
+        log_debug(logger, "## (%d) - Agregado al FINAL de READY", pcb->pid);
+    }
+    
+    pthread_mutex_unlock(&mutex_ready);
+    sem_post(&sem_procesos_ready);
+}

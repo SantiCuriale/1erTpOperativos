@@ -153,10 +153,7 @@ void* atender_cpu_dispatch(void* arg){
                 cambiar_estado_con_metricas(pcb_en_ejecucion, ESTADO_READY);
                 log_info(logger, "## (%d) pasa del estado EXEC al estado READY", pcb_en_ejecucion->pid);
 
-                pthread_mutex_lock(&mutex_ready);
-                list_add(lista_ready, pcb_en_ejecucion);
-                pthread_mutex_unlock(&mutex_ready);
-                sem_post(&sem_procesos_ready);
+                  agregar_a_ready_con_prioridad(pcb_en_ejecucion, true);
                 
                 break;
             }
@@ -406,10 +403,7 @@ void* atender_dispositivo_io(void* arg){
 
                     actualizar_pcb_en_lista_global(pcb);
 
-                    pthread_mutex_lock(&mutex_ready);
-                    list_add(lista_ready, pcb);
-                    pthread_mutex_unlock(&mutex_ready);
-                    sem_post(&sem_procesos_ready);
+                    agregar_a_ready_con_prioridad(pcb, false);
 
                     log_info(logger, "## (%d) finalizo IO y pasa a READY", pcb->pid);
                 } else if (pcb->estado == ESTADO_SUSP_BLOCKED) {
