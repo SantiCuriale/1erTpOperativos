@@ -123,7 +123,7 @@ void* planificador_largo_plazo(void* args) {
             } else {
                 // 6. Memoria rechazó: vuelve a NEW y se intentará luego
                 pthread_mutex_lock(&mutex_new);
-                list_add(lista_new, pcb);  // ANTES: queue_push(cola_new, pcb);
+                list_add_in_index(lista_new,0, pcb);  // ANTES: queue_push(cola_new, pcb);
                 pthread_mutex_unlock(&mutex_new);
 
                 log_warning(logger, "## (%d) Memoria rechazó el encolar en READY. Se mantiene en NEW", pcb->pid);

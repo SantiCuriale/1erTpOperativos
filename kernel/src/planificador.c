@@ -641,7 +641,6 @@ t_pcb* obtener_pcb_con_mayor_estimacion() {
     return max->pcb;
 }
 
-
 void enviar_interrupcion_a_cpu_de_pid(int pid) {
     t_ejecucion* ejec = obtener_ejecucion_por_pid(pid);
 
