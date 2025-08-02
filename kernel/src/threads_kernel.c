@@ -236,6 +236,7 @@ void* atender_cpu_dispatch(void* arg){
             case INIT_PROC:{
                 t_instruc_init_proc init_proces = recibir_instruc_init_proc(socket_dispatch);
                 syscall_init_proc(init_proces.archivo_pseudo, init_proces.tamanio);
+                free(init_proces.archivo_pseudo);
                 break;
             }
         }
