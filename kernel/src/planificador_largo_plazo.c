@@ -127,7 +127,7 @@ void* planificador_largo_plazo(void* args) {
                 pthread_mutex_unlock(&mutex_new);
 
                 log_warning(logger, "## (%d) Memoria rechazó el encolar en READY. Se mantiene en NEW", pcb->pid);
-                sleep(1); // Para evitar bucles de CPU alta
+                sleep(5); // Para evitar bucles de CPU alta
             }
 
             liberar_conexion(socket_memoria);
