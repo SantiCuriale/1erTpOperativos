@@ -382,7 +382,7 @@ t_cpu_conectada* seleccionar_cpu_libre() {
     pthread_mutex_lock(&mutex_cpus);
     for (int i = 0; i < list_size(lista_cpus); i++) {
         t_cpu_conectada* cpu = list_get(lista_cpus, i);
-        log_info(logger, "CPU %s -> libre: %d, dispatch: %d, interrupt: %d", cpu->id_cpu, cpu->libre, cpu->socket_dispatch, cpu->socket_interrupt);
+        //log_info(logger, "CPU %s -> libre: %d, dispatch: %d, interrupt: %d", cpu->id_cpu, cpu->libre, cpu->socket_dispatch, cpu->socket_interrupt);
         if (cpu->libre && cpu->socket_dispatch != -1 && cpu->socket_interrupt != -1) {
             cpu->libre = false;
             pthread_mutex_unlock(&mutex_cpus);

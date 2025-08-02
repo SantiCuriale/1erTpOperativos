@@ -116,6 +116,7 @@ void* atender_cpu_dispatch(void* arg){
                 t_pcb* pcb_local = buscar_pcb_por_pid(pcb_recibida->pid);
                 pcb_local->program_counter = pcb_recibida->program_counter;
                 actualizar_pcb_en_lista_global(pcb_local);
+                free(pcb_recibida);
                 break;
             }
 
