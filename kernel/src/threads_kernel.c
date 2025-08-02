@@ -404,8 +404,11 @@ void* atender_dispositivo_io(void* arg){
                     
                     log_info(logger,"[LOGGER NUESTRO] - Se cancelo el hilo de suspension del pid %d", pcb->pid);
 
-                    pthread_cancel(pcb->hilo_suspension);
-                    pthread_join(pcb->hilo_suspension,NULL);
+                    if (pcb->hilo_suspension != 0) {
+                pthread_cancel(pcb->hilo_suspension);
+                pthread_join(pcb->hilo_suspension, NULL);
+                pcb->hilo_suspension = 0;  // Marcar como cancelado
+                    }
                     
                     cambiar_estado_con_metricas(pcb,ESTADO_READY);
                     log_info(logger, "## (%d) Pasa del estado BLOCKED al estado READY", pcb->pid);

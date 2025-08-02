@@ -149,7 +149,7 @@ void syscall_io(t_instruc_io instruccion, t_log* logger, t_pcb* pcb) {
     *pid_ptr = pcb->pid;
     
     pthread_create(&pcb->hilo_suspension, NULL, temporizador_suspension, (void*)pid_ptr);
-    pthread_detach(&pcb->hilo_suspension);
+    //pthread_detach(&pcb->hilo_suspension);
     
     log_info(logger, "## (%d) - Bloqueado por IO: %s", pcb->pid, instruccion.dispositivo);
     

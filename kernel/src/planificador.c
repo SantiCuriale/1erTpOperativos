@@ -307,37 +307,61 @@ bool comparar_estimaciones(void* a, void* b) {
 }
 
 void* temporizador_suspension(void* arg) {
-    t_pcb* pcb_temp = (t_pcb*)arg;
-
+    // 1. COPIAR EL PID ANTES DE LIBERAR ARG
+    int* pid_ptr = (int*)arg;
+    int pid = *pid_ptr;
+    free(arg);  // Ahora es seguro liberar
+    
     log_info(logger, "Tengo sueño y me voy a mimir %d", tiempo_suspension);
-
-    int64_t TIEMPO_REAL_IO = (tiempo_suspension /1000);
-
+    
+    int64_t TIEMPO_REAL_IO = (tiempo_suspension / 1000);
     sleep(TIEMPO_REAL_IO);
-
-    t_pcb* pcb = buscar_pcb_por_pid(pcb_temp->pid);
-
-    if (pcb->estado == ESTADO_BLOCKED) {
-
-        cambiar_estado_con_metricas(pcb,ESTADO_SUSP_BLOCKED);
-
-        pthread_mutex_lock(&mutex_susp_blocked);
-        queue_push(cola_susp_blocked, pcb);
-        pthread_mutex_unlock(&mutex_susp_blocked);
-
-        log_info(logger, "## (%d) Pasa de BLOCKED a SUSP_BLOCKED", pcb->pid);
-
-        
-        avisar_suspension_a_memoria(pcb);
-
-        sem_post(&sem_procesos_new);
     
-    } else {
-        
-        log_info(logger, "## (%d) No se suspende porque ya cambió de estado", pcb->pid);
+    // 2. BUSCAR PCB CON PROTECCIÓN MUTEX
+    pthread_mutex_lock(&mutex_procesos);
+    t_pcb* pcb = NULL;
     
+    // Buscar el PCB en la lista global
+    for (int i = 0; i < list_size(lista_global_procesos); i++) {
+        t_pcb* pcb_actual = list_get(lista_global_procesos, i);
+        if (pcb_actual->pid == pid) {
+            pcb = pcb_actual;
+            break;
+        }
     }
-
+    
+    // 3. VERIFICAR SI EL PCB AÚN EXISTE Y ESTÁ EN BLOCKED
+    if (pcb == NULL) {
+        pthread_mutex_unlock(&mutex_procesos);
+        log_info(logger, "## (%d) PCB ya no existe, no se puede suspender", pid);
+        return NULL;
+    }
+    
+    // 4. VERIFICAR ESTADO CON MUTEX
+    if (pcb->estado != ESTADO_BLOCKED) {
+        pthread_mutex_unlock(&mutex_procesos);
+        log_info(logger, "## (%d) No se suspende porque ya cambió de estado (actual: %d)", 
+                 pid, pcb->estado);
+        return NULL;
+    }
+    
+    // 5. CAMBIAR ESTADO Y MOVER A COLA (TODO DENTRO DEL MUTEX)
+    cambiar_estado_con_metricas(pcb, ESTADO_SUSP_BLOCKED);
+    
+    pthread_mutex_lock(&mutex_susp_blocked);
+    queue_push(cola_susp_blocked, pcb);
+    pthread_mutex_unlock(&mutex_susp_blocked);
+    
+    pthread_mutex_unlock(&mutex_procesos);
+    
+    log_info(logger, "## (%d) Pasa de BLOCKED a SUSP_BLOCKED", pid);
+    
+    // 6. AVISAR A MEMORIA
+    avisar_suspension_a_memoria(pcb);
+    
+    // 7. AVISAR AL PLP
+    sem_post(&sem_procesos_new);
+    
     return NULL;
 }
 
