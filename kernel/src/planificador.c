@@ -734,7 +734,7 @@ void registrar_desalojo_esperado(int pid) {
     list_add(desalojos_esperados, desalojo);
     
     pthread_mutex_unlock(&mutex_desalojos_esperados);
-    log_debug(logger, "[DESALOJO] Registrado desalojo esperado para PID=%d", pid);
+    //log_debug(logger, "[DESALOJO] Registrado desalojo esperado para PID=%d", pid);
 }
 
 bool esperar_desalojo_con_timeout(int pid, int timeout_ms) {
@@ -779,7 +779,7 @@ bool esperar_desalojo_con_timeout(int pid, int timeout_ms) {
     }
     pthread_mutex_unlock(&mutex_desalojos_esperados);
     
-    log_warning(logger, "[DESALOJO] Timeout esperando desalojo de PID=%d", pid);
+    //og_warning(logger, "[DESALOJO] Timeout esperando desalojo de PID=%d", pid);
     return false;
 }
 
@@ -791,11 +791,11 @@ void marcar_desalojo_completado(int pid) {
         if (desalojo->pid == pid) {
             desalojo->completado = true;
             pthread_mutex_unlock(&mutex_desalojos_esperados);
-            log_debug(logger, "[DESALOJO] Marcado como completado PID=%d", pid);
+            //log_debug(logger, "[DESALOJO] Marcado como completado PID=%d", pid);
             return;
         }
     }
     
     pthread_mutex_unlock(&mutex_desalojos_esperados);
-    log_debug(logger, "[DESALOJO] No encontrado desalojo esperado para PID=%d", pid);
+    //log_debug(logger, "[DESALOJO] No encontrado desalojo esperado para PID=%d", pid);
 }
