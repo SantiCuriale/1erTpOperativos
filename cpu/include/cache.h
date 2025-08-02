@@ -17,6 +17,7 @@ typedef struct {
 // === FUNCIONES ===
 // Iniciar Cache
 void iniciar_cache(int cantidad_entradas, char* algoritmo);
+void cargar_en_cache(int pid, int pagina, void* datos, t_log* logger, int socket_memoria);
 
 // Acceso a cache
 t_entrada_cache* buscar_entrada_cache(int pid, int pagina);

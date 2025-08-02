@@ -37,6 +37,36 @@ t_entrada_cache* buscar_entrada_cache(int pid, int pagina) {
     return NULL;
 }
 
+void cargar_en_cache(int pid, int pagina, void* datos, t_log* logger, int socket_memoria) {
+    // Crear nueva entrada (solo lectura)
+    t_entrada_cache* nueva = malloc(sizeof(t_entrada_cache));
+    nueva->pid = pid;
+    nueva->pagina = pagina;
+    nueva->contenido = malloc(TAM_PAGINA);
+    memcpy(nueva->contenido, datos, TAM_PAGINA);
+    nueva->uso = true;
+    nueva->modificado = false;  // Solo lectura al cargar
+
+    if (list_size(cache) >= entradas_max_cache) {
+        int victima = seleccionar_victima();
+        t_entrada_cache* a_reemplazar = list_get(cache, victima);
+
+        if (a_reemplazar->modificado) {
+            escribir_pagina_completa(a_reemplazar->pid, a_reemplazar->pagina, 
+                                   a_reemplazar->contenido, socket_memoria, logger);
+        }
+
+        free(a_reemplazar->contenido);
+        list_replace_and_destroy_element(cache, victima, nueva, free);
+    } else {
+        list_add(cache, nueva);
+    }
+
+    if (logger) {
+        log_info(logger, "PID: %d - Cache Add - Pagina: %d", pid, pagina);
+    }
+}
+
 void* leer_de_cache(int pid, int pagina, bool* hit, int socket_memoria, t_log* logger) {
     t_entrada_cache* entrada = buscar_entrada_cache(pid, pagina);
     
@@ -63,8 +93,8 @@ void* leer_de_cache(int pid, int pagina, bool* hit, int socket_memoria, t_log* l
     void* contenido_pagina = solicitar_pagina_completa(pid, direccion_fisica_base, socket_memoria, logger);
     
     if (contenido_pagina != NULL) {
-        // Agregar al cache
-        escribir_en_cache(pid, pagina, contenido_pagina, logger, socket_memoria);
+        // Agregar al cache (sin marcar como modificado)
+        cargar_en_cache(pid, pagina, contenido_pagina, logger, socket_memoria);
         
         // Buscar la entrada que acabamos de crear
         entrada = buscar_entrada_cache(pid, pagina);
@@ -83,7 +113,6 @@ void* leer_de_cache(int pid, int pagina, bool* hit, int socket_memoria, t_log* l
 }
 
 void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger, int socket_memoria) {
-
     t_entrada_cache* entrada = buscar_entrada_cache(pid, pagina);
     
     if (entrada) {
@@ -103,64 +132,113 @@ void escribir_en_cache(int pid, int pagina, void* datos, t_log* logger, int sock
     nueva->modificado = true;
 
     if (list_size(cache) >= entradas_max_cache) {
-        
         int victima = seleccionar_victima();
-        
         t_entrada_cache* a_reemplazar = list_get(cache, victima);
 
         if (a_reemplazar->modificado) {
-            
-            escribir_pagina_completa(a_reemplazar->pid, a_reemplazar->pagina, a_reemplazar->contenido, socket_memoria, logger);
-        
+            escribir_pagina_completa(a_reemplazar->pid, a_reemplazar->pagina, 
+                                   a_reemplazar->contenido, socket_memoria, logger);
         }
 
         free(a_reemplazar->contenido);
-        
         list_replace_and_destroy_element(cache, victima, nueva, free);
-    
     } else {
-        
         list_add(cache, nueva);
-    
     }
 
     if (logger) {
         log_info(logger, "PID: %d - Cache Add - Pagina: %d", pid, pagina);
     }
-    
 }
 
 int seleccionar_victima() {
     int size = list_size(cache);
-    int intentos = 0;
 
-    while (intentos < 2 * size) {
-        t_entrada_cache* e = list_get(cache, puntero_clock);
+    if (strcmp(algoritmo_cache, "CLOCK") == 0) {
+        while (1) {
+            t_entrada_cache* e = list_get(cache, puntero_clock);
 
-        if (strcmp(algoritmo_cache, "CLOCK") == 0) {
-            if (!e->uso) return puntero_clock;
+            log_debug(logger, "[CACHE] CLOCK: Revisando entrada %d → PID=%d, Página=%d, Uso=%d",
+                     puntero_clock, e->pid, e->pagina, e->uso);
+
+            if (!e->uso) {
+                log_debug(logger, "[CACHE] CLOCK: Reemplazando entrada en posición %d → PID=%d, Página=%d",
+                         puntero_clock, e->pid, e->pagina);
+                int victima = puntero_clock;
+                puntero_clock = (puntero_clock + 1) % size;
+                return victima;
+            }
+
             e->uso = false;
+            log_debug(logger, "[CACHE] CLOCK: Bajando bit de uso en entrada %d (PID=%d, Página=%d)",
+                     puntero_clock, e->pid, e->pagina);
 
-        } else if (strcmp(algoritmo_cache, "CLOCK-M") == 0) {
-            if (!e->uso && !e->modificado) return puntero_clock;
+            puntero_clock = (puntero_clock + 1) % size;
         }
-
-        puntero_clock = (puntero_clock + 1) % size;
-        intentos++;
     }
 
-    // Si CLOCK-M no encuentra no modificado, busca modificado sin uso
     if (strcmp(algoritmo_cache, "CLOCK-M") == 0) {
-        for (int i = 0; i < size; i++) {
-            t_entrada_cache* e = list_get(cache, i);
-            if (!e->uso && e->modificado)
-                return i;
-            e->uso = false;
+        int vueltas = 0;
+
+        while (1) {
+            // PRIMERA VUELTA: uso = 0, modificado = 0
+            for (int i = 0; i < size; i++) {
+                t_entrada_cache* e = list_get(cache, puntero_clock);
+
+                log_debug(logger, "[CACHE] CLOCK-M [1° Vuelta]: Revisando entrada %d → PID=%d, Página=%d, Uso=%d, Modificado=%d",
+                         puntero_clock, e->pid, e->pagina, e->uso, e->modificado);
+
+                if (!e->uso && !e->modificado) {
+                    log_debug(logger, "[CACHE] CLOCK-M: Reemplazando entrada (0,0) en posición %d → PID=%d, Página=%d",
+                             puntero_clock, e->pid, e->pagina);
+                    int victima = puntero_clock;
+                    puntero_clock = (puntero_clock + 1) % size;
+                    return victima;
+                }
+
+                puntero_clock = (puntero_clock + 1) % size;
+            }
+
+            // SEGUNDA VUELTA: uso = 0, modificado = 1
+            for (int i = 0; i < size; i++) {
+                t_entrada_cache* e = list_get(cache, puntero_clock);
+
+                log_debug(logger, "[CACHE] CLOCK-M [2° Vuelta]: Revisando entrada %d → PID=%d, Página=%d, Uso=%d, Modificado=%d",
+                         puntero_clock, e->pid, e->pagina, e->uso, e->modificado);
+
+                if (!e->uso && e->modificado) {
+                    log_debug(logger, "[CACHE] CLOCK-M: Reemplazando entrada (0,1) en posición %d → PID=%d, Página=%d",
+                             puntero_clock, e->pid, e->pagina);
+                    int victima = puntero_clock;
+                    puntero_clock = (puntero_clock + 1) % size;
+                    return victima;
+                }
+
+                if (e->uso) {
+                    e->uso = false;
+                    log_debug(logger, "[CACHE] CLOCK-M: Bajando bit de uso en entrada %d (PID=%d, Página=%d)",
+                             puntero_clock, e->pid, e->pagina);
+                }
+
+                puntero_clock = (puntero_clock + 1) % size;
+            }
+
+            vueltas++;
+            if (vueltas > 10) {
+                log_warning(logger, "[CACHE] CLOCK-M: No se encontró víctima en 10 vueltas. Forzando reemplazo en posición actual.");
+                return puntero_clock;
+            }
         }
     }
 
-    return puntero_clock;
+    // Algoritmo inválido
+    log_error(logger, "Algoritmo de caché inválido: %s. Usando posición actual.", algoritmo_cache);
+    int victima = puntero_clock;
+    puntero_clock = (puntero_clock + 1) % size;
+    return victima;
 }
+
+
 
 void limpiar_cache_de_proceso(int pid, t_log* logger, int socket_memoria){
     int size = list_size(cache);

@@ -41,7 +41,7 @@ int main(int argc, char* argv[]) {
     // Crear logger
     char log_filename[256];
     sprintf(log_filename, "cpu_%s.log", identificador);
-    logger = iniciar_logger(log_filename, "CPU", LOG_LEVEL_INFO);
+    logger = iniciar_logger(log_filename, "CPU", LOG_LEVEL_DEBUG);
 
     // Leer config desde archivo pasado por argumento
     t_config* config = leer_config(ruta_completa, logger);
