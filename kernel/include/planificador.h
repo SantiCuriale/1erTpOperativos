@@ -44,6 +44,11 @@ typedef struct {
     int socket_interrupt;
 } t_ejecucion;
 
+typedef struct {
+    int pid;
+    int timestamp_solicitud;
+    bool completado;
+} t_desalojo_esperado;
 
 // === FUNCIONES ===
 // Funciones PCB
@@ -96,5 +101,11 @@ t_pcb* obtener_pcb_con_mayor_estimacion();
 
 void finalizar_todos_los_procesos_bloqueados_por(char* dispositivo);
 
+
+
+void inicializar_sistema_desalojos();
+void registrar_desalojo_esperado(int pid);
+bool esperar_desalojo_con_timeout(int pid, int timeout_ms);
+void marcar_desalojo_completado(int pid);
 
 #endif // PLANIFICADOR_H

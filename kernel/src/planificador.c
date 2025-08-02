@@ -47,6 +47,9 @@ pthread_mutex_t mutex_susp_blocked = PTHREAD_MUTEX_INITIALIZER;
 
 pthread_mutex_t mutex_procesos = PTHREAD_MUTEX_INITIALIZER;
 
+pthread_mutex_t mutex_desalojos_esperados = PTHREAD_MUTEX_INITIALIZER;
+extern t_list* desalojos_esperados;
+
 // Semáforos
 sem_t sem_procesos_new;
 sem_t sem_procesos_ready;
@@ -693,3 +696,83 @@ void calcular_y_actualizar_rafaga(t_pcb* pcb) {
     actualizar_pcb_en_lista_global(pcb);
 }
 
+void inicializar_sistema_desalojos() {
+    desalojos_esperados = list_create();
+}
+
+void registrar_desalojo_esperado(int pid) {
+    pthread_mutex_lock(&mutex_desalojos_esperados);
+    
+    t_desalojo_esperado* desalojo = malloc(sizeof(t_desalojo_esperado));
+    desalojo->pid = pid;
+    desalojo->timestamp_solicitud = timestamp_milisegundos();
+    desalojo->completado = false;
+    
+    list_add(desalojos_esperados, desalojo);
+    
+    pthread_mutex_unlock(&mutex_desalojos_esperados);
+    log_debug(logger, "[DESALOJO] Registrado desalojo esperado para PID=%d", pid);
+}
+
+bool esperar_desalojo_con_timeout(int pid, int timeout_ms) {
+    int tiempo_inicio = timestamp_milisegundos();
+    
+    while ((timestamp_milisegundos() - tiempo_inicio) < timeout_ms) {
+        pthread_mutex_lock(&mutex_desalojos_esperados);
+        
+        bool encontrado = false;
+        for (int i = 0; i < list_size(desalojos_esperados); i++) {
+            t_desalojo_esperado* desalojo = list_get(desalojos_esperados, i);
+            if (desalojo->pid == pid) {
+                if (desalojo->completado) {
+                    // Desalojo completado, limpiar y retornar true
+                    list_remove_and_destroy_element(desalojos_esperados, i, free);
+                    pthread_mutex_unlock(&mutex_desalojos_esperados);
+                    return true;
+                }
+                encontrado = true;
+                break;
+            }
+        }
+        
+        pthread_mutex_unlock(&mutex_desalojos_esperados);
+        
+        if (!encontrado) {
+            // Ya no está en la lista, probablemente se completó
+            return true;
+        }
+        
+        usleep(10000); // 10ms
+    }
+    
+    // Timeout alcanzado, limpiar entrada
+    pthread_mutex_lock(&mutex_desalojos_esperados);
+    for (int i = 0; i < list_size(desalojos_esperados); i++) {
+        t_desalojo_esperado* desalojo = list_get(desalojos_esperados, i);
+        if (desalojo->pid == pid) {
+            list_remove_and_destroy_element(desalojos_esperados, i, free);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_desalojos_esperados);
+    
+    log_warning(logger, "[DESALOJO] Timeout esperando desalojo de PID=%d", pid);
+    return false;
+}
+
+void marcar_desalojo_completado(int pid) {
+    pthread_mutex_lock(&mutex_desalojos_esperados);
+    
+    for (int i = 0; i < list_size(desalojos_esperados); i++) {
+        t_desalojo_esperado* desalojo = list_get(desalojos_esperados, i);
+        if (desalojo->pid == pid) {
+            desalojo->completado = true;
+            pthread_mutex_unlock(&mutex_desalojos_esperados);
+            log_debug(logger, "[DESALOJO] Marcado como completado PID=%d", pid);
+            return;
+        }
+    }
+    
+    pthread_mutex_unlock(&mutex_desalojos_esperados);
+    log_debug(logger, "[DESALOJO] No encontrado desalojo esperado para PID=%d", pid);
+}

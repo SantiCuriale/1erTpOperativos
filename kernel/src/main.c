@@ -30,6 +30,8 @@ float alfa;
 int estimacion_inicial;
 char* log_level_str;
 t_log_level info_log;
+t_list* desalojos_esperados;
+
 
 // === Prototipos ===
 void cargar_configuracion(t_config* config);
@@ -110,6 +112,7 @@ void inicializar_estructuras_globales(){
     dispositivos_io = dictionary_create();
     procesos_en_ejecucion = list_create();
     lista_global_procesos = list_create();
+    inicializar_sistema_desalojos();
 }
 
 void destruir_dispositivo_io(void* ptr){

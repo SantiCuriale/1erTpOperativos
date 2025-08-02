@@ -36,6 +36,10 @@ extern int estimacion_inicial;
 extern sem_t sem_cpu_libre;
 
 
+extern pthread_mutex_t mutex_desalojos_esperados;
+extern t_list* desalojos_esperados;
+
+
 void iniciar_hilos_escucha(int puerto_io, int puerto_dispatch, int puerto_interrupt){
     pthread_t hilo_io, hilo_dispatch, hilo_interrupt;
 
@@ -101,9 +105,7 @@ void* atender_cpu_dispatch(void* arg){
             }
 
             case DEVOLVER_CONTEXTO: {
-            
                 t_pcb* pcb_recibida = recibir_pcb(socket_dispatch, logger);
-
                 t_ejecucion* ejec = obtener_ejecucion_por_pid(pcb_recibida->pid);
 
                 if (ejec == NULL) {
@@ -112,11 +114,8 @@ void* atender_cpu_dispatch(void* arg){
                 }
 
                 t_pcb* pcb_local = buscar_pcb_por_pid(pcb_recibida->pid);
-
                 pcb_local->program_counter = pcb_recibida->program_counter;
-                
                 actualizar_pcb_en_lista_global(pcb_local);
-                
                 break;
             }
 
@@ -130,8 +129,11 @@ void* atender_cpu_dispatch(void* arg){
 
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
 
-                finalizar_ejecucion(pcb_en_ejecucion->pid);
 
+                // MARCAR DESALOJO COMO COMPLETADO ANTES DE PROCESAR
+                marcar_desalojo_completado(pcb_en_ejecucion->pid);
+
+                finalizar_ejecucion(pcb_en_ejecucion->pid);
                 marcar_cpu_libre_por_socket(socket_dispatch);
                 sem_post(&sem_cpu_libre);
                 sem_post(&sem_desalojo);
@@ -147,7 +149,8 @@ void* atender_cpu_dispatch(void* arg){
                 if (pcb_en_ejecucion->estimacion_rafaga < 0)
                     pcb_en_ejecucion->estimacion_rafaga = 0;
 
-                log_info(logger, "## (%d) - Tiempo ejecutado hasta desalojo: %d ms | Estimación restante: %.2f ms", pcb_en_ejecucion->pid, tiempo_ejecutado, pcb_en_ejecucion->estimacion_rafaga);
+                log_info(logger, "## (%d) - Tiempo ejecutado hasta desalojo: %d ms | Estimación restante: %.2f ms", 
+                        pcb_en_ejecucion->pid, tiempo_ejecutado, pcb_en_ejecucion->estimacion_rafaga);
 
                 log_info(logger, "## (%d) - Desalojo por algoritmo SJF/SRT", pcb_en_ejecucion->pid);
                 cambiar_estado_con_metricas(pcb_en_ejecucion, ESTADO_READY);
@@ -172,17 +175,17 @@ void* atender_cpu_dispatch(void* arg){
 
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
 
+                // IMPORTANTE: Marcar desalojo como completado si había uno esperado
+                // Esto previene el deadlock cuando IO llega después de interrupción
+                marcar_desalojo_completado(pcb_en_ejecucion->pid);
+
                 t_instruc_io inst = recibir_instruct_io(socket_dispatch);
 
                 finalizar_ejecucion(pcb_en_ejecucion->pid);
-
                 marcar_cpu_libre_por_socket(socket_dispatch);
                 sem_post(&sem_cpu_libre);
 
-                syscall_io(inst, logger, pcb_en_ejecucion); 
-
-                
-                
+                syscall_io(inst, logger, pcb_en_ejecucion);
                 break;
             }
 
@@ -197,13 +200,13 @@ void* atender_cpu_dispatch(void* arg){
                 
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
 
-                finalizar_ejecucion(pcb_en_ejecucion->pid);  
+                // IMPORTANTE: Marcar desalojo como completado si había uno esperado
+                marcar_desalojo_completado(pcb_en_ejecucion->pid);
 
+                finalizar_ejecucion(pcb_en_ejecucion->pid);  
                 marcar_cpu_libre_por_socket(socket_dispatch);
                 sem_post(&sem_cpu_libre);
-    
                 syscall_exit(pcb_en_ejecucion);
-                      
                 break;
             }
             
@@ -218,18 +221,17 @@ void* atender_cpu_dispatch(void* arg){
                 
                 t_pcb* pcb_en_ejecucion = buscar_pcb_por_pid(ejec->pcb->pid);
 
+                // IMPORTANTE: Marcar desalojo como completado si había uno esperado
+                marcar_desalojo_completado(pcb_en_ejecucion->pid);
+
                 finalizar_ejecucion(pcb_en_ejecucion->pid);
-                
                 marcar_cpu_libre_por_socket(socket_dispatch);
                 sem_post(&sem_cpu_libre);
 
                 syscall_dump_memory(pcb_en_ejecucion);
-
                 calcular_y_actualizar_rafaga(pcb_en_ejecucion);
-                
                 break;
             }
-            
             case INIT_PROC:{
                 t_instruc_init_proc init_proces = recibir_instruc_init_proc(socket_dispatch);
                 syscall_init_proc(init_proces.archivo_pseudo, init_proces.tamanio);
